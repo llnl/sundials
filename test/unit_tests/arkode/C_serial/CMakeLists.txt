@@ -39,6 +39,7 @@ set(ARKODE_unit_tests
     "ark_test_lsrkstep_domeig_warmups\;"
     "ark_test_mass\;"
     "ark_test_reset\;"
+    "ark_test_resize\;"
     "ark_test_splittingstep_coefficients\;"
     "ark_test_tstop\;")
 
