@@ -30,6 +30,15 @@ previous coefficients can load the current table(s) using
 and replace the internal ``d`` coefficients in the returned table with the
 previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 
+Added the ``suntools.rk`` Python module for parsing ARKODE Butcher table
+``.def`` files and plotting the linear stability regions of Runge-Kutta methods.
+The plots mark where the stability region boundary crosses the negative real and
+imaginary axes. The script ``scripts/plot_rk_stability_regions.py`` provides a
+command line interface to the module.
+
+The ``suntools`` Python package now requires Python 3.12 or newer and lists
+NumPy and Matplotlib as dependencies.
+
 **Bug Fixes**
 
 The Newton nonlinear solver now reports missing required callbacks during
