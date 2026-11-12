@@ -45,6 +45,10 @@ previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 
 ### Bug Fixes
 
+Fixed a bug in ARKODE where updated minimum and maximum step-size bounds were
+not applied when consuming a saved adaptive step-size proposal, including
+proposals that underflow to zero.
+
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.

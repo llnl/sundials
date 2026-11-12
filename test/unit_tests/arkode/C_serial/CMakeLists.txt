@@ -21,6 +21,7 @@
 set(ARKODE_unit_tests
     "ark_test_adapt\;"
     "ark_test_adapt_zero_error\;"
+    "ark_test_stepsize_limits\;"
     "ark_test_arkstepsetforcing\;1 0"
     "ark_test_arkstepsetforcing\;1 1"
     "ark_test_arkstepsetforcing\;1 2"
