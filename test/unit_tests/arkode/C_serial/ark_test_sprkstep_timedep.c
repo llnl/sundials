@@ -1,0 +1,189 @@
+/* -----------------------------------------------------------------------------
+ * SUNDIALS Copyright Start
+ * Copyright (c) 2025-2026, Lawrence Livermore National Security,
+ * University of Maryland Baltimore County, and the SUNDIALS contributors.
+ * Copyright (c) 2013-2025, Lawrence Livermore National Security
+ * and Southern Methodist University.
+ * Copyright (c) 2002-2013, Lawrence Livermore National Security.
+ * All rights reserved.
+ *
+ * See the top-level LICENSE and NOTICE files for details.
+ *
+ * SPDX-License-Identifier: BSD-3-Clause
+ * SUNDIALS Copyright End
+ * -----------------------------------------------------------------------------
+ * Unit test checking that every SPRK table attains its stated order on a
+ * problem with a time-dependent force (the forced pendulum)
+ *
+ *   q' = p,  p' = -sin(q) + cos(2 t + 0.7) / 2,  q(0) = 1.1,  p(0) = 0.3
+ *
+ * integrated with fixed steps to t = 1 and compared against a high-precision
+ * reference solution. Run with the argument 1 to use compensated summation.
+ * ---------------------------------------------------------------------------*/
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "arkode/arkode_sprkstep.h"
+#include "nvector/nvector_serial.h"
+#include "sundials/sundials_math.h"
+
+#if defined(SUNDIALS_EXTENDED_PRECISION)
+#define GSYM "Lg"
+#else
+#define GSYM "g"
+#endif
+
+/* Precision specific math function macros */
+#if defined(SUNDIALS_DOUBLE_PRECISION)
+#define SIN(x) (sin((x)))
+#define COS(x) (cos((x)))
+#define LOG(x) (log((x)))
+#elif defined(SUNDIALS_SINGLE_PRECISION)
+#define SIN(x) (sinf((x)))
+#define COS(x) (cosf((x)))
+#define LOG(x) (logf((x)))
+#elif defined(SUNDIALS_EXTENDED_PRECISION)
+#define SIN(x) (sinl((x)))
+#define COS(x) (cosl((x)))
+#define LOG(x) (logl((x)))
+#endif
+
+/* y = [p, q] */
+
+/* f1 = -dV/dq (force) */
+static int force(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
+{
+  sunrealtype* yd = N_VGetArrayPointer(y);
+  sunrealtype* fd = N_VGetArrayPointer(ydot);
+  fd[0]           = -SIN(yd[1]) +
+          COS(SUN_RCONST(2.0) * t + SUN_RCONST(0.7)) / SUN_RCONST(2.0);
+  return 0;
+}
+
+/* f2 = dT/dp (velocity) */
+static int velocity(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
+{
+  N_VGetArrayPointer(ydot)[1] = N_VGetArrayPointer(y)[0];
+  return 0;
+}
+
+/* solution at t = 1 */
+static const sunrealtype p_ref = SUN_RCONST(-0.656465425242605803434809263702);
+static const sunrealtype q_ref = SUN_RCONST(0.992883271983054701278917902443);
+
+static int solve(ARKODE_SPRKMethodID id, sunrealtype h, int compensated,
+                 SUNContext ctx, sunrealtype* err)
+{
+  int flag            = 0;
+  sunrealtype tret    = SUN_RCONST(0.0);
+  void* arkode_mem    = NULL;
+  ARKodeSPRKTable tab = NULL;
+  N_Vector y          = N_VNew_Serial(2, ctx);
+  if (!y) { return 1; }
+
+  N_VGetArrayPointer(y)[0] = SUN_RCONST(0.3);
+  N_VGetArrayPointer(y)[1] = SUN_RCONST(1.1);
+
+  arkode_mem = SPRKStepCreate(force, velocity, SUN_RCONST(0.0), y, ctx);
+  if (!arkode_mem) { return 1; }
+
+  tab = ARKodeSPRKTable_Load(id);
+  if (!tab) { return 1; }
+
+  flag = SPRKStepSetMethod(arkode_mem, tab);
+  if (!flag) { flag = ARKodeSetFixedStep(arkode_mem, h); }
+  if (!flag) { flag = ARKodeSetStopTime(arkode_mem, SUN_RCONST(1.0)); }
+  if (!flag) { flag = ARKodeSetMaxNumSteps(arkode_mem, 100000); }
+  if (!flag) { flag = ARKodeSetUseCompensatedSums(arkode_mem, compensated); }
+  if (!flag)
+  {
+    flag = ARKodeEvolve(arkode_mem, SUN_RCONST(1.0), y, &tret, ARK_NORMAL);
+  }
+
+  *err = SUNRabs(N_VGetArrayPointer(y)[0] - p_ref) +
+         SUNRabs(N_VGetArrayPointer(y)[1] - q_ref);
+
+  ARKodeSPRKTable_Free(tab);
+  ARKodeFree(&arkode_mem);
+  N_VDestroy(y);
+
+  return (flag < 0) ? 1 : 0;
+}
+
+int main(int argc, char* argv[])
+{
+  int fails       = 0;
+  int compensated = (argc > 1) ? atoi(argv[1]) : 0;
+  SUNContext ctx  = NULL;
+
+  /* method, stated order, number of steps to t = 1 at the coarser step */
+  struct
+  {
+    ARKODE_SPRKMethodID id;
+    const char* name;
+    int q;
+    int n0;
+  } tests[] =
+    {{ARKODE_SPRK_EULER_1_1, "ARKODE_SPRK_EULER_1_1", 1, 64},
+     {ARKODE_SPRK_LEAPFROG_2_2, "ARKODE_SPRK_LEAPFROG_2_2", 2, 32},
+     {ARKODE_SPRK_PSEUDO_LEAPFROG_2_2, "ARKODE_SPRK_PSEUDO_LEAPFROG_2_2", 2, 32},
+     {ARKODE_SPRK_MCLACHLAN_2_2, "ARKODE_SPRK_MCLACHLAN_2_2", 2, 32},
+     {ARKODE_SPRK_RUTH_3_3, "ARKODE_SPRK_RUTH_3_3", 3, 16},
+     {ARKODE_SPRK_MCLACHLAN_3_3, "ARKODE_SPRK_MCLACHLAN_3_3", 3, 16},
+     {ARKODE_SPRK_CANDY_ROZMUS_4_4, "ARKODE_SPRK_CANDY_ROZMUS_4_4", 4, 8},
+     {ARKODE_SPRK_MCLACHLAN_4_4, "ARKODE_SPRK_MCLACHLAN_4_4", 4, 8},
+     {ARKODE_SPRK_MCLACHLAN_5_6, "ARKODE_SPRK_MCLACHLAN_5_6", 5, 4},
+     {ARKODE_SPRK_YOSHIDA_6_8, "ARKODE_SPRK_YOSHIDA_6_8", 6, 4},
+     {ARKODE_SPRK_SUZUKI_UMENO_8_16, "ARKODE_SPRK_SUZUKI_UMENO_8_16", 8, 2},
+     {ARKODE_SPRK_SOFRONIOU_10_36, "ARKODE_SPRK_SOFRONIOU_10_36", 10, 1}};
+
+  const int ntests = (int)(sizeof(tests) / sizeof(tests[0]));
+
+#if defined(SUNDIALS_SINGLE_PRECISION)
+  /* convergence orders cannot be measured reliably in single precision */
+  printf("SKIPPED in single precision\n");
+  return 0;
+#endif
+
+  if (SUNContext_Create(SUN_COMM_NULL, &ctx)) { return 1; }
+
+  printf("SPRK order test, time-dependent force, compensated sums = %d\n",
+         compensated);
+
+  for (int i = 0; i < ntests; i++)
+  {
+    sunrealtype h = SUN_RCONST(1.0) / tests[i].n0;
+    sunrealtype e0, e1;
+
+    if (solve(tests[i].id, h, compensated, ctx, &e0) ||
+        solve(tests[i].id, h / 2, compensated, ctx, &e1))
+    {
+      printf("  %s: solver failure\n", tests[i].name);
+      fails++;
+      continue;
+    }
+
+    /* skip the order check once the error reaches roundoff */
+    if (e1 < SUN_RCONST(1.0e3) * SUN_UNIT_ROUNDOFF)
+    {
+      printf("  %s: error %" GSYM " at roundoff, order not checked\n",
+             tests[i].name, e1);
+      continue;
+    }
+
+    sunrealtype order = LOG(e0 / e1) / LOG(SUN_RCONST(2.0));
+    int ok = (order > tests[i].q - SUN_RCONST(0.5)) && isfinite(order);
+    printf("  %s: expected order %d, observed %.2" GSYM "%s\n", tests[i].name,
+           tests[i].q, order, ok ? "" : " FAIL");
+    if (!ok) { fails++; }
+  }
+
+  SUNContext_Free(&ctx);
+
+  if (fails) { printf("FAIL: %d method(s) failed\n", fails); }
+  else { printf("SUCCESS\n"); }
+
+  return fails ? 1 : 0;
+}

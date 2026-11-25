@@ -48,6 +48,19 @@ Fixed the KINSOL dense difference-quotient Jacobian leaving a temporary
 perturbation in the solution vector when the system function fails. The
 linear-solver setup failure behavior is unchanged.
 
+Fixed a bug in SPRKStep where the right-hand side functions were evaluated at
+incorrect stage times, reducing every method to first order for problems with a
+time-dependent force.
+
+Fixed a bug in SPRKStep where uninitialized data could be used, producing NaNs,
+with methods whose first ``ahat`` coefficient is zero (e.g.,
+:c:enumerator:`ARKODE_SPRK_LEAPFROG_2_2` and :c:enumerator:`ARKODE_SPRK_CANDY_ROZMUS_4_4`).
+
+Corrected the SPRKStep harmonic oscillator examples, which passed the force and
+velocity functions to :c:func:`SPRKStepCreate` in the opposite order from the
+documentation. With the functions swapped, :c:enumerator:`ARKODE_SPRK_MCLACHLAN_4_4` and
+:c:enumerator:`ARKODE_SPRK_MCLACHLAN_5_6` are only third order.
+
 Fixed a segfault that could occur when handling errors without a ``SUNContext``
 provided.
 
