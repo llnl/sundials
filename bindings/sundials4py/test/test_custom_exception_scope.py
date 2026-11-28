@@ -81,6 +81,8 @@ def test_exception_out_of_solver_does_not_leave_capture_enabled(sunctx):
     cvode = CVodeCreate(CV_BDF, sunctx)
     assert CVodeInit(cvode.get(), rhs_raises, 0.0, y) == CV_SUCCESS
     assert CVodeSStolerances(cvode.get(), 1.0e-6, 1.0e-8) == CV_SUCCESS
+    linear_solver = SUNLinSol_SPGMR(y, 0, 0, sunctx)
+    assert CVodeSetLinearSolver(cvode.get(), linear_solver, None) == CV_SUCCESS
     with pytest.raises(ValueError, match="rhs boom"):
         CVode(cvode.get(), 1.0, y, CV_NORMAL)
 
@@ -130,6 +132,8 @@ def test_nested_solver_does_not_disable_outer_capture(sunctx):
     cvode = CVodeCreate(CV_BDF, sunctx)
     assert CVodeInit(cvode.get(), rhs, 0.0, y) == CV_SUCCESS
     assert CVodeSStolerances(cvode.get(), SUNREALTYPE_RTOL, SUNREALTYPE_ATOL) == CV_SUCCESS
+    linear_solver = SUNLinSol_SPGMR(y, 0, 0, sunctx)
+    assert CVodeSetLinearSolver(cvode.get(), linear_solver, None) == CV_SUCCESS
     try:
         with pytest.raises(LookupError, match="nested linear sum boom"):
             CVode(cvode.get(), 0.1, y, CV_NORMAL)
