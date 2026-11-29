@@ -65,7 +65,7 @@ void bind_test(nb::module_& m)
 
   sundials4py::scoped_def(
     m, "SUNMat_TestDestroyCloneOnNativeThread",
-    [](SUNMatrix matrix) -> std::tuple<nb::object, std::uintptr_t, nb::capsule>
+    [](SUNMatrix matrix) -> nb::object
     {
       SUNMatrix clone = SUNMatClone(matrix);
       if (!clone) { throw sundials4py::error_returned("SUNMatClone failed"); }
@@ -77,30 +77,12 @@ void bind_test(nb::module_& m)
         throw nb::type_error("matrix is not a custom SUNMatrix");
       }
 
-      const auto old_address = reinterpret_cast<std::uintptr_t>(clone);
-      SUNMatrix blocker      = nullptr;
-      SUNContext sunctx      = matrix->sunctx;
       {
         nb::gil_scoped_release release;
-        std::thread(
-          [clone, sunctx, &blocker]
-          {
-            SUNMatDestroy(clone);
-            blocker = SUNMatNewEmpty(sunctx);
-          })
-          .join();
+        std::thread([clone] { SUNMatDestroy(clone); }).join();
       }
 
-      // Occupy the allocator slot just released by the clone so that a fresh
-      // materialization cannot coincidentally receive the same address.
-      if (!blocker)
-      {
-        throw sundials4py::error_returned("SUNMatNewEmpty failed");
-      }
-      nb::capsule keepalive(blocker, [](void* ptr) noexcept
-                            { SUNMatDestroy(reinterpret_cast<SUNMatrix>(ptr)); });
-      return std::make_tuple(std::move(implementation), old_address,
-                             std::move(keepalive));
+      return implementation;
     },
     nb::arg("matrix"), "Return a custom matrix clone after destroying its native handle on a native thread.");
 

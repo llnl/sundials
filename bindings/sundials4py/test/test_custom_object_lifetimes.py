@@ -33,7 +33,10 @@ import numpy as np
 import pytest
 from fixtures import *
 from sundials4py.core import *
-from sundials4py.test import SUNMat_TestDestroyCloneOnNativeThread, SUNMat_TestHandleAddress
+from sundials4py.test import (
+    SUNMat_TestDestroyCloneOnNativeThread,
+    SUNMat_TestHandleAddress,
+)
 
 
 class DiagonalMatrix(CustomSUNMatrix):
@@ -274,10 +277,16 @@ def test_destruction_from_a_worker_thread(sunctx):
 
 
 def test_destruction_from_a_native_thread_clears_strong_owner(sunctx):
+    # A strong clone caches its native shell on the Python object without
+    # materializing a weak handle. Destroying that shell must clear the cache,
+    # so the next cast materializes a fresh handle instead of returning the
+    # dangling pointer. Comparing addresses cannot detect this, because the
+    # allocator may legitimately hand the freed address to the fresh handle.
     A = DiagonalMatrix([1.0, 2.0], sunctx)
-    clone, old_address, _blocker = SUNMat_TestDestroyCloneOnNativeThread(A)
-    new_address = SUNMat_TestHandleAddress(clone)
-    assert new_address != old_address
+    clone = SUNMat_TestDestroyCloneOnNativeThread(A)
+    assert not clone._is_materialized()
+    SUNMat_TestHandleAddress(clone)
+    assert clone._is_materialized()
 
 
 def test_custom_linear_solver_handle_is_released_with_its_object(sunctx):
