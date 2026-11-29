@@ -33,10 +33,7 @@ import numpy as np
 import pytest
 from fixtures import *
 from sundials4py.core import *
-from sundials4py.test import (
-    SUNMat_TestDestroyCloneOnNativeThread,
-    SUNMat_TestHandleAddress,
-)
+from sundials4py.test import SUNMat_TestDestroyCloneOnNativeThread, SUNMat_TestHandleAddress
 
 
 class DiagonalMatrix(CustomSUNMatrix):
