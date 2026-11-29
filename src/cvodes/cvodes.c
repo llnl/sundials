@@ -6327,7 +6327,7 @@ static void cvAdjustAdams(CVodeMem cv_mem, int deltaq)
     }
   }
 
-  for (j = 1; j <= cv_mem->cv_q - 2; j++)
+  for (j = cv_mem->cv_q - 2; j >= 1; j--)
   {
     cv_mem->cv_l[j + 1] = cv_mem->cv_q * (cv_mem->cv_l[j] / (j + 1));
   }

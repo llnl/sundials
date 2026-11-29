@@ -6,18 +6,18 @@
  Diagonal linear solver CVDiag 
 
 At t = 0.00  max.norm(u) =  1.569909e+01  nst =   0 
-At t = 0.50  max.norm(u) =  3.052962e+00  nst = 143 
-At t = 1.00  max.norm(u) =  8.747271e-01  nst = 202 
-At t = 1.50  max.norm(u) =  2.494167e-01  nst = 282 
-At t = 2.00  max.norm(u) =  7.082911e-02  nst = 327 
-At t = 2.50  max.norm(u) =  2.042025e-02  nst = 377 
-At t = 3.00  max.norm(u) =  5.964897e-03  nst = 418 
-At t = 3.50  max.norm(u) =  1.962584e-03  nst = 445 
-At t = 4.00  max.norm(u) =  5.827188e-04  nst = 464 
-At t = 4.50  max.norm(u) =  1.501144e-04  nst = 480 
-At t = 5.00  max.norm(u) =  4.800542e-05  nst = 497 
+At t = 0.50  max.norm(u) =  3.053012e+00  nst = 126 
+At t = 1.00  max.norm(u) =  8.752461e-01  nst = 192 
+At t = 1.50  max.norm(u) =  2.493873e-01  nst = 213 
+At t = 2.00  max.norm(u) =  7.112556e-02  nst = 243 
+At t = 2.50  max.norm(u) =  2.034091e-02  nst = 288 
+At t = 3.00  max.norm(u) =  5.750167e-03  nst = 336 
+At t = 3.50  max.norm(u) =  1.648403e-03  nst = 364 
+At t = 4.00  max.norm(u) =  4.897251e-04  nst = 374 
+At t = 4.50  max.norm(u) =  1.457258e-04  nst = 390 
+At t = 5.00  max.norm(u) =  4.462203e-05  nst = 400 
 
 Final Statistics: 
 
-nst = 497     nfe  = 966     nni = 963     ncfn = 101     netf = 24
+nst = 400     nfe  = 748     nni = 745     ncfn = 80      netf = 15
  
