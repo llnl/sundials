@@ -18,7 +18,9 @@
  *   q' = p,  p' = -sin(q) + cos(2 t + 0.7) / 2,  q(0) = 1.1,  p(0) = 0.3
  *
  * integrated with fixed steps to t = 1 and compared against a high-precision
- * reference solution. Run with the argument 1 to use compensated summation.
+ * reference solution. Also checks conservation order for the unforced pendulum
+ * by measuring the maximum drift in H = p^2 / 2 + 1 - cos(q) through t = 4.
+ * Run with the argument 1 to use compensated summation.
  * ---------------------------------------------------------------------------*/
 
 #include <math.h>
@@ -57,8 +59,11 @@ static int force(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   sunrealtype* yd = N_VGetArrayPointer(y);
   sunrealtype* fd = N_VGetArrayPointer(ydot);
-  fd[0]           = -SIN(yd[1]) +
-          COS(SUN_RCONST(2.0) * t + SUN_RCONST(0.7)) / SUN_RCONST(2.0);
+  fd[0]           = -SIN(yd[1]);
+  if (!*(int*)user_data)
+  {
+    fd[0] += COS(SUN_RCONST(2.0) * t + SUN_RCONST(0.7)) / SUN_RCONST(2.0);
+  }
   return 0;
 }
 
@@ -74,36 +79,69 @@ static const sunrealtype p_ref = SUN_RCONST(-0.656465425242605803434809263702);
 static const sunrealtype q_ref = SUN_RCONST(0.992883271983054701278917902443);
 
 static int solve(ARKODE_SPRKMethodID id, sunrealtype h, int compensated,
-                 SUNContext ctx, sunrealtype* err)
+                 int conservation, SUNContext ctx, sunrealtype* err)
 {
   int flag            = 0;
   sunrealtype tret    = SUN_RCONST(0.0);
   void* arkode_mem    = NULL;
   ARKodeSPRKTable tab = NULL;
+  sunrealtype tf      = conservation ? SUN_RCONST(4.0) : SUN_RCONST(1.0);
+  sunrealtype energy0;
   N_Vector y          = N_VNew_Serial(2, ctx);
   if (!y) { return 1; }
 
   N_VGetArrayPointer(y)[0] = SUN_RCONST(0.3);
   N_VGetArrayPointer(y)[1] = SUN_RCONST(1.1);
+  energy0 = SUN_RCONST(0.3) * SUN_RCONST(0.3) / 2 + 1 - COS(SUN_RCONST(1.1));
+  *err    = SUN_RCONST(0.0);
 
   arkode_mem = SPRKStepCreate(force, velocity, SUN_RCONST(0.0), y, ctx);
-  if (!arkode_mem) { return 1; }
+  if (!arkode_mem)
+  {
+    N_VDestroy(y);
+    return 1;
+  }
 
   tab = ARKodeSPRKTable_Load(id);
-  if (!tab) { return 1; }
+  if (!tab)
+  {
+    ARKodeFree(&arkode_mem);
+    N_VDestroy(y);
+    return 1;
+  }
 
   flag = SPRKStepSetMethod(arkode_mem, tab);
+  if (!flag) { flag = ARKodeSetUserData(arkode_mem, &conservation); }
   if (!flag) { flag = ARKodeSetFixedStep(arkode_mem, h); }
-  if (!flag) { flag = ARKodeSetStopTime(arkode_mem, SUN_RCONST(1.0)); }
+  if (!flag) { flag = ARKodeSetStopTime(arkode_mem, tf); }
   if (!flag) { flag = ARKodeSetMaxNumSteps(arkode_mem, 100000); }
   if (!flag) { flag = ARKodeSetUseCompensatedSums(arkode_mem, compensated); }
   if (!flag)
   {
-    flag = ARKodeEvolve(arkode_mem, SUN_RCONST(1.0), y, &tret, ARK_NORMAL);
+    if (conservation)
+    {
+      /* Sample every step so cancellation at the endpoint cannot hide drift. */
+      while (tret < tf)
+      {
+        flag = ARKodeEvolve(arkode_mem, tf, y, &tret, ARK_ONE_STEP);
+        if (flag < 0) { break; }
+        sunrealtype* yd   = N_VGetArrayPointer(y);
+        sunrealtype drift = SUNRabs(yd[0] * yd[0] / 2 + 1 - COS(yd[1]) - energy0);
+        if (!isfinite(drift))
+        {
+          flag = -1;
+          break;
+        }
+        if (drift > *err) { *err = drift; }
+      }
+    }
+    else
+    {
+      flag = ARKodeEvolve(arkode_mem, tf, y, &tret, ARK_NORMAL);
+      *err = SUNRabs(N_VGetArrayPointer(y)[0] - p_ref) +
+             SUNRabs(N_VGetArrayPointer(y)[1] - q_ref);
+    }
   }
-
-  *err = SUNRabs(N_VGetArrayPointer(y)[0] - p_ref) +
-         SUNRabs(N_VGetArrayPointer(y)[1] - q_ref);
 
   ARKodeSPRKTable_Free(tab);
   ARKodeFree(&arkode_mem);
@@ -149,40 +187,44 @@ int main(int argc, char* argv[])
 
   if (SUNContext_Create(SUN_COMM_NULL, &ctx)) { return 1; }
 
-  printf("SPRK order test, time-dependent force, compensated sums = %d\n",
-         compensated);
-
-  for (int i = 0; i < ntests; i++)
+  for (int conservation = 0; conservation <= 1; conservation++)
   {
-    sunrealtype h = SUN_RCONST(1.0) / tests[i].n0;
-    sunrealtype e0, e1;
-
-    if (solve(tests[i].id, h, compensated, ctx, &e0) ||
-        solve(tests[i].id, h / 2, compensated, ctx, &e1))
+    printf("SPRK %s order test, compensated sums = %d\n",
+           conservation ? "conservation" : "time-dependent solution", compensated);
+    for (int i = 0; i < ntests; i++)
     {
-      printf("  %s: solver failure\n", tests[i].name);
-      fails++;
-      continue;
-    }
+      sunrealtype h = SUN_RCONST(1.0) / tests[i].n0;
+      sunrealtype e0, e1;
+      /* Use larger steps to keep high-order energy errors above roundoff. */
+      if (conservation && tests[i].n0 > 1) { h *= 2; }
 
-    /* skip the order check once the error reaches roundoff */
-    if (e1 < SUN_RCONST(1.0e3) * SUN_UNIT_ROUNDOFF)
-    {
-      printf("  %s: error %" GSYM " at roundoff, order not checked\n",
-             tests[i].name, e1);
-      continue;
-    }
+      if (solve(tests[i].id, h, compensated, conservation, ctx, &e0) ||
+          solve(tests[i].id, h / 2, compensated, conservation, ctx, &e1))
+      {
+        printf("  %s: solver failure\n", tests[i].name);
+        fails++;
+        continue;
+      }
 
-    sunrealtype order = LOG(e0 / e1) / LOG(SUN_RCONST(2.0));
-    int ok = (order > tests[i].q - SUN_RCONST(0.5)) && isfinite(order);
-    printf("  %s: expected order %d, observed %.2" GSYM "%s\n", tests[i].name,
-           tests[i].q, order, ok ? "" : " FAIL");
-    if (!ok) { fails++; }
+      /* skip the order check once the error reaches roundoff */
+      if (e1 < SUN_RCONST(1.0e3) * SUN_UNIT_ROUNDOFF)
+      {
+        printf("  %s: error %" GSYM " at roundoff, order not checked\n",
+               tests[i].name, e1);
+        continue;
+      }
+
+      sunrealtype order = LOG(e0 / e1) / LOG(SUN_RCONST(2.0));
+      int ok = (order > tests[i].q - SUN_RCONST(0.5)) && isfinite(order);
+      printf("  %s: expected order %d, observed %.2" GSYM "%s\n", tests[i].name,
+             tests[i].q, order, ok ? "" : " FAIL");
+      if (!ok) { fails++; }
+    }
   }
 
   SUNContext_Free(&ctx);
 
-  if (fails) { printf("FAIL: %d method(s) failed\n", fails); }
+  if (fails) { printf("FAIL: %d order check(s) failed\n", fails); }
   else { printf("SUCCESS\n"); }
 
   return fails ? 1 : 0;
