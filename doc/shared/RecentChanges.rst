@@ -81,6 +81,15 @@ present. Passing ``NULL`` for the ``ATimes`` argument of
 :c:func:`SUNDomEigEstimator_SetATimes` now reverts these estimators to the
 internal approximation.
 
+Fixed a bug in CVODES where a recoverable failure of the right-hand side
+function at the converged state in the staggered sensitivity corrector
+(``CV_STAGGERED`` or ``CV_STAGGERED1``) was retried without restoring the
+predicted solution or reducing the step size. The next attempt then started
+from the advanced time, so the step covered twice the step size and the first
+half was never corrected. The failure is now handled like other recoverable
+nonlinear solver failures and counts toward the maximum number of convergence
+failures.
+
 Fixed a bug in LSRKStep where calls
 :c:func:`LSRKStepSetNumDomEigEstPreprocessIters` after the first dominant
 eigenvalue estimate incorrectly set the number of preprocessing iterations to
