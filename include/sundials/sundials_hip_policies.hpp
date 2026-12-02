@@ -43,7 +43,7 @@ constexpr const sunindextype MAX_WARPS      = MAX_BLOCK_SIZE / WARP_SIZE;
 class ExecPolicy
 {
 public:
-  ExecPolicy(hipStream_t stream = 0) : stream_(stream) {}
+  ExecPolicy(hipStream_t stream = nullptr) : stream_(stream) {}
 
   virtual size_t gridSize(size_t numWorkUnits = 0, size_t blockDim = 0) const = 0;
   virtual size_t blockSize(size_t numWorkUnits = 0, size_t gridDim = 0) const = 0;
@@ -77,7 +77,7 @@ protected:
 class ThreadDirectExecPolicy : public ExecPolicy
 {
 public:
-  ThreadDirectExecPolicy(const size_t blockDim, hipStream_t stream = 0)
+  ThreadDirectExecPolicy(const size_t blockDim, hipStream_t stream = nullptr)
     : blockDim_(blockDim), ExecPolicy(stream)
   {}
 
@@ -117,7 +117,7 @@ class GridStrideExecPolicy : public ExecPolicy
 {
 public:
   GridStrideExecPolicy(const size_t blockDim, const size_t gridDim,
-                       hipStream_t stream = 0)
+                       hipStream_t stream = nullptr)
     : blockDim_(blockDim), gridDim_(gridDim), ExecPolicy(stream)
   {}
 
@@ -160,7 +160,7 @@ class BlockReduceAtomicExecPolicy : public ExecPolicy
 {
 public:
   BlockReduceAtomicExecPolicy(const size_t blockDim, const size_t gridDim = 0,
-                              hipStream_t stream = 0)
+                              hipStream_t stream = nullptr)
     : blockDim_(blockDim), gridDim_(gridDim), ExecPolicy(stream)
   {
     if (blockDim < 1 || blockDim % WARP_SIZE)
@@ -206,7 +206,7 @@ class BlockReduceExecPolicy : public ExecPolicy
 {
 public:
   BlockReduceExecPolicy(const size_t blockDim, const size_t gridDim = 0,
-                        hipStream_t stream = 0)
+                        hipStream_t stream = nullptr)
     : blockDim_(blockDim), gridDim_(gridDim), ExecPolicy(stream)
   {
     if (blockDim < 1 || blockDim % WARP_SIZE)
