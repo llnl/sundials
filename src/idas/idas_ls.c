@@ -2603,7 +2603,7 @@ int idaLs_AccessLMemB(void* ida_mem, int which, const char* fname,
   /* access integrator memory structures */
   void* ida_memB_out = NULL;
   int flag           = idaaGetMem(ida_mem, which, IDA_mem_out, IDAADJ_mem_out,
-                                  IDAB_mem_out, ida_memB_out);
+                                  IDAB_mem_out, &ida_memB_out);
   if (flag != IDA_SUCCESS)
   {
     IDAProcessError(NULL, IDA_MEM_NULL, __LINE__, fname, __FILE__,
