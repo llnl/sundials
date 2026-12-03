@@ -28,10 +28,10 @@ jobs:
 
     strategy:
       matrix:
-        msystem: [MINGW64, MINGW32]
+        msystem: [UCRT64, MINGW32]
         include:
-          - msystem: MINGW64
-            target-prefix: mingw-w64-x86_64
+          - msystem: UCRT64
+            target-prefix: mingw-w64-ucrt-x86_64
             install-tpls: true
             enable-fortran: true
           - msystem: MINGW32
