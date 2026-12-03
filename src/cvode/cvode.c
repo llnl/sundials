@@ -4708,9 +4708,23 @@ static int cvRootfind(CVodeMem cv_mem)
     /* Set next root approximation tmid and get g(tmid).
        If tmid is too close to tlo or thi, adjust it inward,
        by a fractional distance that is between 0.1 and 0.5.  */
-    tmid = cv_mem->cv_thi -
-           (cv_mem->cv_thi - cv_mem->cv_tlo) * cv_mem->cv_ghi[imax] /
-             (cv_mem->cv_ghi[imax] - alph * cv_mem->cv_glo[imax]);
+    /* Where the product of the bracket width and ghi would be subnormal, take
+       the ratio of the g values first: for g values of opposite signs it lies
+       in [0, 1], so tmid stays in [tlo, thi]. */
+    if (SUNRabs((cv_mem->cv_thi - cv_mem->cv_tlo) * cv_mem->cv_ghi[imax]) <
+        SUN_SMALL_REAL)
+    {
+      tmid = cv_mem->cv_thi -
+             (cv_mem->cv_thi - cv_mem->cv_tlo) *
+               (cv_mem->cv_ghi[imax] /
+                (cv_mem->cv_ghi[imax] - alph * cv_mem->cv_glo[imax]));
+    }
+    else
+    {
+      tmid = cv_mem->cv_thi -
+             (cv_mem->cv_thi - cv_mem->cv_tlo) * cv_mem->cv_ghi[imax] /
+               (cv_mem->cv_ghi[imax] - alph * cv_mem->cv_glo[imax]);
+    }
     if (SUNRabs(tmid - cv_mem->cv_tlo) < HALF * cv_mem->cv_ttol)
     {
       fracint = SUNRabs(cv_mem->cv_thi - cv_mem->cv_tlo) / cv_mem->cv_ttol;
