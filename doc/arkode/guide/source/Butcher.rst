@@ -1569,73 +1569,81 @@ with values specified in :numref:`ARKODE.Butcher.DIRK_properties`.
 
 .. _ARKODE.Butcher.DIRK_properties:
 .. table:: Implicit Butcher tables. The default method for each order is marked
-   with an asterisk (*).
+   with an asterisk (*). The Type is SDIRK (singly diagonally implicit),
+   ESDIRK (SDIRK with an explicit first stage), or DIRK (diagonal entries not
+   all equal). The Stages, Embedded Order, and Order columns give the number
+   of stages and the orders of the embedding and the method. The A and L
+   columns give the A- and L-stability of the method and of its embedding,
+   where Y indicates the property holds, N indicates it does not, and - indicates
+   the method has no embedding.
 
-   +-------------------------------------------------+--------+----------------+-------+
-   | Method ID                                       | Stages | Embedded Order | Order |
-   +=================================================+========+================+=======+
-   | :c:enumerator:`ARKODE_BACKWARD_EULER_1_1`       | 1      | ---            | 1*    |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_GKC21_ESDIRK_3_1_2`       | 3      | 1              | 2*    |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_SDIRK_2_1_2`              | 2      | 1              | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ARS222_ESDIRK_3_1_2`      | 3      | 1              | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_SSP_DIRK_3_1_2`           | 3      | 1              | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_SSP_LSPUM_SDIRK_3_1_2`    | 3      | 1              | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_IMPLICIT_MIDPOINT_1_2`    | 1      | ---            | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_IMPLICIT_TRAPEZOIDAL_2_2` | 2      | ---            | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_BILLINGTON_3_3_2`         | 3      | 3              | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_TRBDF2_3_3_2`             | 3      | 3              | 2     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK325L2SA_5_2_3`      | 5      | 2              | 3*    |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK_4_2_3`             | 4      | 2              | 3     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK324L2SA_4_2_3`      | 4      | 2              | 3     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK32I5L2SA_5_2_3`     | 5      | 2              | 3     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_KVAERNO_4_2_3`            | 4      | 2              | 3     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ARK324L2SA_DIRK_4_2_3`    | 4      | 2              | 3     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK436L2SA_6_3_4`      | 6      | 3              | 4*    |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_CASH_5_2_4`               | 5      | 2              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_CASH_5_3_4`               | 5      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_SDIRK_5_3_4`              | 5      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_KVAERNO_5_3_4`            | 5      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ARK436L2SA_DIRK_6_3_4`    | 6      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ARK437L2SA_DIRK_7_3_4`    | 7      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK43I6L2SA_6_3_4`     | 6      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_QESDIRK436L2SA_6_3_4`     | 6      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK437L2SA_7_3_4`      | 7      | 3              | 4     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK547L2SA2_7_4_5`     | 7      | 4              | 5*    |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_KVAERNO_7_4_5`            | 7      | 4              | 5     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ARK548L2SA_DIRK_8_4_5`    | 8      | 4              | 5     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ARK548L2SAb_DIRK_8_4_5`   | 8      | 4              | 5     |
-   +-------------------------------------------------+--------+----------------+-------+
-   | :c:enumerator:`ARKODE_ESDIRK547L2SA_7_4_5`      | 7      | 4              | 5     |
-   +-------------------------------------------------+--------+----------------+-------+
+   +-------------------------------------------------+--------+--------+----------------+-------+-----------+-----------+
+   | Method ID                                       | Type   | Stages | Embedded Order | Order | Method    | Embedding |
+   |                                                 |        |        |                |       +-----+-----+-----+-----+
+   |                                                 |        |        |                |       | A   | L   | A   | L   |
+   +=================================================+========+========+================+=======+=====+=====+=====+=====+
+   | :c:enumerator:`ARKODE_BACKWARD_EULER_1_1`       | SDIRK  | 1      | ---            | 1*    | Y   | Y   | --- | --- |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_GKC21_ESDIRK_3_1_2`       | ESDIRK | 3      | 1              | 2*    | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_SDIRK_2_1_2`              | SDIRK  | 2      | 1              | 2     | Y   | N   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ARS222_ESDIRK_3_1_2`      | SDIRK  | 3      | 1              | 2     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_SSP_DIRK_3_1_2`           | DIRK   | 3      | 1              | 2     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_SSP_LSPUM_SDIRK_3_1_2`    | SDIRK  | 3      | 1              | 2     | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_IMPLICIT_MIDPOINT_1_2`    | SDIRK  | 1      | ---            | 2     | Y   | N   | --- | --- |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_IMPLICIT_TRAPEZOIDAL_2_2` | ESDIRK | 2      | ---            | 2     | Y   | N   | --- | --- |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_BILLINGTON_3_3_2`         | SDIRK  | 3      | 3              | 2     | Y   | Y   | N   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_TRBDF2_3_3_2`             | ESDIRK | 3      | 3              | 2     | Y   | Y   | N   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK325L2SA_5_2_3`      | ESDIRK | 5      | 2              | 3*    | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK_4_2_3`             | ESDIRK | 4      | 2              | 3     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK324L2SA_4_2_3`      | ESDIRK | 4      | 2              | 3     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK32I5L2SA_5_2_3`     | ESDIRK | 5      | 2              | 3     | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_KVAERNO_4_2_3`            | ESDIRK | 4      | 2              | 3     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ARK324L2SA_DIRK_4_2_3`    | ESDIRK | 4      | 2              | 3     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK436L2SA_6_3_4`      | ESDIRK | 6      | 3              | 4*    | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_CASH_5_2_4`               | SDIRK  | 5      | 2              | 4     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_CASH_5_3_4`               | SDIRK  | 5      | 3              | 4     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_SDIRK_5_3_4`              | SDIRK  | 5      | 3              | 4     | Y   | Y   | N   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_KVAERNO_5_3_4`            | ESDIRK | 5      | 3              | 4     | Y   | N   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ARK436L2SA_DIRK_6_3_4`    | ESDIRK | 6      | 3              | 4     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ARK437L2SA_DIRK_7_3_4`    | ESDIRK | 7      | 3              | 4     | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK43I6L2SA_6_3_4`     | ESDIRK | 6      | 3              | 4     | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_QESDIRK436L2SA_6_3_4`     | ESDIRK | 6      | 3              | 4     | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK437L2SA_7_3_4`      | ESDIRK | 7      | 3              | 4     | Y   | Y   | Y   | Y   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK547L2SA2_7_4_5`     | ESDIRK | 7      | 4              | 5*    | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_KVAERNO_7_4_5`            | ESDIRK | 7      | 4              | 5     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ARK548L2SA_DIRK_8_4_5`    | ESDIRK | 8      | 4              | 5     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ARK548L2SAb_DIRK_8_4_5`   | ESDIRK | 8      | 4              | 5     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
+   | :c:enumerator:`ARKODE_ESDIRK547L2SA_7_4_5`      | ESDIRK | 7      | 4              | 5     | Y   | Y   | Y   | N   |
+   +-------------------------------------------------+--------+--------+----------------+-------+-----+-----+-----+-----+
 
 
 .. c:enumerator:: ARKODE_BACKWARD_EULER_1_1
@@ -1681,6 +1689,7 @@ Accessible via the string ``"ARKODE_GKC21_ESDIRK_3_1_2"`` to
 This is the default 2nd order implicit method and the implicit portion of the
 default 2nd order additive method
 (the implicit portion of the ARK2 method from :cite:p:`giraldo2013implicit`).
+The method is both A- and L-stable, while the embedding is A-stable.
 
 .. versionchanged:: 7.3.0 (ARKODE 6.3.0)
 
@@ -1720,7 +1729,7 @@ Accessible via the constant ``ARKODE_SDIRK_2_1_2`` to
 Accessible via the string ``"ARKODE_SDIRK_2_1_2"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
-Both the method and embedding are A- and B-stable.
+The method is A- and B-stable, while the embedding is A- and L-stable.
 
 .. versionchanged:: 7.3.0 (ARKODE 6.3.0)
 
@@ -1835,8 +1844,8 @@ Accessible via the string ``"ARKODE_SSP_LSPUM_SDIRK_3_1_2"`` to
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
 The method is the implicit portion of the "SSP2(3,3,2)-LSPUM" additive
 Runge--Kutta method from :cite:p:`H:14`; the embedding was invented
-specifically for ARKODE.  The method is both A- and L-stable,
-while the embedding is A-stable.  Both the method and embedding have SSP
+specifically for ARKODE.  Both the method and embedding are A- and L-stable.
+Both the method and embedding have SSP
 coefficient equal to 3.81.
 
 .. versionadded:: 7.8.0 (6.8.0)
@@ -1935,8 +1944,8 @@ Accessible via the constant ``ARKODE_BILLINGTON_3_3_2`` to
 Accessible via the string ``"ARKODE_BILLINGTON_3_3_2"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
-Here, the higher-order embedding is less stable than the lower-order method
-(from :cite:p:`Billington:83`).
+Here, the method is both A- and L-stable, but the higher-order embedding is
+neither A- nor L-stable (from :cite:p:`Billington:83`).
 
 .. math::
 
@@ -1967,8 +1976,8 @@ Accessible via the constant ``ARKODE_TRBDF2_3_3_2`` to
 Accessible via the string ``"ARKODE_TRBDF2_3_3_2"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
-As with Billington, here the higher-order embedding is less stable than the
-lower-order method (from :cite:p:`Bank:85`).
+As with Billington, here the method is both A- and L-stable, but the
+higher-order embedding is neither A- nor L-stable (from :cite:p:`Bank:85`).
 
 .. math::
 
@@ -2062,7 +2071,7 @@ Accessible via the string ``"ARKODE_ESDIRK324L2SA_4_2_3"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
 This is the ESDIRK3(2)4L[2]SA method from :cite:p:`KenCarp:19b`.
-Both the method and embedding are A- and L-stable.
+The method is both A- and L-stable, while the embedding is A-stable.
 
 .. figure:: /figs/arkode/ARKODE_ESDIRK324L2SA_4_2_3_stab_region.png
    :scale: 50 %
@@ -2264,8 +2273,8 @@ Accessible via the constant ``ARKODE_SDIRK_5_3_4`` to
 Accessible via the string ``"ARKODE_SDIRK_5_3_4"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
-Here, the method is both A- and L-stable, although the embedding has reduced
-stability (from :cite:p:`HaWa:91`).
+Here, the method is both A- and L-stable, although the embedding is neither
+A- nor L-stable (from :cite:p:`HaWa:91`).
 
 .. versionchanged:: 7.3.0 (ARKODE 6.3.0)
 
@@ -2302,7 +2311,8 @@ Accessible via the constant ``ARKODE_KVAERNO_5_3_4`` to
 Accessible via the string ``"ARKODE_KVAERNO_5_3_4"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
-Both the method and embedding are A-stable (from :cite:p:`Kva:04`).
+Both the method and embedding are A-stable; additionally the embedding is
+L-stable but the method is not (from :cite:p:`Kva:04`).
 
 .. only:: html
 
@@ -2480,7 +2490,8 @@ Accessible via the string ``"ARKODE_ESDIRK547L2SA2_7_4_5"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
 This is the default 5th order implicit method and the ESDIRK5(4)7L[2]SA2 method
-from :cite:p:`KenCarp:19b`. Both the method and embedding are A- and L-stable.
+from :cite:p:`KenCarp:19b`. The method is both A- and L-stable, while the
+embedding is A-stable.
 
 .. versionchanged:: 7.3.0 (ARKODE 6.3.0)
 
@@ -2645,7 +2656,7 @@ Accessible via the string ``"ARKODE_ESDIRK547L2SA_7_4_5"`` to
 :c:func:`ARKStepSetTableName` or
 :c:func:`ARKodeButcherTable_LoadDIRKByName`.
 This is the ESDIRK5(4)7L[2]SA method from :cite:p:`KenCarp:16`.
-Both the method and embedding are A- and L-stable.
+The method is both A- and L-stable, while the embedding is A-stable.
 
 .. figure:: /figs/arkode/ARKODE_ESDIRK547L2SA_7_4_5_stab_region.png
    :scale: 50 %
