@@ -82,6 +82,12 @@ ARKODE now returns `ARK_CONTROLLER_ERR` when a `SUNAdaptController` returns
 `NaN` for the new step size or otherwise fails during a step. Previously these
 failures were reported as `ARK_ERR_FAILURE` or `ARK_UNRECOGNIZED_ERROR`.
 
+Fixed the order decrease of the Adams method in CVODE and CVODES. When the
+order was lowered from 4 or higher, the coefficients used to adjust the
+Nordsieck history array were computed with a loop that reused already
+overwritten values. The corrected adjustment typically reduces the number of
+error test failures and right-hand side evaluations.
+
 ### Deprecation Notices
 
 ## Changes to SUNDIALS in release 7.9.0

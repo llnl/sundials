@@ -11,23 +11,23 @@ Linear Multistep Method : ADAMS
 Iteration               : FIXEDPOINT
 
      t           x              xdot         qu     hu 
-   1.39284     1.68010e+00   -2.91056e-01    5    9.8626e-02
-   3.60761    -2.12391e-05   -3.16877e+00    5    2.2757e-02
-   5.82239    -1.68010e+00    2.91060e-01    4    1.4079e-01
-   8.03716     9.57608e-05    3.16900e+00    5    2.0348e-02
+   1.39284     1.68010e+00   -2.91056e-01    5    9.8288e-02
+   3.60761    -2.61606e-05   -3.16879e+00    5    2.2116e-02
+   5.82239    -1.68010e+00    2.91060e-01    4    1.3102e-01
+   8.03716     9.27171e-05    3.16899e+00    4    1.1762e-02
 
  Final statistics for this run:
 
  CVode real workspace length              =  129 
  CVode integer workspace length           =   60 
- Number of steps                          =  196 
- Number of f-s                            =  390 
+ Number of steps                          =  201 
+ Number of f-s                            =  389 
  Number of setups                         =    0 
- Number of nonlinear iterations           =  387 
+ Number of nonlinear iterations           =  386 
  Number of nonlinear convergence failures =    0 
- Number of error test failures            =   15 
+ Number of error test failures            =   14 
 
- Error overrun = 95.761 
+ Error overrun = 92.717 
 
 
 -------------------------------------------------------------
@@ -39,26 +39,26 @@ Linear Solver           : Dense, User-Supplied Jacobian
      t           x              xdot         qu     hu 
    1.39284     1.68010e+00   -2.91056e-01    7    6.5178e-02
    3.60761     2.42943e-06   -3.16870e+00    7    2.0626e-02
-   5.82239    -1.68010e+00    2.91062e-01    7    1.3038e-01
-   8.03716     1.99078e-05    3.16879e+00    7    2.3923e-02
+   5.82239    -1.68010e+00    2.91060e-01    7    1.3884e-01
+   8.03716    -8.57583e-05    3.16846e+00    7    3.1734e-02
 
  Final statistics for this run:
 
  CVode real workspace length              =  129 
  CVode integer workspace length           =   60 
- Number of steps                          =  266 
- Number of f-s                            =  365 
- Number of setups                         =   46 
- Number of nonlinear iterations           =  362 
+ Number of steps                          =  256 
+ Number of f-s                            =  340 
+ Number of setups                         =   38 
+ Number of nonlinear iterations           =  337 
  Number of nonlinear convergence failures =    0 
- Number of error test failures            =   23 
+ Number of error test failures            =   19 
 
  Linear solver real workspace length      =   10 
  Linear solver integer workspace length   =   41 
  Number of Jacobian evaluations           =    5 
  Number of f evals. in linear solver      =    0 
 
- Error overrun = 19.908 
+ Error overrun = 85.758 
 
 
 -------------------------------------------------------------
@@ -68,28 +68,28 @@ Iteration               : NEWTON
 Linear Solver           : Dense, Difference Quotient Jacobian
 
      t           x              xdot         qu     hu 
-   1.39284     1.68010e+00   -2.91056e-01    5    6.5835e-02
-   3.60761    -2.28046e-05   -3.16879e+00    6    3.1773e-02
-   5.82239    -1.68010e+00    2.91059e-01    6    9.3514e-02
-   8.03716    -9.84742e-06    3.16869e+00    6    2.8096e-02
+   1.39284     1.68010e+00   -2.91056e-01    5    1.0169e-01
+   3.60761     1.43150e-05   -3.16866e+00    5    2.2330e-02
+   5.82239    -1.68010e+00    2.91059e-01    4    9.1151e-02
+   8.03716    -2.38065e-05    3.16863e+00    5    2.3112e-02
 
  Final statistics for this run:
 
  CVode real workspace length              =  129 
  CVode integer workspace length           =   60 
- Number of steps                          =  195 
- Number of f-s                            =  267 
- Number of setups                         =   34 
- Number of nonlinear iterations           =  264 
+ Number of steps                          =  197 
+ Number of f-s                            =  274 
+ Number of setups                         =   38 
+ Number of nonlinear iterations           =  271 
  Number of nonlinear convergence failures =    0 
- Number of error test failures            =   15 
+ Number of error test failures            =   17 
 
  Linear solver real workspace length      =   10 
  Linear solver integer workspace length   =   41 
  Number of Jacobian evaluations           =    4 
  Number of f evals. in linear solver      =    8 
 
- Error overrun = 22.805 
+ Error overrun = 23.807 
 
 
 -------------------------------------------------------------
@@ -101,26 +101,26 @@ Linear Solver           : Diagonal Jacobian
      t           x              xdot         qu     hu 
    1.39284     1.68010e+00   -2.91054e-01    6    5.9553e-02
    3.60761     6.36071e-05   -3.16853e+00    6    2.8912e-02
-   5.82239    -1.68011e+00    2.91057e-01    5    9.8149e-02
-   8.03716    -7.70359e-05    3.16847e+00    6    2.3224e-02
+   5.82239    -1.68011e+00    2.91057e-01    4    1.0819e-01
+   8.03716    -8.36706e-05    3.16845e+00    4    1.4514e-02
 
  Final statistics for this run:
 
  CVode real workspace length              =  129 
  CVode integer workspace length           =   60 
- Number of steps                          =  238 
- Number of f-s                            =  329 
- Number of setups                         =   40 
- Number of nonlinear iterations           =  326 
- Number of nonlinear convergence failures =    0 
- Number of error test failures            =   20 
+ Number of steps                          =  251 
+ Number of f-s                            =  342 
+ Number of setups                         =   39 
+ Number of nonlinear iterations           =  339 
+ Number of nonlinear convergence failures =    1 
+ Number of error test failures            =   19 
 
  Linear solver real workspace length      =    6 
  Linear solver integer workspace length   =    3 
- Number of Jacobian evaluations           =   40 
- Number of f evals. in linear solver      =   40 
+ Number of Jacobian evaluations           =   39 
+ Number of f evals. in linear solver      =   39 
 
- Error overrun = 77.036 
+ Error overrun = 83.671 
 
 
 -------------------------------------------------------------
@@ -259,21 +259,21 @@ Iteration               : FIXEDPOINT
      0.010    1.4690e-07    3     1.1459e-02
      0.100    5.2543e-07    4     4.1413e-02
      1.000    1.2207e-06    5     6.8243e-02
-    10.000    9.7711e-07    3     2.8481e-01
-   100.000    2.2510e-07    1     6.7722e-01
+    10.000    2.2913e-06    4     2.7923e-01
+   100.000    5.5556e-09    1     5.5372e-01
 
  Final statistics for this run:
 
  CVode real workspace length              =  589 
  CVode integer workspace length           =   60 
  Number of steps                          =  341 
- Number of f-s                            =  601 
+ Number of f-s                            =  619 
  Number of setups                         =    0 
- Number of nonlinear iterations           =  598 
- Number of nonlinear convergence failures =   79 
+ Number of nonlinear iterations           =  616 
+ Number of nonlinear convergence failures =   77 
  Number of error test failures            =    0 
 
- Error overrun = 1.221 
+ Error overrun = 2.291 
 
 
 -------------------------------------------------------------
@@ -286,24 +286,24 @@ Linear Solver           : Diagonal Jacobian
      0.010    1.3734e-07    3     1.0327e-02
      0.100    2.4956e-06    3     2.3048e-02
      1.000    4.2328e-06    4     4.3778e-02
-    10.000    9.7303e-07    4     3.1286e-01
-   100.000    1.1241e-09    1     3.7371e+02
+    10.000    3.3376e-06    4     1.4834e-01
+   100.000    1.2857e-10    1     8.5538e+01
 
  Final statistics for this run:
 
  CVode real workspace length              =  589 
  CVode integer workspace length           =   60 
- Number of steps                          =  154 
- Number of f-s                            =  218 
- Number of setups                         =   33 
- Number of nonlinear iterations           =  215 
- Number of nonlinear convergence failures =    4 
- Number of error test failures            =    5 
+ Number of steps                          =  151 
+ Number of f-s                            =  208 
+ Number of setups                         =   29 
+ Number of nonlinear iterations           =  205 
+ Number of nonlinear convergence failures =    2 
+ Number of error test failures            =    3 
 
  Linear solver real workspace length      =   75 
  Linear solver integer workspace length   =    3 
- Number of Jacobian evaluations           =   33 
- Number of f evals. in linear solver      =   33 
+ Number of Jacobian evaluations           =   29 
+ Number of f evals. in linear solver      =   29 
 
  Error overrun = 4.233 
 
@@ -318,26 +318,26 @@ Linear Solver           : Band, User-Supplied Jacobian
      0.010    1.3670e-07    3     1.2164e-02
      0.100    4.7920e-07    4     4.2115e-02
      1.000    2.5077e-07    6     1.0365e-01
-    10.000    6.0790e-07    4     4.7206e-01
-   100.000    5.7390e-08    2     1.0750e+01
+    10.000    5.3313e-07    6     1.9063e-01
+   100.000    1.6859e-08    2     1.5751e+01
 
  Final statistics for this run:
 
  CVode real workspace length              =  589 
  CVode integer workspace length           =   60 
- Number of steps                          =  149 
- Number of f-s                            =  183 
- Number of setups                         =   32 
- Number of nonlinear iterations           =  180 
+ Number of steps                          =  167 
+ Number of f-s                            =  191 
+ Number of setups                         =   27 
+ Number of nonlinear iterations           =  188 
  Number of nonlinear convergence failures =    0 
- Number of error test failures            =    6 
+ Number of error test failures            =    3 
 
  Linear solver real workspace length      =  327 
  Linear solver integer workspace length   =   91 
  Number of Jacobian evaluations           =    3 
  Number of f evals. in linear solver      =    0 
 
- Error overrun = 0.608 
+ Error overrun = 0.533 
 
 
 -------------------------------------------------------------
@@ -350,24 +350,24 @@ Linear Solver           : Band, Difference Quotient Jacobian
      0.010    1.4285e-07    3     1.3840e-02
      0.100    5.7337e-07    4     4.2111e-02
      1.000    7.3281e-07    5     6.3684e-02
-    10.000    3.8507e-07    5     2.6026e-01
-   100.000    4.1037e-12    1     6.2591e+01
+    10.000    1.4239e-07    6     4.2155e-01
+   100.000    1.0217e-11    1     1.4664e+02
 
  Final statistics for this run:
 
  CVode real workspace length              =  589 
  CVode integer workspace length           =   60 
- Number of steps                          =  124 
- Number of f-s                            =  141 
- Number of setups                         =   24 
- Number of nonlinear iterations           =  138 
+ Number of steps                          =  185 
+ Number of f-s                            =  216 
+ Number of setups                         =   29 
+ Number of nonlinear iterations           =  213 
  Number of nonlinear convergence failures =    0 
- Number of error test failures            =    1 
+ Number of error test failures            =    4 
 
  Linear solver real workspace length      =  327 
  Linear solver integer workspace length   =   91 
- Number of Jacobian evaluations           =    3 
- Number of f evals. in linear solver      =   18 
+ Number of Jacobian evaluations           =    4 
+ Number of f evals. in linear solver      =   24 
 
  Error overrun = 0.733 
 
