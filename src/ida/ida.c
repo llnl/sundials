@@ -3908,9 +3908,23 @@ static int IDARootfind(IDAMem IDA_mem)
     /* Set next root approximation tmid and get g(tmid).
        If tmid is too close to tlo or thi, adjust it inward,
        by a fractional distance that is between 0.1 and 0.5.  */
-    tmid = IDA_mem->ida_thi -
-           (IDA_mem->ida_thi - IDA_mem->ida_tlo) * IDA_mem->ida_ghi[imax] /
-             (IDA_mem->ida_ghi[imax] - alph * IDA_mem->ida_glo[imax]);
+    /* Where the product of the bracket width and ghi would be subnormal, take
+       the ratio of the g values first: for g values of opposite signs it lies
+       in [0, 1], so tmid stays in [tlo, thi]. */
+    if (SUNRabs((IDA_mem->ida_thi - IDA_mem->ida_tlo) * IDA_mem->ida_ghi[imax]) <
+        SUN_SMALL_REAL)
+    {
+      tmid = IDA_mem->ida_thi -
+             (IDA_mem->ida_thi - IDA_mem->ida_tlo) *
+               (IDA_mem->ida_ghi[imax] /
+                (IDA_mem->ida_ghi[imax] - alph * IDA_mem->ida_glo[imax]));
+    }
+    else
+    {
+      tmid = IDA_mem->ida_thi -
+             (IDA_mem->ida_thi - IDA_mem->ida_tlo) * IDA_mem->ida_ghi[imax] /
+               (IDA_mem->ida_ghi[imax] - alph * IDA_mem->ida_glo[imax]);
+    }
     if (SUNRabs(tmid - IDA_mem->ida_tlo) < HALF * IDA_mem->ida_ttol)
     {
       fracint = SUNRabs(IDA_mem->ida_thi - IDA_mem->ida_tlo) / IDA_mem->ida_ttol;
