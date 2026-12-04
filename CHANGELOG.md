@@ -33,6 +33,22 @@ previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 
 ### Bug Fixes
 
+The Newton nonlinear solver now reports missing required callbacks during
+initialization in all build configurations, preventing NULL callback crashes
+across SUNDIALS packages.
+
+Fixed IDAS staggered forward sensitivity analysis retrying a failed
+converged-state residual evaluation without restoring the attempted step.
+Recoverable failures now reduce the step size and count toward the existing
+convergence-failure limit.
+
+Fixed a bug in the band SUNMatrix `SUNMatScaleAdd` operation where entries
+outside the band of the second matrix were not scaled.
+
+Fixed the KINSOL dense difference-quotient Jacobian leaving a temporary
+perturbation in the solution vector when the system function fails. The
+linear-solver setup failure behavior is unchanged.
+
 Fixed a segfault that could occur when handling errors without a `SUNContext`
 provided.
 
@@ -46,8 +62,29 @@ Fixed a bug where the time-stepping module incorrectly allowed setting an adapti
 step option when using a fixed step size. Now, attempting to set an adaptive
 step option in a fixed step configuration will result in an error.
 
+Fixed a bug in CVODES where a recoverable failure of the right-hand side
+function at the converged state in the staggered sensitivity corrector
+(`CV_STAGGERED` or `CV_STAGGERED1`) was retried without restoring the predicted
+solution or reducing the step size. The next attempt then started from the
+advanced time, so the step covered twice the step size and the first half was
+never corrected. The failure is now handled like other recoverable nonlinear
+solver failures and counts toward the maximum number of convergence failures.
+
+Fixed a bug in LSRKStep where calls to `LSRKStepSetNumDomEigEstPreprocessIters`
+after the first dominant eigenvalue estimate incorrectly set the number of
+preprocessing iterations to the *initial* instead of the requested value.
+
 Fixed a bug in `LSRKStepSetDomEigFrequency` where a negative `nsteps` value was
 stored as the update frequency instead of restoring the default value.
+
+Fixed the Soderlind-family and ImEx Gustafsson `SUNAdaptController` modules so
+that a zero local error estimate no longer leads to an arbitrary step size
+reduction or growth on the following steps. A zero error estimate now restarts
+the controller history.
+
+ARKODE now returns `ARK_CONTROLLER_ERR` when a `SUNAdaptController` returns
+`NaN` for the new step size or otherwise fails during a step. Previously these
+failures were reported as `ARK_ERR_FAILURE` or `ARK_UNRECOGNIZED_ERROR`.
 
 ### Deprecation Notices
 

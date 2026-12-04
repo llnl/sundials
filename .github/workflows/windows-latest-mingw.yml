@@ -28,15 +28,22 @@ jobs:
 
     strategy:
       matrix:
-        msystem: [MINGW64, MINGW32]
+        msystem: [UCRT64, MINGW64, MINGW32]
         include:
+          - msystem: UCRT64
+            target-prefix: mingw-w64-ucrt-x86_64
+            install-openblas: true
+            install-suitesparse: true
+            enable-fortran: true
           - msystem: MINGW64
             target-prefix: mingw-w64-x86_64
-            install-tpls: true
+            install-openblas: true
+            install-suitesparse: false
             enable-fortran: true
           - msystem: MINGW32
             target-prefix: mingw-w64-i686
-            install-tpls: false
+            install-openblas: false
+            install-suitesparse: false
             enable-fortran: false
 
     steps:
@@ -52,8 +59,8 @@ jobs:
             ${{ matrix.target-prefix }}-cmake
             ${{ matrix.target-prefix }}-gcc
             ${{ matrix.enable-fortran && format('{0}-gcc-fortran', matrix.target-prefix) || '' }}
-            ${{ matrix.install-tpls && format('{0}-openblas', matrix.target-prefix) || '' }}
-            ${{ matrix.install-tpls && format('{0}-suitesparse', matrix.target-prefix) || '' }}
+            ${{ matrix.install-openblas && format('{0}-openblas', matrix.target-prefix) || '' }}
+            ${{ matrix.install-suitesparse && format('{0}-suitesparse', matrix.target-prefix) || '' }}
 
     - name: Configure CMake (Static)
       # Configure CMake in a 'build' subdirectory
@@ -70,7 +77,7 @@ jobs:
           -DSUNDIALS_LOGGING_LEVEL=2 \
           -DSUNDIALS_TEST_ENABLE_UNIT_TESTS=OFF \
           -DEXAMPLES_ENABLE_CXX=ON \
-          -DENABLE_KLU=${{ matrix.install-tpls && 'ON' || 'OFF' }}
+          -DENABLE_KLU=${{ matrix.install-suitesparse && 'ON' || 'OFF' }}
 
     - name: Build (Static)
       # Build program
@@ -98,7 +105,7 @@ jobs:
           -DSUNDIALS_LOGGING_LEVEL=2 \
           -DSUNDIALS_TEST_ENABLE_UNIT_TESTS=OFF \
           -DEXAMPLES_ENABLE_CXX=ON \
-          -DENABLE_KLU=${{ matrix.install-tpls && 'ON' || 'OFF' }}
+          -DENABLE_KLU=${{ matrix.install-suitesparse && 'ON' || 'OFF' }}
 
     - name: Build (Shared)
       # Build program
