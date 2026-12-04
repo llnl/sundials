@@ -22,8 +22,8 @@
  *     in the header file sundials_nvector.h.
  * -----------------------------------------------------------------*/
 
-#ifndef _NVECTOR_MANY_VECTOR_H
-#define _NVECTOR_MANY_VECTOR_H
+#ifndef SUNDIALS_NVECTOR_MANYVECTOR_H
+#define SUNDIALS_NVECTOR_MANYVECTOR_H
 
 #include <stdio.h>
 #include <sundials/sundials_core.h>

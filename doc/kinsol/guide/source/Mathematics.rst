@@ -172,22 +172,35 @@ first and simplest is the standard Newton strategy which applies step 2(b) as ab
 most efficient way for furthering convergence of the nonlinear problem. This technique is implemented in the second
 strategy, called Linesearch. This option employs both the :math:`\alpha` and :math:`\beta` conditions of the
 Goldstein-Armijo linesearch given in :cite:p:`DeSc:96` for step 2(b), where :math:`\lambda` is chosen to
-guarantee a sufficient decrease in :math:`F` relative to the step length as well as a minimum step length relative to
-the initial rate of decrease of :math:`F`. One property of the algorithm is that the full Newton step tends to be taken
+guarantee a sufficient decrease in :math:`\frac{1}{2}\|F\|_{D_F}^2` relative to the step length as well as a minimum step length relative to
+the initial rate of decrease of :math:`\frac{1}{2}\|F\|_{D_F}^2`. One property of the algorithm is that the full Newton step tends to be taken
 close to the solution.
 
 KINSOL implements a backtracking algorithm to first find a value :math:`\lambda` such that
 :math:`u_n + \lambda \delta_n` satisfies the sufficient decrease condition (or :math:`\alpha`-condition)
 
-.. math:: F(u_n + \lambda\delta_n) \le F(u_n) + \alpha \nabla F(u_n)^T \lambda\delta_n \, ,
+.. math::
+   \frac{1}{2}\|F(u_n + \lambda\delta_n)\|_{D_F}^2
+   \le \frac{1}{2}\|F(u_n)\|_{D_F}^2
+   + \alpha \lambda F(u_n)^T D_F^2 J(u_n)\delta_n \, ,
 
 where :math:`\alpha = 10^{-4}`. Although backtracking in itself guarantees that the step is not too small, KINSOL
-secondly relaxes :math:`\lambda` to satisfy the so-called :math:`\beta`-condition (equivalent to Wolfe’s curvature
-condition):
+secondly relaxes :math:`\lambda` to satisfy the so-called :math:`\beta`-condition:
 
-.. math:: F(u_n + \lambda\delta_n) \ge F(u_n) + \beta \nabla F(u_n)^T \lambda\delta_n \, ,
+.. math::
+   \frac{1}{2}\|F(u_n + \lambda\delta_n)\|_{D_F}^2
+   \ge \frac{1}{2}\|F(u_n)\|_{D_F}^2
+   + \beta \lambda F(u_n)^T D_F^2 J(u_n)\delta_n \, ,
 
-where :math:`\beta = 0.9`. During this second phase, :math:`\lambda` is allowed to vary in the interval
+where :math:`\beta = 0.9`.
+
+For an inexact linear solve with the default forcing-term choice, KINSOL
+evaluates the slope :math:`F(u_n)^T D_F^2 J(u_n)\delta_n` using a
+Jacobian-vector product. In other cases, it approximates this slope by
+:math:`-\|F(u_n)\|_{D_F}^2`, using the Newton equation
+:math:`J(u_n)\delta_n = -F(u_n)`.
+
+During this second phase, :math:`\lambda` is allowed to vary in the interval
 :math:`[\lambda_{min} , \lambda_{max}]` where
 
 .. math::
