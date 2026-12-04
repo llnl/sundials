@@ -1045,7 +1045,12 @@ to the conservation of energy (for example, in *n*-body problems). For
 non-autonomous *H*, the invariants are no longer directly obtainable from the
 Hamiltonian :cite:p:`Struckmeier:02`.
 
-In practice, the ordering of the variables does not matter and is determined by the user.
+In practice, the layout of :math:`p` and :math:`q` within the vector :math:`y`
+does not matter and is determined by the user. However, the roles of
+:math:`f_1` and :math:`f_2` must not be exchanged, since some methods (e.g.,
+:c:enumerator:`ARKODE_SPRK_MCLACHLAN_4_4` and
+:c:enumerator:`ARKODE_SPRK_MCLACHLAN_5_6`) attain their stated order only
+when :math:`f_1` is the force and :math:`T` is quadratic in :math:`p`.
 SPRKStep utilizes Symplectic Partitioned Runge-Kutta (SPRK) methods represented by the pair
 of explicit and diagonally implicit Butcher tableaux,
 
@@ -1084,8 +1089,8 @@ can be ignored).
 
 #. For :math:`i = 1,\ldots,s` do:
 
-   #. :math:`P_i = P_{i-1} + h_n \hat{a}_i f_1(t_{n-1} + \hat{c}_i h_n, Q_i)`
-   #. :math:`Q_{i+1} = Q_i + h_n a_i f_2(t_{n-1} + c_i h_n, P_i)`
+   #. :math:`P_i = P_{i-1} + h_n \hat{a}_i f_1(t_{n-1} + c_i h_n, Q_i)`
+   #. :math:`Q_{i+1} = Q_i + h_n a_i f_2(t_{n-1} + \hat{c}_i h_n, P_i)`
 
 #. Set :math:`p_n = P_s, q_n = Q_{s+1}`
 
@@ -1102,8 +1107,8 @@ form is used to compute a time step:
 
 #. For :math:`i = 1,\ldots,s` do:
 
-   #. :math:`\Delta P_i = \Delta P_{i-1} + h_n \hat{a}_i f_1(t_{n-1} + \hat{c}_i h_n, q_{n-1} + \Delta Q_i)`
-   #. :math:`\Delta Q_{i+1} = \Delta Q_i + h_n a_i f_2(t_{n-1} + c_i h_n, p_{n-1} + \Delta P_i)`
+   #. :math:`\Delta P_i = \Delta P_{i-1} + h_n \hat{a}_i f_1(t_{n-1} + c_i h_n, q_{n-1} + \Delta Q_i)`
+   #. :math:`\Delta Q_{i+1} = \Delta Q_i + h_n a_i f_2(t_{n-1} + \hat{c}_i h_n, p_{n-1} + \Delta P_i)`
 
 #. Set :math:`\Delta p_n = \Delta P_s, \Delta q_n = \Delta Q_{s+1}`
 
