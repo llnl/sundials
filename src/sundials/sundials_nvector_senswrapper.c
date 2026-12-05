@@ -301,6 +301,25 @@ void N_VDestroy_SensWrapper(N_Vector v)
 }
 
 /*==============================================================================
+  Wrapped vector access
+  ============================================================================*/
+
+N_Vector N_VGetSubvector_SensWrapper(N_Vector v, int i)
+{
+  return NV_VEC_SW(v, i);
+}
+
+N_Vector* N_VGetSubvectors_SensWrapper(N_Vector v)
+{
+  return NV_VECS_SW(v);
+}
+
+void N_VSetSubvector_SensWrapper(N_Vector v, int i, N_Vector subvector)
+{
+  NV_VEC_SW(v, i) = subvector;
+}
+
+/*==============================================================================
   Standard vector operations
   ============================================================================*/
 

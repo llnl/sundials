@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sundials/sundials_math.h>
+#include <sundials/sundials_nvector_senswrapper.h>
 #include <sundials/sundials_types.h>
 
 #include "test_nvector.h"
@@ -97,6 +98,25 @@ int main(int argc, char* argv[])
   /* Test setting/getting array data */
   fails += Test_N_VSetArrayPointer(W, length, 0);
   fails += Test_N_VGetArrayPointer(X, length, 0);
+
+  /* SensWrapper accessors preserve borrowed identity and array ordering. */
+  {
+    N_Vector wrapper = N_VNewEmpty_SensWrapper(2, sunctx);
+    if (wrapper == NULL) { fails++; }
+    else
+    {
+      N_VSetSubvector_SensWrapper(wrapper, 0, W);
+      N_VSetSubvector_SensWrapper(wrapper, 1, X);
+      fails += N_VGetSubvector_SensWrapper(wrapper, 0) != W;
+      fails += N_VGetSubvector_SensWrapper(wrapper, 1) != X;
+      fails += N_VGetSubvectors_SensWrapper(wrapper)[0] != W;
+      fails += N_VGetSubvectors_SensWrapper(wrapper)[1] != X;
+      N_VSetSubvector_SensWrapper(wrapper, 0, X);
+      fails += N_VGetSubvector_SensWrapper(wrapper, 0) != X;
+      N_VDestroy(wrapper);
+      fails += N_VGetArrayPointer(X) == NULL;
+    }
+  }
 
   /* Clone additional vectors for testing */
   Y = N_VClone(X);
