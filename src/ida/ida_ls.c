@@ -1151,7 +1151,7 @@ int idaLsBandDQJac(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
       i2      = SUNMIN(j + mlower, N - 1);
       for (i = i1; i <= i2; i++)
       {
-        SM_COLUMN_ELEMENT_B(col_j, i, j) = inc_inv * (rtemp_data[i] - r_data[i]);
+        col_j[i - j] = inc_inv * (rtemp_data[i] - r_data[i]);
       }
     }
   }

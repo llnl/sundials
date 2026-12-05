@@ -532,7 +532,7 @@ static int KBBDDQJac(KBBDPrecData pdata, N_Vector uu, N_Vector uscale,
       i2      = SUNMIN((j + pdata->mlkeep), (pdata->n_local - 1));
       for (i = i1; i <= i2; i++)
       {
-        SM_COLUMN_ELEMENT_B(col_j, i, j) = inc_inv * (gtempdata[i] - gudata[i]);
+        col_j[i - j] = inc_inv * (gtempdata[i] - gudata[i]);
       }
     }
   }

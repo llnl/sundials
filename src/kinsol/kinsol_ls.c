@@ -875,8 +875,7 @@ int kinLsBandDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
       i2      = SUNMIN(j + mlower, N - 1);
       for (i = i1; i <= i2; i++)
       {
-        SM_COLUMN_ELEMENT_B(col_j, i, j) = inc_inv *
-                                           (futemp_data[i] - fu_data[i]);
+        col_j[i - j] = inc_inv * (futemp_data[i] - fu_data[i]);
       }
     }
   }

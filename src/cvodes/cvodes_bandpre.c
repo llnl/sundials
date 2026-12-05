@@ -524,7 +524,7 @@ static int cvBandPrecDQJac(CVBandPrecData pdata, sunrealtype t, N_Vector y,
       i2      = SUNMIN(j + pdata->ml, pdata->N - 1);
       for (i = i1; i <= i2; i++)
       {
-        SM_COLUMN_ELEMENT_B(col_j, i, j) = inc_inv * (ftemp_data[i] - fy_data[i]);
+        col_j[i - j] = inc_inv * (ftemp_data[i] - fy_data[i]);
       }
     }
   }
