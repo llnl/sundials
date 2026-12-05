@@ -156,9 +156,10 @@ int main()
   // Initialize vector data structure and specify initial condition
   y = N_VNew_Serial(NEQ, sunctx);
   if (check_flag((void*)y, "N_VNew_Serial", 0)) { return 1; }
-  NV_Ith_S(y, 0) = 1.0;
-  NV_Ith_S(y, 1) = 1.0;
-  NV_Ith_S(y, 2) = 1.0;
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  ydata[0] = 1.0;
+  ydata[1] = 1.0;
+  ydata[2] = 1.0;
 
   // Initialize dense matrix data structure and solver
   A = SUNDenseMatrix(NEQ, NEQ, sunctx);
@@ -203,7 +204,7 @@ int main()
 
   // output initial condition to disk
   fprintf(UFID, " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM "\n", T0,
-          NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+          ydata[0], ydata[1], ydata[2]);
 
   /* Main time-stepping loop: calls ARKodeEvolve to perform the integration, then
      prints results.  Stops when the final time has been reached */
@@ -217,9 +218,9 @@ int main()
     if (check_flag(&flag, "ARKodeEvolve", 1)) { break; }
     printf("  %8.4" FSYM "  %8.5" FSYM "  %8.5" FSYM "  %8.5" FSYM
            "\n", // access/print solution
-           t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+           t, ydata[0], ydata[1], ydata[2]);
     fprintf(UFID, " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM "\n", t,
-            NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+            ydata[0], ydata[1], ydata[2]);
     if (flag >= 0)
     { // successful solve: update time
       tout += dTout;
@@ -291,9 +292,11 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   sunrealtype* rdata = (sunrealtype*)user_data; // cast user_data to sunrealtype
   sunrealtype lam    = rdata[0];       // set shortcut for stiffness parameter
-  sunrealtype y0     = NV_Ith_S(y, 0); // access current solution values
-  sunrealtype y1     = NV_Ith_S(y, 1);
-  sunrealtype y2     = NV_Ith_S(y, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* fdata = N_VGetArrayPointer(ydot);
+  sunrealtype y0     = ydata[0]; // access current solution values
+  sunrealtype y1     = ydata[1];
+  sunrealtype y2     = ydata[2];
   sunrealtype yd0, yd1, yd2;
 
   // fill in the RHS function: f(t,y) = V*D*Vi*y
@@ -306,9 +309,9 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
   yd0               = 1.0 * y0 - 1.0 * y1 + 1.0 * y2; // yd = V*y
   yd1               = -1.0 * y0 + 2.0 * y1 + 1.0 * y2;
   yd2               = 0.0 * y0 - 1.0 * y1 + 2.0 * y2;
-  NV_Ith_S(ydot, 0) = yd0;
-  NV_Ith_S(ydot, 1) = yd1;
-  NV_Ith_S(ydot, 2) = yd2;
+  fdata[0] = yd0;
+  fdata[1] = yd1;
+  fdata[2] = yd2;
 
   return 0; // Return with success
 }
@@ -335,31 +338,34 @@ static int Jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
 
   // Fill in temporary matrices:
   //    V = [1 -1 1; -1 2 1; 0 -1 2]
-  SM_ELEMENT_D(V, 0, 0) = 1.0;
-  SM_ELEMENT_D(V, 0, 1) = -1.0;
-  SM_ELEMENT_D(V, 0, 2) = 1.0;
-  SM_ELEMENT_D(V, 1, 0) = -1.0;
-  SM_ELEMENT_D(V, 1, 1) = 2.0;
-  SM_ELEMENT_D(V, 1, 2) = 1.0;
-  SM_ELEMENT_D(V, 2, 0) = 0.0;
-  SM_ELEMENT_D(V, 2, 1) = -1.0;
-  SM_ELEMENT_D(V, 2, 2) = 2.0;
+  sunscalartype** Vcols = SUNDenseMatrix_Cols(V);
+  Vcols[0][0] = 1.0;
+  Vcols[1][0] = -1.0;
+  Vcols[2][0] = 1.0;
+  Vcols[0][1] = -1.0;
+  Vcols[1][1] = 2.0;
+  Vcols[2][1] = 1.0;
+  Vcols[0][2] = 0.0;
+  Vcols[1][2] = -1.0;
+  Vcols[2][2] = 2.0;
 
   //    Vi = 0.25*[5 1 -3; 2 2 -2; 1 1 1]
-  SM_ELEMENT_D(Vi, 0, 0) = 0.25 * 5.0;
-  SM_ELEMENT_D(Vi, 0, 1) = 0.25 * 1.0;
-  SM_ELEMENT_D(Vi, 0, 2) = -0.25 * 3.0;
-  SM_ELEMENT_D(Vi, 1, 0) = 0.25 * 2.0;
-  SM_ELEMENT_D(Vi, 1, 1) = 0.25 * 2.0;
-  SM_ELEMENT_D(Vi, 1, 2) = -0.25 * 2.0;
-  SM_ELEMENT_D(Vi, 2, 0) = 0.25 * 1.0;
-  SM_ELEMENT_D(Vi, 2, 1) = 0.25 * 1.0;
-  SM_ELEMENT_D(Vi, 2, 2) = 0.25 * 1.0;
+  sunscalartype** Vicols = SUNDenseMatrix_Cols(Vi);
+  Vicols[0][0] = 0.25 * 5.0;
+  Vicols[1][0] = 0.25 * 1.0;
+  Vicols[2][0] = -0.25 * 3.0;
+  Vicols[0][1] = 0.25 * 2.0;
+  Vicols[1][1] = 0.25 * 2.0;
+  Vicols[2][1] = -0.25 * 2.0;
+  Vicols[0][2] = 0.25 * 1.0;
+  Vicols[1][2] = 0.25 * 1.0;
+  Vicols[2][2] = 0.25 * 1.0;
 
   //    D = [-0.5 0 0; 0 -0.1 0; 0 0 lam]
-  SM_ELEMENT_D(D, 0, 0) = -0.5;
-  SM_ELEMENT_D(D, 1, 1) = -0.1;
-  SM_ELEMENT_D(D, 2, 2) = lam;
+  sunscalartype** Dcols = SUNDenseMatrix_Cols(D);
+  Dcols[0][0] = -0.5;
+  Dcols[1][1] = -0.1;
+  Dcols[2][2] = lam;
 
   // Compute J = V*D*Vi
   if (SUNDlsMat_dense_MM(D, Vi, J) != 0)

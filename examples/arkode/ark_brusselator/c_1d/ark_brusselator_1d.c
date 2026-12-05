@@ -435,22 +435,21 @@ static int LaplaceMatrix(sunrealtype c, SUNMatrix Jac, UserData udata)
   sunrealtype dx = udata->dx;
   sunindextype i;
 
-  /* iterate over intervals, filling in Jacobian of (L*y) using SM_ELEMENT_B
-     macro (see sunmatrix_band.h) */
+  sunscalartype** cols = SUNBandMatrix_Cols(Jac);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(Jac);
+
+  /* Band storage uses row minus column plus smu; nodes are three entries apart. */
   for (i = 1; i < N - 1; i++)
   {
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i - 1, 0)) += c * udata->du / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i - 1, 1)) += c * udata->dv / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 2), IDX(i - 1, 2)) += c * udata->dw / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i, 0)) += -c * SUN_RCONST(2.0) *
-                                               udata->du / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i, 1)) += -c * SUN_RCONST(2.0) *
-                                               udata->dv / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 2), IDX(i, 2)) += -c * SUN_RCONST(2.0) *
-                                               udata->dw / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i + 1, 0)) += c * udata->du / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i + 1, 1)) += c * udata->dv / dx / dx;
-    SM_ELEMENT_B(Jac, IDX(i, 2), IDX(i + 1, 2)) += c * udata->dw / dx / dx;
+    cols[IDX(i - 1, 0)][smu + 3] += c * udata->du / dx / dx;
+    cols[IDX(i - 1, 1)][smu + 3] += c * udata->dv / dx / dx;
+    cols[IDX(i - 1, 2)][smu + 3] += c * udata->dw / dx / dx;
+    cols[IDX(i, 0)][smu] += -c * SUN_RCONST(2.0) * udata->du / dx / dx;
+    cols[IDX(i, 1)][smu] += -c * SUN_RCONST(2.0) * udata->dv / dx / dx;
+    cols[IDX(i, 2)][smu] += -c * SUN_RCONST(2.0) * udata->dw / dx / dx;
+    cols[IDX(i + 1, 0)][smu - 3] += c * udata->du / dx / dx;
+    cols[IDX(i + 1, 1)][smu - 3] += c * udata->dv / dx / dx;
+    cols[IDX(i + 1, 2)][smu - 3] += c * udata->dw / dx / dx;
   }
 
   return 0; /* Return with success */
@@ -468,6 +467,8 @@ static int ReactionJac(sunrealtype c, N_Vector y, SUNMatrix Jac, UserData udata)
   if (check_flag((void*)Ydata, "N_VGetArrayPointer", 0)) { return 1; }
 
   /* iterate over nodes, filling in Jacobian of reaction terms */
+  sunscalartype** cols = SUNBandMatrix_Cols(Jac);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(Jac);
   for (i = 1; i < N - 1; i++)
   {
     u = Ydata[IDX(i, 0)]; /* set nodal value shortcuts */
@@ -475,19 +476,19 @@ static int ReactionJac(sunrealtype c, N_Vector y, SUNMatrix Jac, UserData udata)
     w = Ydata[IDX(i, 2)];
 
     /* all vars wrt u */
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i, 0)) +=
+    cols[IDX(i, 0)][smu] +=
       c * (SUN_RCONST(2.0) * u * v - (w + SUN_RCONST(1.0)));
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i, 0)) += c * (w - SUN_RCONST(2.0) * u * v);
-    SM_ELEMENT_B(Jac, IDX(i, 2), IDX(i, 0)) += c * (-w);
+    cols[IDX(i, 0)][smu + 1] += c * (w - SUN_RCONST(2.0) * u * v);
+    cols[IDX(i, 0)][smu + 2] += c * (-w);
 
     /* all vars wrt v */
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i, 1)) += c * (u * u);
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i, 1)) += c * (-u * u);
+    cols[IDX(i, 1)][smu - 1] += c * (u * u);
+    cols[IDX(i, 1)][smu] += c * (-u * u);
 
     /* all vars wrt w */
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i, 2)) += c * (-u);
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i, 2)) += c * (u);
-    SM_ELEMENT_B(Jac, IDX(i, 2), IDX(i, 2)) += c * (-SUN_RCONST(1.0) / ep - u);
+    cols[IDX(i, 2)][smu - 2] += c * (-u);
+    cols[IDX(i, 2)][smu - 1] += c * (u);
+    cols[IDX(i, 2)][smu] += c * (-SUN_RCONST(1.0) / ep - u);
   }
 
   return 0; /* Return with success */

@@ -1368,15 +1368,16 @@ static int Jm(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   t11                   = ONE - (u * u - p(t, *opts) - TWO) / (TWO * u * u);
   t22                   = ONE - (v * v - q(t, *opts) - TWO) / (TWO * v * v);
   t33                   = ONE - (w * w - r(t, *opts) - TWO) / (TWO * w * w);
-  SM_ELEMENT_D(J, 0, 0) = ZERO;
-  SM_ELEMENT_D(J, 0, 1) = ZERO;
-  SM_ELEMENT_D(J, 0, 2) = ZERO;
-  SM_ELEMENT_D(J, 1, 0) = opts->e * t11;
-  SM_ELEMENT_D(J, 1, 1) = opts->al * t22 - qdot(t, *opts) / (TWO * v * v);
-  SM_ELEMENT_D(J, 1, 2) = opts->be * t33;
-  SM_ELEMENT_D(J, 2, 0) = ZERO;
-  SM_ELEMENT_D(J, 2, 1) = ZERO;
-  SM_ELEMENT_D(J, 2, 2) = ZERO;
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(J);
+  Jcols[0][0] = ZERO;
+  Jcols[1][0] = ZERO;
+  Jcols[2][0] = ZERO;
+  Jcols[0][1] = opts->e * t11;
+  Jcols[1][1] = opts->al * t22 - qdot(t, *opts) / (TWO * v * v);
+  Jcols[2][1] = opts->be * t33;
+  Jcols[0][2] = ZERO;
+  Jcols[1][2] = ZERO;
+  Jcols[2][2] = ZERO;
 
   // Return with success
   return 0;
@@ -1400,15 +1401,16 @@ static int Jmi(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   t11                   = ONE - (u * u - p(t, *opts) - TWO) / (TWO * u * u);
   t22                   = ONE - (v * v - q(t, *opts) - TWO) / (TWO * v * v);
   t33                   = ONE - (w * w - r(t, *opts) - TWO) / (TWO * w * w);
-  SM_ELEMENT_D(J, 0, 0) = ZERO;
-  SM_ELEMENT_D(J, 0, 1) = ZERO;
-  SM_ELEMENT_D(J, 0, 2) = ZERO;
-  SM_ELEMENT_D(J, 1, 0) = opts->e * t11;
-  SM_ELEMENT_D(J, 1, 1) = opts->al * t22;
-  SM_ELEMENT_D(J, 1, 2) = opts->be * t33;
-  SM_ELEMENT_D(J, 2, 0) = ZERO;
-  SM_ELEMENT_D(J, 2, 1) = ZERO;
-  SM_ELEMENT_D(J, 2, 2) = ZERO;
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(J);
+  Jcols[0][0] = ZERO;
+  Jcols[1][0] = ZERO;
+  Jcols[2][0] = ZERO;
+  Jcols[0][1] = opts->e * t11;
+  Jcols[1][1] = opts->al * t22;
+  Jcols[2][1] = opts->be * t33;
+  Jcols[0][2] = ZERO;
+  Jcols[1][2] = ZERO;
+  Jcols[2][2] = ZERO;
 
   // Return with success
   return 0;
@@ -1432,15 +1434,16 @@ static int Js(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   t11                   = ONE - (u * u - p(t, *opts) - TWO) / (TWO * u * u);
   t22                   = ONE - (v * v - q(t, *opts) - TWO) / (TWO * v * v);
   t33                   = ONE - (w * w - r(t, *opts) - TWO) / (TWO * w * w);
-  SM_ELEMENT_D(J, 0, 0) = opts->G * t11 - pdot(t, *opts) / (TWO * u * u);
-  SM_ELEMENT_D(J, 0, 1) = opts->e * t22;
-  SM_ELEMENT_D(J, 0, 2) = opts->e * t33;
-  SM_ELEMENT_D(J, 1, 0) = ZERO;
-  SM_ELEMENT_D(J, 1, 1) = ZERO;
-  SM_ELEMENT_D(J, 1, 2) = ZERO;
-  SM_ELEMENT_D(J, 2, 0) = ZERO;
-  SM_ELEMENT_D(J, 2, 1) = ZERO;
-  SM_ELEMENT_D(J, 2, 2) = ZERO;
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(J);
+  Jcols[0][0] = opts->G * t11 - pdot(t, *opts) / (TWO * u * u);
+  Jcols[1][0] = opts->e * t22;
+  Jcols[2][0] = opts->e * t33;
+  Jcols[0][1] = ZERO;
+  Jcols[1][1] = ZERO;
+  Jcols[2][1] = ZERO;
+  Jcols[0][2] = ZERO;
+  Jcols[1][2] = ZERO;
+  Jcols[2][2] = ZERO;
 
   // Return with success
   return 0;
@@ -1464,15 +1467,16 @@ static int Jsi(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   t11                   = ONE - (u * u - p(t, *opts) - TWO) / (TWO * u * u);
   t22                   = ONE - (v * v - q(t, *opts) - TWO) / (TWO * v * v);
   t33                   = ONE - (w * w - r(t, *opts) - TWO) / (TWO * w * w);
-  SM_ELEMENT_D(J, 0, 0) = opts->G * t11;
-  SM_ELEMENT_D(J, 0, 1) = opts->e * t22;
-  SM_ELEMENT_D(J, 0, 2) = opts->e * t33;
-  SM_ELEMENT_D(J, 1, 0) = ZERO;
-  SM_ELEMENT_D(J, 1, 1) = ZERO;
-  SM_ELEMENT_D(J, 1, 2) = ZERO;
-  SM_ELEMENT_D(J, 2, 0) = ZERO;
-  SM_ELEMENT_D(J, 2, 1) = ZERO;
-  SM_ELEMENT_D(J, 2, 2) = ZERO;
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(J);
+  Jcols[0][0] = opts->G * t11;
+  Jcols[1][0] = opts->e * t22;
+  Jcols[2][0] = opts->e * t33;
+  Jcols[0][1] = ZERO;
+  Jcols[1][1] = ZERO;
+  Jcols[2][1] = ZERO;
+  Jcols[0][2] = ZERO;
+  Jcols[1][2] = ZERO;
+  Jcols[2][2] = ZERO;
 
   // Return with success
   return 0;
@@ -1535,9 +1539,10 @@ static sunrealtype wtrue(sunrealtype t, const Options& opts)
 
 static int Ytrue(sunrealtype t, N_Vector y, const Options& opts)
 {
-  NV_Ith_S(y, 0) = utrue(t, opts);
-  NV_Ith_S(y, 1) = vtrue(t, opts);
-  NV_Ith_S(y, 2) = wtrue(t, opts);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  ydata[0] = utrue(t, opts);
+  ydata[1] = vtrue(t, opts);
+  ydata[2] = wtrue(t, opts);
   return (0);
 }
 

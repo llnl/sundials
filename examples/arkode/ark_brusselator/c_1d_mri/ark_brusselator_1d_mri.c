@@ -521,13 +521,15 @@ static int Jf(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
   sunrealtype ep = udata->ep;
   sunindextype i;
   sunrealtype u, v, w;
-  sunrealtype* Ydata = NULL;
+  sunscalartype* Ydata = NULL;
 
   /* access solution array */
   Ydata = N_VGetArrayPointer(y);
   if (check_retval((void*)Ydata, "N_VGetArrayPointer", 0)) { return 1; }
 
   /* iterate over nodes, filling in Jacobian entries */
+  sunscalartype** cols = SUNBandMatrix_Cols(Jac);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(Jac);
   for (i = 0; i < N; i++)
   {
     /* set nodal value shortcuts (shifted index due to start at first interior node) */
@@ -536,18 +538,18 @@ static int Jf(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
     w = Ydata[IDX(i, 2)];
 
     /* all vars wrt u */
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i, 0)) = TWO * u * v - (w + ONE);
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i, 0)) = w - TWO * u * v;
-    SM_ELEMENT_B(Jac, IDX(i, 2), IDX(i, 0)) = -w;
+    cols[IDX(i, 0)][smu] = TWO * u * v - (w + ONE);
+    cols[IDX(i, 0)][smu + 1] = w - TWO * u * v;
+    cols[IDX(i, 0)][smu + 2] = -w;
 
     /* all vars wrt v */
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i, 1)) = u * u;
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i, 1)) = -u * u;
+    cols[IDX(i, 1)][smu - 1] = u * u;
+    cols[IDX(i, 1)][smu] = -u * u;
 
     /* all vars wrt w */
-    SM_ELEMENT_B(Jac, IDX(i, 0), IDX(i, 2)) = -u;
-    SM_ELEMENT_B(Jac, IDX(i, 1), IDX(i, 2)) = u;
-    SM_ELEMENT_B(Jac, IDX(i, 2), IDX(i, 2)) = -ONE / ep - u;
+    cols[IDX(i, 2)][smu - 2] = -u;
+    cols[IDX(i, 2)][smu - 1] = u;
+    cols[IDX(i, 2)][smu] = -ONE / ep - u;
   }
 
   /* return success */

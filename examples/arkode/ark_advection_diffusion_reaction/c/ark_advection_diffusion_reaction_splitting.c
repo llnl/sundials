@@ -286,12 +286,14 @@ static int jac_diffusion(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
   UserData* udata   = (UserData*)user_data;
   sunrealtype coeff = udata->b / (udata->dx * udata->dx);
 
-  SM_ELEMENT_B(Jac, 0, 0) = -2 * coeff;
+  sunscalartype** cols = SUNBandMatrix_Cols(Jac);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(Jac);
+  cols[0][smu] = -2 * coeff;
   for (int i = 1; i < udata->N; i++)
   {
-    SM_ELEMENT_B(Jac, i - 1, i) = coeff;
-    SM_ELEMENT_B(Jac, i, i)     = -2 * coeff;
-    SM_ELEMENT_B(Jac, i, i - 1) = coeff;
+    cols[i][smu - 1] = coeff;
+    cols[i][smu]     = -2 * coeff;
+    cols[i - 1][smu + 1] = coeff;
   }
 
   return 0;
