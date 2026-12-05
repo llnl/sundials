@@ -43,7 +43,7 @@ constexpr const sunindextype MAX_WARPS      = MAX_BLOCK_SIZE / WARP_SIZE;
 class ExecPolicy
 {
 public:
-  ExecPolicy(hipStream_t stream = 0) : stream_(stream) {}
+  ExecPolicy(hipStream_t stream = nullptr) : stream_(stream) {}
 
   virtual size_t gridSize(size_t numWorkUnits = 0, size_t blockDim = 0) const = 0;
   virtual size_t blockSize(size_t numWorkUnits = 0, size_t gridDim = 0) const = 0;
@@ -77,7 +77,7 @@ protected:
 class ThreadDirectExecPolicy : public ExecPolicy
 {
 public:
-  ThreadDirectExecPolicy(const size_t blockDim, hipStream_t stream = 0)
+  ThreadDirectExecPolicy(const size_t blockDim, hipStream_t stream = nullptr)
     : blockDim_(blockDim), ExecPolicy(stream)
   {}
 
@@ -85,18 +85,20 @@ public:
     : blockDim_(ex.blockDim_), ExecPolicy(ex.stream_)
   {}
 
-  virtual size_t gridSize(size_t numWorkUnits = 0, size_t /*blockDim*/ = 0) const
+  virtual size_t gridSize(size_t numWorkUnits = 0,
+                          size_t /*blockDim*/ = 0) const final
   {
     /* ceil(n/m) = floor((n + m - 1) / m) */
     return (numWorkUnits + blockSize() - 1) / blockSize();
   }
 
-  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0, size_t /*gridDim*/ = 0) const
+  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0,
+                           size_t /*gridDim*/      = 0) const final
   {
     return blockDim_;
   }
 
-  virtual ExecPolicy* clone() const
+  virtual ExecPolicy* clone() const final
   {
     return static_cast<ExecPolicy*>(new ThreadDirectExecPolicy(*this));
   }
@@ -115,7 +117,7 @@ class GridStrideExecPolicy : public ExecPolicy
 {
 public:
   GridStrideExecPolicy(const size_t blockDim, const size_t gridDim,
-                       hipStream_t stream = 0)
+                       hipStream_t stream = nullptr)
     : blockDim_(blockDim), gridDim_(gridDim), ExecPolicy(stream)
   {}
 
@@ -123,17 +125,19 @@ public:
     : blockDim_(ex.blockDim_), gridDim_(ex.gridDim_), ExecPolicy(ex.stream_)
   {}
 
-  virtual size_t gridSize(size_t /*numWorkUnits*/ = 0, size_t /*blockDim*/ = 0) const
+  virtual size_t gridSize(size_t /*numWorkUnits*/ = 0,
+                          size_t /*blockDim*/     = 0) const final
   {
     return gridDim_;
   }
 
-  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0, size_t /*gridDim*/ = 0) const
+  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0,
+                           size_t /*gridDim*/      = 0) const final
   {
     return blockDim_;
   }
 
-  virtual ExecPolicy* clone() const
+  virtual ExecPolicy* clone() const final
   {
     return static_cast<ExecPolicy*>(new GridStrideExecPolicy(*this));
   }
@@ -156,7 +160,7 @@ class BlockReduceAtomicExecPolicy : public ExecPolicy
 {
 public:
   BlockReduceAtomicExecPolicy(const size_t blockDim, const size_t gridDim = 0,
-                              hipStream_t stream = 0)
+                              hipStream_t stream = nullptr)
     : blockDim_(blockDim), gridDim_(gridDim), ExecPolicy(stream)
   {
     if (blockDim < 1 || blockDim % WARP_SIZE)
@@ -170,7 +174,8 @@ public:
     : blockDim_(ex.blockDim_), gridDim_(ex.gridDim_), ExecPolicy(ex.stream_)
   {}
 
-  virtual size_t gridSize(size_t numWorkUnits = 0, size_t /*blockDim*/ = 0) const
+  virtual size_t gridSize(size_t numWorkUnits = 0,
+                          size_t /*blockDim*/ = 0) const final
   {
     if (gridDim_ == 0)
     {
@@ -179,17 +184,18 @@ public:
     return gridDim_;
   }
 
-  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0, size_t /*gridDim*/ = 0) const
+  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0,
+                           size_t /*gridDim*/      = 0) const final
   {
     return blockDim_;
   }
 
-  virtual ExecPolicy* clone() const
+  virtual ExecPolicy* clone() const final
   {
     return static_cast<ExecPolicy*>(new BlockReduceAtomicExecPolicy(*this));
   }
 
-  virtual bool atomic() const { return true; }
+  virtual bool atomic() const final { return true; }
 
 private:
   const size_t blockDim_;
@@ -200,7 +206,7 @@ class BlockReduceExecPolicy : public ExecPolicy
 {
 public:
   BlockReduceExecPolicy(const size_t blockDim, const size_t gridDim = 0,
-                        hipStream_t stream = 0)
+                        hipStream_t stream = nullptr)
     : blockDim_(blockDim), gridDim_(gridDim), ExecPolicy(stream)
   {
     if (blockDim < 1 || blockDim % WARP_SIZE)
@@ -214,7 +220,8 @@ public:
     : blockDim_(ex.blockDim_), gridDim_(ex.gridDim_), ExecPolicy(ex.stream_)
   {}
 
-  virtual size_t gridSize(size_t numWorkUnits = 0, size_t /*blockDim*/ = 0) const
+  virtual size_t gridSize(size_t numWorkUnits = 0,
+                          size_t /*blockDim*/ = 0) const final
   {
     if (gridDim_ == 0)
     {
@@ -223,17 +230,18 @@ public:
     return gridDim_;
   }
 
-  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0, size_t /*gridDim*/ = 0) const
+  virtual size_t blockSize(size_t /*numWorkUnits*/ = 0,
+                           size_t /*gridDim*/      = 0) const final
   {
     return blockDim_;
   }
 
-  virtual ExecPolicy* clone() const
+  virtual ExecPolicy* clone() const final
   {
     return static_cast<ExecPolicy*>(new BlockReduceExecPolicy(*this));
   }
 
-  bool atomic() const { return false; }
+  bool atomic() const final { return false; }
 
 private:
   const size_t blockDim_;

@@ -96,7 +96,7 @@ typedef sunindextype (*KLUSolveFn)(sun_klu_symbolic*, sun_klu_numeric*,
                                    sun_klu_common*);
 #endif
 
-struct _SUNLinearSolverContent_KLU
+struct SUNLinearSolverContent_KLU_
 {
   int last_flag;
   int first_factorize;
@@ -106,7 +106,7 @@ struct _SUNLinearSolverContent_KLU
   KLUSolveFn klu_solver;
 };
 
-typedef struct _SUNLinearSolverContent_KLU* SUNLinearSolverContent_KLU;
+typedef struct SUNLinearSolverContent_KLU_* SUNLinearSolverContent_KLU;
 
 /* -------------------------------------
  * Exported Functions for SUNLINSOL_KLU
@@ -126,23 +126,6 @@ SUNDIALS_EXPORT int SUNLinSol_KLUSetOrdering(SUNLinearSolver S,
 SUNDIALS_EXPORT sun_klu_symbolic* SUNLinSol_KLUGetSymbolic(SUNLinearSolver S);
 SUNDIALS_EXPORT sun_klu_numeric* SUNLinSol_KLUGetNumeric(SUNLinearSolver S);
 SUNDIALS_EXPORT sun_klu_common* SUNLinSol_KLUGetCommon(SUNLinearSolver S);
-
-/* -----------------------------------------------
- *  Implementations of SUNLinearSolver operations
- * ----------------------------------------------- */
-
-SUNDIALS_EXPORT SUNLinearSolver_Type SUNLinSolGetType_KLU(SUNLinearSolver S);
-SUNDIALS_EXPORT SUNLinearSolver_ID SUNLinSolGetID_KLU(SUNLinearSolver S);
-SUNDIALS_EXPORT SUNErrCode SUNLinSolInitialize_KLU(SUNLinearSolver S);
-SUNDIALS_EXPORT int SUNLinSolSetup_KLU(SUNLinearSolver S, SUNMatrix A);
-SUNDIALS_EXPORT int SUNLinSolSolve_KLU(SUNLinearSolver S, SUNMatrix A,
-                                       N_Vector x, N_Vector b, sunrealtype tol);
-SUNDIALS_EXPORT sunindextype SUNLinSolLastFlag_KLU(SUNLinearSolver S);
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNLinSolSpace_KLU(SUNLinearSolver S, long int* lenrwLS,
-                              long int* leniwLS);
-SUNDIALS_EXPORT SUNErrCode SUNLinSolFree_KLU(SUNLinearSolver S);
 
 #ifdef __cplusplus
 }

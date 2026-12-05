@@ -20,7 +20,7 @@ C++ Example Problems
 ====================
 
 Parallel Matrix-Free Example: kin_heat_2d_nonlin_p
--------------------------------------------------
+--------------------------------------------------
 
 As an illustration using KINSOL for the solution of nonlinear systems in
 parallel, we give a sample program called ``kin_heat_2d_nonlin_p.cpp``. It uses
@@ -158,7 +158,7 @@ Input Parameter Flags for Nonlinear Function :math:`c(u)`
 +------------+--------------------------------------------------------------------------------------+
 
 Parallel Example Using hypre: kin_heat_2d_nonlin_hypre_pfmg
-----------------------------------------------------------
+-----------------------------------------------------------
 
 As an illustration of the use of the KINSOL package for the solution of
 nonlinear systems in parallel and using *hypre* linear solvers, we give a sample
