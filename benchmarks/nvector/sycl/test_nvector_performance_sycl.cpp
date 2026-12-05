@@ -238,7 +238,7 @@ void collect_times(N_Vector X, double* times, int ntimes)
 
 void sync_device(N_Vector x)
 {
-  ((N_VectorContent_Sycl)(x->content))->queue->wait();
+  N_VGetQueue_Sycl(x)->wait();
   return;
 }
 

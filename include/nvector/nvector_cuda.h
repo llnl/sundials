@@ -73,6 +73,8 @@ SUNDIALS_EXPORT N_Vector N_VMakeManaged_Cuda(sunindextype length,
                                              sunrealtype* vdata_1d,
                                              SUNContext sunctx);
 SUNDIALS_EXPORT sunbooleantype N_VIsManagedMemory_Cuda(N_Vector x);
+/* Borrowed streaming policy, valid until policy replacement or destruction. */
+SUNDIALS_EXPORT SUNCudaExecPolicy* N_VGetKernelExecPolicy_Cuda(N_Vector x);
 SUNDIALS_EXPORT
 SUNErrCode N_VSetKernelExecPolicy_Cuda(N_Vector x,
                                        SUNCudaExecPolicy* stream_exec_policy,
