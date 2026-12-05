@@ -30,6 +30,9 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Added `N_VGetNumThreads_OpenMP` and `N_VGetNumThreads_Pthreads` to query
+vector thread counts without accessing content macros or structs.
+
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles

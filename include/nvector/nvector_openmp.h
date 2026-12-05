@@ -105,6 +105,9 @@ SUNDIALS_EXPORT
 N_Vector N_VMake_OpenMP(sunindextype vec_length, sunscalartype* v_data_1d,
                         int num_threads, SUNContext sunctx);
 
+SUNDIALS_EXPORT
+int N_VGetNumThreads_OpenMP(N_Vector v);
+
 /*
  * -----------------------------------------------------------------
  * Enable / disable fused vector operations
