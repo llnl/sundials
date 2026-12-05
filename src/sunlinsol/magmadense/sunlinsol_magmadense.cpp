@@ -107,7 +107,6 @@ SUNLinearSolver SUNLinSol_MagmaDense(N_Vector y, SUNMatrix Amat, SUNContext sunc
   int retval = 0;
   SUNLinearSolver S;
   SUNLinearSolverContent_MagmaDense content;
-  SUNMatrixContent_MagmaDense A;
   sunindextype M, nblocks;
 
   /* Check inputs */
@@ -124,15 +123,17 @@ SUNLinearSolver SUNLinSol_MagmaDense(N_Vector y, SUNMatrix Amat, SUNContext sunc
   /* Check compatibility with supplied SUNMatrix */
   if (SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE) { return (NULL); }
 
-  if (Amat->content == NULL) { return (NULL); }
-
-  A = (SUNMatrixContent_MagmaDense)Amat->content;
+  if (SUNMatrix_MagmaDense_MemoryHelper(Amat) == NULL) { return (NULL); }
 
   /* Check that the matrix is square */
-  if (A->M != A->N) { return (NULL); }
+  if (SUNMatrix_MagmaDense_BlockRows(Amat) !=
+      SUNMatrix_MagmaDense_BlockColumns(Amat))
+  {
+    return (NULL);
+  }
 
-  M       = A->M;
-  nblocks = A->nblocks;
+  M       = SUNMatrix_MagmaDense_BlockRows(Amat);
+  nblocks = SUNMatrix_MagmaDense_NumBlocks(Amat);
 
   /* Check that the matrix and vector dimensions agree */
   if (M * nblocks != N_VGetLength(y)) { return (NULL); }
@@ -172,8 +173,8 @@ SUNLinearSolver SUNLinSol_MagmaDense(N_Vector y, SUNMatrix Amat, SUNContext sunc
   content->pivotsarr = NULL;
   content->infoarr   = NULL;
   content->rhsarr    = NULL;
-  content->memhelp   = A->memhelp;
-  content->q         = A->q;
+  content->memhelp   = SUNMatrix_MagmaDense_MemoryHelper(Amat);
+  content->q         = SUNMatrix_MagmaDense_Queue(Amat);
 
   /* Allocate data */
 

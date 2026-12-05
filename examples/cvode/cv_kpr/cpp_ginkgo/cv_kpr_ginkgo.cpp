@@ -236,7 +236,7 @@ int J(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J, void* user_data,
   const sunrealtype d = udata[3];
 
   sunscalartype* ydata = N_VGetArrayPointer(y);
-  auto J_gko         = static_cast<SUNGkoMatrixType*>(J->content)->GkoMtx();
+  auto J_gko         = sundials::ginkgo::GetMatrix<GkoMatrixType>(J);
   auto J_data        = J_gko->get_values();
 
   const sunrealtype u = ydata[0];
