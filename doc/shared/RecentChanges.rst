@@ -30,6 +30,10 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Migrated unit-test and benchmark vector/matrix content accesses to accessor
+functions, preferring generic N_Vector routines where available. The Trilinos
+vector getter now returns an empty RCP for an empty vector clone.
+
 Replaced band-matrix content macros in package preconditioners, Jacobian
 code, and the band linear solver with existing accessors and column indexing.
 

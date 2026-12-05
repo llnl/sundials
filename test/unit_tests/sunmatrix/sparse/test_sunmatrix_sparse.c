@@ -428,7 +428,7 @@ int main(int argc, char* argv[])
   {
     for (j = 0; j < matrows; j++)
     {
-      SM_ELEMENT_D(CT, i, j) = SUNCONJ(SM_ELEMENT_D(C, j, i));
+      SUNDenseMatrix_Column(CT, j)[i] = SUNCONJ(SUNDenseMatrix_Column(C, i)[j]);
     }
   }
 
@@ -609,7 +609,8 @@ int Test_SUNMatScaleAdd2(SUNMatrix A, SUNMatrix B, N_Vector x, N_Vector y,
 
   /* test 2: add A to a matrix with sufficient but misplaced storage */
   D       = SUNMatClone(A);
-  failure = SUNSparseMatrix_Reallocate(D, SM_NNZ_S(A) + SM_NNZ_S(B));
+  failure = SUNSparseMatrix_Reallocate(D, SUNSparseMatrix_NNZ(A) +
+                                            SUNSparseMatrix_NNZ(B));
   failure = SUNMatCopy(A, D); /* D = A */
   if (failure)
   {
@@ -811,7 +812,8 @@ int Test_SUNMatScaleAddI2(SUNMatrix A, N_Vector x, N_Vector y)
   /* test 2: add K to a matrix with sufficient but misplaced
      storage */
   C       = SUNMatClone(A);
-  failure = SUNSparseMatrix_Reallocate(C, SM_NNZ_S(A) + SM_ROWS_S(A));
+  failure = SUNSparseMatrix_Reallocate(C, SUNSparseMatrix_NNZ(A) +
+                                            SUNSparseMatrix_Rows(A));
   failure = SUNMatCopy(A, C);
   if (failure)
   {

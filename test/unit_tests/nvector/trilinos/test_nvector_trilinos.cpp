@@ -262,7 +262,6 @@ int check_ans(sunrealtype ans, N_Vector X, sunindextype local_length)
  */
 sunbooleantype has_data(N_Vector X)
 {
-  if (X->content == NULL) { return SUNFALSE; }
   if (N_VGetVector_Trilinos(X).getRawPtr() == nullptr) { return SUNFALSE; }
   else { return SUNTRUE; }
 }

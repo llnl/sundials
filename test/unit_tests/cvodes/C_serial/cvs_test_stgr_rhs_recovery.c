@@ -83,7 +83,7 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
     return 1;
   }
 
-  NV_Ith_S(ydot, 0) = -udata->p * NV_Ith_S(y, 0);
+  N_VGetArrayPointer(ydot)[0] = -udata->p * N_VGetArrayPointer(y)[0];
   return 0;
 }
 
@@ -92,7 +92,7 @@ static int jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
 {
   UserData udata = (UserData)user_data;
 
-  SM_ELEMENT_D(J, 0, 0) = -udata->p;
+  SUNDenseMatrix_Column(J, 0)[0] = -udata->p;
   return 0;
 }
 
@@ -111,7 +111,8 @@ static int fS(int Ns, sunrealtype t, N_Vector y, N_Vector ydot, int iS,
     udata->recorded[udata->nrecorded++] = udata->last_f;
   }
 
-  NV_Ith_S(ySdot, 0) = -udata->p * NV_Ith_S(yS, 0) - NV_Ith_S(y, 0);
+  N_VGetArrayPointer(ySdot)[0] =
+    -udata->p * N_VGetArrayPointer(yS)[0] - N_VGetArrayPointer(y)[0];
   return 0;
 }
 
@@ -178,7 +179,7 @@ static int run_integration(UserData udata, SUNContext sunctx, int ism,
 
   r->y = N_VNew_Serial(1, sunctx);
   if (check_ptr(r->y, "N_VNew_Serial")) { return 1; }
-  NV_Ith_S(r->y, 0) = ONE;
+  N_VConst(ONE, r->y);
 
   r->yS = N_VCloneVectorArray(1, r->y);
   if (check_ptr(r->yS, "N_VCloneVectorArray")) { return 1; }
@@ -253,8 +254,8 @@ static int run_integration(UserData udata, SUNContext sunctx, int ism,
 
   y_exact = SUNRexp(-udata->p * tret);
   s_exact = -tret * y_exact;
-  y_err   = SUNRabs(NV_Ith_S(r->y, 0) - y_exact) / SUNRabs(y_exact);
-  s_err   = SUNRabs(NV_Ith_S(r->yS[0], 0) - s_exact) / SUNRabs(s_exact);
+  y_err   = SUNRabs(N_VGetArrayPointer(r->y)[0] - y_exact) / SUNRabs(y_exact);
+  s_err   = SUNRabs(N_VGetArrayPointer(r->yS[0])[0] - s_exact) / SUNRabs(s_exact);
   if (y_err > SUN_RCONST(1.0e-4) || s_err > SUN_RCONST(1.0e-4))
   {
     fprintf(stderr,

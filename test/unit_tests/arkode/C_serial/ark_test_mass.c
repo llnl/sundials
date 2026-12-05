@@ -47,8 +47,8 @@ static int f_implicit(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 static int mass(sunrealtype t, SUNMatrix mass, void* user_data, N_Vector tmp1,
                 N_Vector tmp2, N_Vector tmp3)
 {
-  sunbooleantype time_dep  = *(sunbooleantype*)user_data;
-  SM_ELEMENT_D(mass, 0, 0) = time_dep ? SUNRexp(t) : 2.0;
+  sunbooleantype time_dep           = *(sunbooleantype*)user_data;
+  SUNDenseMatrix_Column(mass, 0)[0] = time_dep ? SUNRexp(t) : 2.0;
   return 0;
 }
 

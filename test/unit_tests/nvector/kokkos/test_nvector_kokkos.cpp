@@ -345,10 +345,9 @@ int main(int argc, char* argv[])
 int check_ans(sunrealtype ans, N_Vector X, sunindextype local_length)
 {
   int failure{0};
-  auto Xvec{static_cast<VecType*>(X->content)};
-  auto Xdata{Xvec->HostView()};
+  auto Xdata{sundials::kokkos::GetHostView<VecType, VecType::host_view_type>(X)};
 
-  sundials::kokkos::CopyFromDevice<VecType>(*Xvec);
+  sundials::kokkos::CopyFromDevice<VecType>(X);
   for (sunindextype i = 0; i < local_length; i++)
   {
     failure += SUNCompare(Xdata[i], ans);
@@ -372,8 +371,7 @@ void set_element(N_Vector X, sunindextype i, sunrealtype val)
 void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
                        sunrealtype val)
 {
-  auto Xvec{static_cast<VecType*>(X->content)};
-  auto Xdata{Xvec->HostView()};
+  auto Xdata{sundials::kokkos::GetHostView<VecType, VecType::host_view_type>(X)};
 
   /* set elements [is,ie] of the data array */
   sundials::kokkos::CopyFromDevice<VecType>(X);
@@ -384,8 +382,7 @@ void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
 sunscalartype get_element(N_Vector X, sunindextype i)
 {
   /* get i-th element of data array */
-  auto Xvec{static_cast<VecType*>(X->content)};
-  auto Xdata{Xvec->HostView()};
+  auto Xdata{sundials::kokkos::GetHostView<VecType, VecType::host_view_type>(X)};
   sundials::kokkos::CopyFromDevice<VecType>(X);
   return Xdata[i];
 }

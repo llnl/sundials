@@ -1039,18 +1039,20 @@ static int Js(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   const sunscalartype v = ydata[1];
   const sunscalartype w = ydata[2];
 
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
   // fill in the Jacobian:
-  SM_ELEMENT_D(J, 0, 0) = -(w + ONE) + TWO * u * v;
-  SM_ELEMENT_D(J, 0, 1) = u * u;
-  SM_ELEMENT_D(J, 0, 2) = -u;
+  J_cols[0][0] = -(w + ONE) + TWO * u * v;
+  J_cols[1][0] = u * u;
+  J_cols[2][0] = -u;
 
-  SM_ELEMENT_D(J, 1, 0) = w - TWO * u * v;
-  SM_ELEMENT_D(J, 1, 1) = -u * u;
-  SM_ELEMENT_D(J, 1, 2) = u;
+  J_cols[0][1] = w - TWO * u * v;
+  J_cols[1][1] = -u * u;
+  J_cols[2][1] = u;
 
-  SM_ELEMENT_D(J, 2, 0) = -w;
-  SM_ELEMENT_D(J, 2, 1) = ZERO;
-  SM_ELEMENT_D(J, 2, 2) = -u;
+  J_cols[0][2] = -w;
+  J_cols[1][2] = ZERO;
+  J_cols[2][2] = -u;
 
   // Return with success
   return 0;
@@ -1063,18 +1065,20 @@ static int Jsi(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   const sunscalartype u = ydata[0];
   const sunscalartype w = ydata[2];
 
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
   // fill in the Jacobian:
-  SM_ELEMENT_D(J, 0, 0) = -(w + ONE);
-  SM_ELEMENT_D(J, 0, 1) = ZERO;
-  SM_ELEMENT_D(J, 0, 2) = -u;
+  J_cols[0][0] = -(w + ONE);
+  J_cols[1][0] = ZERO;
+  J_cols[2][0] = -u;
 
-  SM_ELEMENT_D(J, 1, 0) = w;
-  SM_ELEMENT_D(J, 1, 1) = ZERO;
-  SM_ELEMENT_D(J, 1, 2) = u;
+  J_cols[0][1] = w;
+  J_cols[1][1] = ZERO;
+  J_cols[2][1] = u;
 
-  SM_ELEMENT_D(J, 2, 0) = -w;
-  SM_ELEMENT_D(J, 2, 1) = ZERO;
-  SM_ELEMENT_D(J, 2, 2) = -u;
+  J_cols[0][2] = -w;
+  J_cols[1][2] = ZERO;
+  J_cols[2][2] = -u;
 
   // Return with success
   return 0;
@@ -1089,18 +1093,20 @@ static int Jn(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   const sunscalartype v = ydata[1];
   const sunscalartype w = ydata[2];
 
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
   // fill in the Jacobian:
-  SM_ELEMENT_D(J, 0, 0) = -(w + ONE) + TWO * u * v;
-  SM_ELEMENT_D(J, 0, 1) = u * u;
-  SM_ELEMENT_D(J, 0, 2) = -u;
+  J_cols[0][0] = -(w + ONE) + TWO * u * v;
+  J_cols[1][0] = u * u;
+  J_cols[2][0] = -u;
 
-  SM_ELEMENT_D(J, 1, 0) = w - TWO * u * v;
-  SM_ELEMENT_D(J, 1, 1) = -u * u;
-  SM_ELEMENT_D(J, 1, 2) = u;
+  J_cols[0][1] = w - TWO * u * v;
+  J_cols[1][1] = -u * u;
+  J_cols[2][1] = u;
 
-  SM_ELEMENT_D(J, 2, 0) = -w;
-  SM_ELEMENT_D(J, 2, 1) = ZERO;
-  SM_ELEMENT_D(J, 2, 2) = -ONE / opts->ep - u;
+  J_cols[0][2] = -w;
+  J_cols[1][2] = ZERO;
+  J_cols[2][2] = -ONE / opts->ep - u;
 
   // Return with success
   return 0;

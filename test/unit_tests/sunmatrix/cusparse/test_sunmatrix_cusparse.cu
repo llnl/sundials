@@ -349,15 +349,17 @@ int main(int argc, char* argv[])
   if (mattype == SUNMAT_CUSPARSE_CSR)
   {
     /* Create matrices that will be on the device */
-    dA = SUNMatrix_cuSparse_NewCSR(SM_ROWS_S(A), SM_COLUMNS_S(A), SM_NNZ_S(A),
-                                   cusp_handle, sunctx);
+    dA = SUNMatrix_cuSparse_NewCSR(SUNSparseMatrix_Rows(A),
+                                   SUNSparseMatrix_Columns(A),
+                                   SUNSparseMatrix_NNZ(A), cusp_handle, sunctx);
     if (dA == NULL)
     {
       printf("ERROR: SUNMatrix_cuSparse_NewCSR returned NULL for dA\n");
       return (-1);
     }
-    dB = SUNMatrix_cuSparse_NewCSR(SM_ROWS_S(B), SM_COLUMNS_S(B), SM_NNZ_S(B),
-                                   cusp_handle, sunctx);
+    dB = SUNMatrix_cuSparse_NewCSR(SUNSparseMatrix_Rows(B),
+                                   SUNSparseMatrix_Columns(B),
+                                   SUNSparseMatrix_NNZ(B), cusp_handle, sunctx);
     if (dB == NULL)
     {
       printf("ERROR: SUNMatrix_cuSparse_NewCSR returned NULL for dB\n");
@@ -394,15 +396,17 @@ int main(int argc, char* argv[])
   }
 
   /* Copy data to device */
-  fails = SUNMatrix_cuSparse_CopyToDevice(dA, SM_DATA_S(A), SM_INDEXPTRS_S(A),
-                                          SM_INDEXVALS_S(A));
+  fails = SUNMatrix_cuSparse_CopyToDevice(dA, SUNSparseMatrix_Data(A),
+                                          SUNSparseMatrix_IndexPointers(A),
+                                          SUNSparseMatrix_IndexValues(A));
   if (fails != 0)
   {
     printf("ERROR: could not copy A to the device\n");
     return (-1);
   }
-  fails = SUNMatrix_cuSparse_CopyToDevice(dB, SM_DATA_S(B), SM_INDEXPTRS_S(B),
-                                          SM_INDEXVALS_S(B));
+  fails = SUNMatrix_cuSparse_CopyToDevice(dB, SUNSparseMatrix_Data(B),
+                                          SUNSparseMatrix_IndexPointers(B),
+                                          SUNSparseMatrix_IndexValues(B));
   if (fails != 0)
   {
     printf("ERROR: could not copy B to the device\n");
@@ -496,8 +500,8 @@ int main(int argc, char* argv[])
   /* Print result */
   if (fails)
   {
-    SUNMatrix_cuSparse_CopyFromDevice(dA, SM_DATA_S(A), NULL, NULL);
-    SUNMatrix_cuSparse_CopyFromDevice(dB, SM_DATA_S(B), NULL, NULL);
+    SUNMatrix_cuSparse_CopyFromDevice(dA, SUNSparseMatrix_Data(A), NULL, NULL);
+    SUNMatrix_cuSparse_CopyFromDevice(dB, SUNSparseMatrix_Data(B), NULL, NULL);
     printf("\nA =\n");
     SUNSparseMatrix_Print(A, stdout);
     printf("\nB =\n");
@@ -607,10 +611,12 @@ int check_matrix(SUNMatrix dA, SUNMatrix dB, sunrealtype tol)
   B = SUNSparseMatrix(SUNMatrix_cuSparse_Rows(dB), SUNMatrix_cuSparse_Columns(dB),
                       SUNMatrix_cuSparse_NNZ(dB), SUN_CSR_MAT, sunctx);
 
-  failure = SUNMatrix_cuSparse_CopyFromDevice(dA, SM_DATA_S(A), SM_INDEXPTRS_S(A),
-                                              SM_INDEXVALS_S(A));
-  failure = SUNMatrix_cuSparse_CopyFromDevice(dB, SM_DATA_S(B), SM_INDEXPTRS_S(B),
-                                              SM_INDEXVALS_S(B));
+  failure = SUNMatrix_cuSparse_CopyFromDevice(dA, SUNSparseMatrix_Data(A),
+                                              SUNSparseMatrix_IndexPointers(A),
+                                              SUNSparseMatrix_IndexValues(A));
+  failure = SUNMatrix_cuSparse_CopyFromDevice(dB, SUNSparseMatrix_Data(B),
+                                              SUNSparseMatrix_IndexPointers(B),
+                                              SUNSparseMatrix_IndexValues(B));
   cudaDeviceSynchronize();
 
   /* get matrix pointers */

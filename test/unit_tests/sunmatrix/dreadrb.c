@@ -424,13 +424,13 @@ void dreadrb_dist(int iam, FILE* fp, SUNMatrix* Aout, SUNContext sunctx)
   if (A == NULL) DREADRB_ABORT("SUNSparseMatrix returned NULL!\n");
 
   /* Grab storage for the three arrays ( nzval, rowind, colptr ) */
-  nzval  = SM_DATA_S(A);
-  rowind = SM_INDEXVALS_S(A);
-  colptr = SM_INDEXPTRS_S(A);
+  nzval  = SUNSparseMatrix_Data(A);
+  rowind = SUNSparseMatrix_IndexValues(A);
+  colptr = SUNSparseMatrix_IndexPointers(A);
 
-  nrow = SM_ROWS_S(A);
-  ncol = SM_COLUMNS_S(A);
-  nonz = SM_NNZ_S(A);
+  nrow = SUNSparseMatrix_Rows(A);
+  ncol = SUNSparseMatrix_Columns(A);
+  nonz = SUNSparseMatrix_NNZ(A);
 
   ReadVector(fp, ncol + 1, colptr, colnum, colsize);
   ReadVector(fp, nonz, rowind, rownum, rowsize);

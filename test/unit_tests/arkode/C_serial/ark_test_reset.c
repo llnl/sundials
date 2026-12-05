@@ -119,6 +119,8 @@ int main(void)
   retval = ARKodeSetMaxNumSteps(arkode_mem, 1000);
   check_retval(&retval, "ARKodeSetMaxNumSteps", 1);
 
+  sunscalartype* y_data = N_VGetArrayPointer(y);
+
   /* Initially evolve to dTout, and check result */
   retval = ARKodeSetStopTime(arkode_mem, t + dTout);
   check_retval(&retval, "ARKodeSetStopTime", 1);
@@ -128,9 +130,9 @@ int main(void)
   {
     printf("  Initial ARKodeEvolve had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Initial ARKodeEvolve call successful\n"); }
@@ -146,9 +148,9 @@ int main(void)
   {
     printf("  Second ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Second ARKodeEvolve call successful\n"); }
@@ -164,9 +166,9 @@ int main(void)
   {
     printf("  Third ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Third ARKodeEvolve call successful\n"); }
@@ -182,9 +184,9 @@ int main(void)
   {
     printf("  Fourth ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Fourth ARKodeEvolve call successful\n"); }
@@ -221,9 +223,9 @@ int main(void)
   {
     printf("  Initial ARKodeEvolve had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Initial ARKodeEvolve call successful\n"); }
@@ -239,9 +241,9 @@ int main(void)
   {
     printf("  Second ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Second ARKodeEvolve call successful\n"); }
@@ -257,9 +259,9 @@ int main(void)
   {
     printf("  Third ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Third ARKodeEvolve call successful\n"); }
@@ -275,9 +277,9 @@ int main(void)
   {
     printf("  Fourth ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Fourth ARKodeEvolve call successful\n"); }
@@ -322,9 +324,9 @@ int main(void)
   {
     printf("  Initial ARKodeEvolve had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Initial ARKodeEvolve call successful\n"); }
@@ -340,9 +342,9 @@ int main(void)
   {
     printf("  Second ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Second ARKodeEvolve call successful\n"); }
@@ -358,9 +360,9 @@ int main(void)
   {
     printf("  Third ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Third ARKodeEvolve call successful\n"); }
@@ -376,9 +378,9 @@ int main(void)
   {
     printf("  Fourth ARKodeEvolve call had insufficient accuracy\n");
     printf("    t = %" GSYM "\n", t);
-    printf("    y = %" GSYM "\n", (sunrealtype)NV_Ith_S(y, 0));
+    printf("    y = %" GSYM "\n", (sunrealtype)y_data[0]);
     printf("    ytrue = %" GSYM "\n", ytrue(t));
-    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - NV_Ith_S(y, 0)));
+    printf("    |y-ytrue| = %" GSYM "\n", SUNabs(ytrue(t) - y_data[0]));
     return 1;
   }
   else { printf("  Fourth ARKodeEvolve call successful\n"); }
@@ -406,11 +408,11 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   sunrealtype* rdata = (sunrealtype*)user_data; /* cast user_data to sunrealtype */
   sunrealtype lambda = rdata[0]; /* set shortcut for stiffness parameter */
-  sunscalartype u    = NV_Ith_S(y, 0); /* access current solution value */
+  sunscalartype u = N_VGetArrayPointer(y)[0]; /* access current solution value */
 
-  /* fill in the RHS function: "NV_Ith_S" accesses the 0th entry of ydot */
-  NV_Ith_S(ydot, 0) = lambda * u + SUN_RCONST(1.0) / (SUN_RCONST(1.0) + t * t) -
-                      lambda * atan(t);
+  /* fill in the RHS function: set the 0th entry of ydot */
+  N_VGetArrayPointer(ydot)[0] =
+    lambda * u + SUN_RCONST(1.0) / (SUN_RCONST(1.0) + t * t) - lambda * atan(t);
 
   return 0; /* return with success */
 }
@@ -495,7 +497,7 @@ static int check_ans(N_Vector y, sunrealtype t, sunrealtype rtol, sunrealtype at
   /* compute solution error */
   ans = ytrue(t);
   ewt = SUN_RCONST(1.0) / (rtol * SUNRabs(ans) + atol);
-  err = ewt * SUNabs(NV_Ith_S(y, 0) - ans);
+  err = ewt * SUNabs(N_VGetArrayPointer(y)[0] - ans);
 
   /* is the solution within the tolerances? */
   passfail = (err < SUN_RCONST(1.0)) ? 0 : 1;

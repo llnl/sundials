@@ -317,12 +317,15 @@ static int Jn(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   // fill in the Jacobian:
   //   [G  e]*[1-(u^2-p(t)-2)/(2*u^2),  0] + [-r'(t)/(2*u^2),  0]
   //   [e -1] [0,  1-(v^2-s(t)-2)/(2*v^2)]   [0,  -s'(t)/(2*v^2)]
-  t11                   = ONE - (u * u - p(t) - TWO) / (TWO * u * u);
-  t22                   = ONE - (v * v - q(t, *udata) - TWO) / (TWO * v * v);
-  SM_ELEMENT_D(J, 0, 0) = udata->G * t11 - pdot(t) / (TWO * u * u);
-  SM_ELEMENT_D(J, 0, 1) = udata->e * t22;
-  SM_ELEMENT_D(J, 1, 0) = udata->e * t11;
-  SM_ELEMENT_D(J, 1, 1) = -t22 - qdot(t, *udata) / (TWO * v * v);
+  t11 = ONE - (u * u - p(t) - TWO) / (TWO * u * u);
+  t22 = ONE - (v * v - q(t, *udata) - TWO) / (TWO * v * v);
+
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
+  J_cols[0][0] = udata->G * t11 - pdot(t) / (TWO * u * u);
+  J_cols[1][0] = udata->e * t22;
+  J_cols[0][1] = udata->e * t11;
+  J_cols[1][1] = -t22 - qdot(t, *udata) / (TWO * v * v);
 
   // Return with success
   return 0;

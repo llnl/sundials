@@ -324,7 +324,7 @@ void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
 sunscalartype get_element(N_Vector X, sunindextype i)
 {
   /* get i-th element of data array */
-  return NV_Ith_P(X, i);
+  return N_VGetArrayPointer(X)[i];
 }
 
 double max_time(N_Vector X, double time)
@@ -332,7 +332,8 @@ double max_time(N_Vector X, double time)
   double maxt;
 
   /* get max time across all MPI ranks */
-  (void)MPI_Reduce(&time, &maxt, 1, MPI_DOUBLE, MPI_MAX, 0, NV_COMM_P(X));
+  (void)MPI_Reduce(&time, &maxt, 1, MPI_DOUBLE, MPI_MAX, 0,
+                   N_VGetCommunicator(X));
   return (maxt);
 }
 

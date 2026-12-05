@@ -245,7 +245,7 @@ static int Jn(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
               void* user_data, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
 {
   // fill in the Jacobian and return with success
-  SM_ELEMENT_D(J, 0, 0) = ZERO;
+  SUNDenseMatrix_Column(J, 0)[0] = ZERO;
   return 0;
 }
 

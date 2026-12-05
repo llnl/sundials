@@ -624,12 +624,12 @@ int csr_from_dense(SUNMatrix Ad, sunrealtype droptol, sunrealtype** matdata,
 
   /* determine total number of nonzeros */
   nnz = 0;
+
+  sunscalartype** Ad_cols = SUNDenseMatrix_Cols(Ad);
+
   for (j = 0; j < N; j++)
   {
-    for (i = 0; i < M; i++)
-    {
-      nnz += (std::abs(SM_ELEMENT_D(Ad, i, j)) > droptol);
-    }
+    for (i = 0; i < M; i++) { nnz += (std::abs(Ad_cols[j][i]) > droptol); }
   }
 
   /* allocate */
@@ -644,10 +644,10 @@ int csr_from_dense(SUNMatrix Ad, sunrealtype droptol, sunrealtype** matdata,
     (*rowptrs)[i] = nnz;
     for (j = 0; j < N; j++)
     {
-      if (std::abs(SM_ELEMENT_D(Ad, i, j)) > droptol)
+      if (std::abs(Ad_cols[j][i]) > droptol)
       {
         (*colind)[nnz]    = j;
-        (*matdata)[nnz++] = SM_ELEMENT_D(Ad, i, j);
+        (*matdata)[nnz++] = Ad_cols[j][i];
       }
     }
   }
