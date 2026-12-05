@@ -537,6 +537,13 @@ macro(sundials_add_f2003_library target)
     set(_clib_target)
   endif()
 
+  # Disable warnings we cannot fix in SWIG generated C code
+  set(_sundials_swig_options PRIVATE)
+  foreach(_sundials_swig_flag IN LISTS SUNDIALS_C_SWIG_WARNING_FLAGS)
+    list(APPEND _sundials_swig_options
+         "$<$<COMPILE_LANGUAGE:C>:${_sundials_swig_flag}>")
+  endforeach()
+
   sundials_add_library(
     ${target}
     SOURCES ${sundials_add_f2003_library_SOURCES}
@@ -552,6 +559,7 @@ macro(sundials_add_f2003_library target)
                         "SUNDIALS_INDEX_TYPE=${SUNDIALS_CINDEX_TYPE}"
                         "SUNDIALS_COUNTER_TYPE=${SUNDIALS_COUNTER_TYPE}"
     COMPILE_OPTIONS ${sundials_add_f2003_library_COMPILE_OPTIONS}
+                    ${_sundials_swig_options}
     PROPERTIES ${sundials_add_f2003_library_PROPERTIES} ${_properties}
     OUTPUT_NAME ${sundials_add_f2003_library_OUTPUT_NAME}
     VERSION ${sundials_add_f2003_library_VERSION}

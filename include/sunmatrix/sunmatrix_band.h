@@ -45,7 +45,7 @@ extern "C" {
  * Band implementation of SUNMatrix
  * --------------------------------- */
 
-struct _SUNMatrixContent_Band
+struct SUNMatrixContent_Band_
 {
   sunindextype M;
   sunindextype N;
@@ -58,7 +58,7 @@ struct _SUNMatrixContent_Band
   sunscalartype** cols;
 };
 
-typedef struct _SUNMatrixContent_Band* SUNMatrixContent_Band;
+typedef struct SUNMatrixContent_Band_* SUNMatrixContent_Band;
 
 /* ------------------------------------
  * Macros for access to SUNMATRIX_BAND
@@ -127,9 +127,6 @@ SUNDIALS_EXPORT SUNErrCode SUNMatMatvec_Band(SUNMatrix A, N_Vector x, N_Vector y
 SUNDIALS_EXPORT SUNErrCode SUNMatHermitianTransposeVec_Band(SUNMatrix A,
                                                             N_Vector x,
                                                             N_Vector y);
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNMatSpace_Band(SUNMatrix A, long int* lenrw, long int* leniw);
 
 #ifdef __cplusplus
 }

@@ -379,17 +379,6 @@ typedef struct IDAMemRec
   long int ida_nsetups; /* number of lsetup calls                            */
   long int ida_nsetupsS;
 
-  /*------------------
-    Space requirements
-    ------------------*/
-
-  sunindextype ida_lrw1; /* no. of sunrealtype words in 1 N_Vector               */
-  sunindextype ida_liw1; /* no. of integer words in 1 N_Vector                */
-  sunindextype ida_lrw1Q;
-  sunindextype ida_liw1Q;
-  long int ida_lrw; /* number of sunrealtype words in IDA work vectors      */
-  long int ida_liw; /* no. of integer words in IDA work vectors          */
-
   sunrealtype ida_tolsf; /* tolerance scale factor (saved value)              */
 
   /* Flags to verify correct calling sequence */
@@ -980,6 +969,11 @@ int IDASensResDQ(int Ns, sunrealtype t, N_Vector yy, N_Vector yp,
                  N_Vector resval, N_Vector* yyS, N_Vector* ypS,
                  N_Vector* resvalS, void* user_dataS, N_Vector ytemp,
                  N_Vector yptemp, N_Vector restemp);
+
+/* Helper to extract IDA memory structures */
+int idaaGetMem(void* ida_mem, int which, IDAMem* IDA_mem_out,
+               IDAadjMem* IDAADJ_mem_out, IDABMem* IDAB_mem_out,
+               void** idaB_mem_out);
 
 /* Function to destroy function table allocated by the Python binding code */
 

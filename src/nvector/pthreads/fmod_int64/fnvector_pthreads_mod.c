@@ -195,15 +195,15 @@
  * the fortran.cxx file.
  */
 #define SWIG_contract_assert(RETURNNULL, EXPR, MSG) \
- if (!(EXPR)) { SWIG_exception_impl("$decl", SWIG_ValueError, MSG, RETURNNULL); } 
+ if (!(EXPR)) { SWIG_exception_impl("$decl", SWIG_ValueError, MSG, RETURNNULL); }
 
 
-#define SWIGVERSION 0x040000 
+#define SWIGVERSION 0x040000
 #define SWIG_VERSION SWIGVERSION
 
 
-#define SWIG_as_voidptr(a) (void *)((const void *)(a)) 
-#define SWIG_as_voidptrptr(a) ((void)SWIG_as_voidptr(*a),(void**)(a)) 
+#define SWIG_as_voidptr(a) (void *)((const void *)(a))
+#define SWIG_as_voidptrptr(a) ((void)SWIG_as_voidptr(*a),(void**)(a))
 
 
 #ifdef __STDC_NO_COMPLEX__
@@ -232,7 +232,7 @@ SWIGEXPORT N_Vector _wrap_FN_VNew_Pthreads(int64_t const *farg1, int const *farg
   int arg2 ;
   SUNContext arg3 = (SUNContext) 0 ;
   N_Vector result;
-  
+
   arg1 = (sunindextype)(*farg1);
   arg2 = (int)(*farg2);
   arg3 = (SUNContext)(farg3);
@@ -248,7 +248,7 @@ SWIGEXPORT N_Vector _wrap_FN_VNewEmpty_Pthreads(int64_t const *farg1, int const 
   int arg2 ;
   SUNContext arg3 = (SUNContext) 0 ;
   N_Vector result;
-  
+
   arg1 = (sunindextype)(*farg1);
   arg2 = (int)(*farg2);
   arg3 = (SUNContext)(farg3);
@@ -265,7 +265,7 @@ SWIGEXPORT N_Vector _wrap_FN_VMake_Pthreads(int64_t const *farg1, int const *far
   sunrealtype *arg3 = (sunrealtype *) 0 ;
   SUNContext arg4 = (SUNContext) 0 ;
   N_Vector result;
-  
+
   arg1 = (sunindextype)(*farg1);
   arg2 = (int)(*farg2);
   arg3 = (sunrealtype *)(farg3);
@@ -276,574 +276,12 @@ SWIGEXPORT N_Vector _wrap_FN_VMake_Pthreads(int64_t const *farg1, int const *far
 }
 
 
-SWIGEXPORT int64_t _wrap_FN_VGetLength_Pthreads(N_Vector farg1) {
-  int64_t fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  sunindextype result;
-  
-  arg1 = (N_Vector)(farg1);
-  result = N_VGetLength_Pthreads(arg1);
-  fresult = (sunindextype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT void _wrap_FN_VPrint_Pthreads(N_Vector farg1) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  N_VPrint_Pthreads(arg1);
-}
-
-
-SWIGEXPORT void _wrap_FN_VPrintFile_Pthreads(N_Vector farg1, void *farg2) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  FILE *arg2 = (FILE *) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (FILE *)(farg2);
-  N_VPrintFile_Pthreads(arg1,arg2);
-}
-
-
-SWIGEXPORT int _wrap_FN_VGetVectorID_Pthreads(N_Vector farg1) {
-  int fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector_ID result;
-  
-  arg1 = (N_Vector)(farg1);
-  result = (N_Vector_ID)N_VGetVectorID_Pthreads(arg1);
-  fresult = (int)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT N_Vector _wrap_FN_VCloneEmpty_Pthreads(N_Vector farg1) {
-  N_Vector fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector result;
-  
-  arg1 = (N_Vector)(farg1);
-  result = (N_Vector)N_VCloneEmpty_Pthreads(arg1);
-  fresult = result;
-  return fresult;
-}
-
-
-SWIGEXPORT N_Vector _wrap_FN_VClone_Pthreads(N_Vector farg1) {
-  N_Vector fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector result;
-  
-  arg1 = (N_Vector)(farg1);
-  result = (N_Vector)N_VClone_Pthreads(arg1);
-  fresult = result;
-  return fresult;
-}
-
-
-SWIGEXPORT void _wrap_FN_VDestroy_Pthreads(N_Vector farg1) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  N_VDestroy_Pthreads(arg1);
-}
-
-
-SWIGEXPORT void _wrap_FN_VSpace_Pthreads(N_Vector farg1, int64_t *farg2, int64_t *farg3) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  sunindextype *arg2 = (sunindextype *) 0 ;
-  sunindextype *arg3 = (sunindextype *) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (sunindextype *)(farg2);
-  arg3 = (sunindextype *)(farg3);
-  N_VSpace_Pthreads(arg1,arg2,arg3);
-}
-
-
-SWIGEXPORT void _wrap_FN_VSetArrayPointer_Pthreads(double *farg1, N_Vector farg2) {
-  sunrealtype *arg1 = (sunrealtype *) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  
-  arg1 = (sunrealtype *)(farg1);
-  arg2 = (N_Vector)(farg2);
-  N_VSetArrayPointer_Pthreads(arg1,arg2);
-}
-
-
-SWIGEXPORT void _wrap_FN_VLinearSum_Pthreads(double const *farg1, N_Vector farg2, double const *farg3, N_Vector farg4, N_Vector farg5) {
-  sunrealtype arg1 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  sunrealtype arg3 ;
-  N_Vector arg4 = (N_Vector) 0 ;
-  N_Vector arg5 = (N_Vector) 0 ;
-  
-  arg1 = (sunrealtype)(*farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (sunrealtype)(*farg3);
-  arg4 = (N_Vector)(farg4);
-  arg5 = (N_Vector)(farg5);
-  N_VLinearSum_Pthreads(arg1,arg2,arg3,arg4,arg5);
-}
-
-
-SWIGEXPORT void _wrap_FN_VConst_Pthreads(double const *farg1, N_Vector farg2) {
-  sunrealtype arg1 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  
-  arg1 = (sunrealtype)(*farg1);
-  arg2 = (N_Vector)(farg2);
-  N_VConst_Pthreads(arg1,arg2);
-}
-
-
-SWIGEXPORT void _wrap_FN_VProd_Pthreads(N_Vector farg1, N_Vector farg2, N_Vector farg3) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector)(farg3);
-  N_VProd_Pthreads(arg1,arg2,arg3);
-}
-
-
-SWIGEXPORT void _wrap_FN_VDiv_Pthreads(N_Vector farg1, N_Vector farg2, N_Vector farg3) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector)(farg3);
-  N_VDiv_Pthreads(arg1,arg2,arg3);
-}
-
-
-SWIGEXPORT void _wrap_FN_VScale_Pthreads(double const *farg1, N_Vector farg2, N_Vector farg3) {
-  sunrealtype arg1 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  
-  arg1 = (sunrealtype)(*farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector)(farg3);
-  N_VScale_Pthreads(arg1,arg2,arg3);
-}
-
-
-SWIGEXPORT void _wrap_FN_VAbs_Pthreads(N_Vector farg1, N_Vector farg2) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  N_VAbs_Pthreads(arg1,arg2);
-}
-
-
-SWIGEXPORT void _wrap_FN_VInv_Pthreads(N_Vector farg1, N_Vector farg2) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  N_VInv_Pthreads(arg1,arg2);
-}
-
-
-SWIGEXPORT void _wrap_FN_VAddConst_Pthreads(N_Vector farg1, double const *farg2, N_Vector farg3) {
-  N_Vector arg1 = (N_Vector) 0 ;
-  sunrealtype arg2 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (sunrealtype)(*farg2);
-  arg3 = (N_Vector)(farg3);
-  N_VAddConst_Pthreads(arg1,arg2,arg3);
-}
-
-
-SWIGEXPORT double _wrap_FN_VDotProd_Pthreads(N_Vector farg1, N_Vector farg2) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  result = (sunrealtype)N_VDotProd_Pthreads(arg1,arg2);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VMaxNorm_Pthreads(N_Vector farg1) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  result = (sunrealtype)N_VMaxNorm_Pthreads(arg1);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VWrmsNorm_Pthreads(N_Vector farg1, N_Vector farg2) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  result = (sunrealtype)N_VWrmsNorm_Pthreads(arg1,arg2);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VWrmsNormMask_Pthreads(N_Vector farg1, N_Vector farg2, N_Vector farg3) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector)(farg3);
-  result = (sunrealtype)N_VWrmsNormMask_Pthreads(arg1,arg2,arg3);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VMin_Pthreads(N_Vector farg1) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  result = (sunrealtype)N_VMin_Pthreads(arg1);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VWL2Norm_Pthreads(N_Vector farg1, N_Vector farg2) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  result = (sunrealtype)N_VWL2Norm_Pthreads(arg1,arg2);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VL1Norm_Pthreads(N_Vector farg1) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  result = (sunrealtype)N_VL1Norm_Pthreads(arg1);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT void _wrap_FN_VCompare_Pthreads(double const *farg1, N_Vector farg2, N_Vector farg3) {
-  sunrealtype arg1 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  
-  arg1 = (sunrealtype)(*farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector)(farg3);
-  N_VCompare_Pthreads(arg1,arg2,arg3);
-}
-
-
-SWIGEXPORT int _wrap_FN_VInvTest_Pthreads(N_Vector farg1, N_Vector farg2) {
-  int fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  int result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  result = (int)N_VInvTest_Pthreads(arg1,arg2);
-  fresult = (int)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VConstrMask_Pthreads(N_Vector farg1, N_Vector farg2, N_Vector farg3) {
-  int fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  int result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector)(farg3);
-  result = (int)N_VConstrMask_Pthreads(arg1,arg2,arg3);
-  fresult = (int)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VMinQuotient_Pthreads(N_Vector farg1, N_Vector farg2) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  result = (sunrealtype)N_VMinQuotient_Pthreads(arg1,arg2);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VLinearCombination_Pthreads(int const *farg1, double *farg2, void *farg3, N_Vector farg4) {
-  int fresult ;
-  int arg1 ;
-  sunrealtype *arg2 = (sunrealtype *) 0 ;
-  N_Vector *arg3 = (N_Vector *) 0 ;
-  N_Vector arg4 = (N_Vector) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (sunrealtype *)(farg2);
-  arg3 = (N_Vector *)(farg3);
-  arg4 = (N_Vector)(farg4);
-  result = (SUNErrCode)N_VLinearCombination_Pthreads(arg1,arg2,arg3,arg4);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VScaleAddMulti_Pthreads(int const *farg1, double *farg2, N_Vector farg3, void *farg4, void *farg5) {
-  int fresult ;
-  int arg1 ;
-  sunrealtype *arg2 = (sunrealtype *) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  N_Vector *arg4 = (N_Vector *) 0 ;
-  N_Vector *arg5 = (N_Vector *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (sunrealtype *)(farg2);
-  arg3 = (N_Vector)(farg3);
-  arg4 = (N_Vector *)(farg4);
-  arg5 = (N_Vector *)(farg5);
-  result = (SUNErrCode)N_VScaleAddMulti_Pthreads(arg1,arg2,arg3,arg4,arg5);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VDotProdMulti_Pthreads(int const *farg1, N_Vector farg2, void *farg3, double *farg4) {
-  int fresult ;
-  int arg1 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector *arg3 = (N_Vector *) 0 ;
-  sunrealtype *arg4 = (sunrealtype *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector *)(farg3);
-  arg4 = (sunrealtype *)(farg4);
-  result = (SUNErrCode)N_VDotProdMulti_Pthreads(arg1,arg2,arg3,arg4);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VLinearSumVectorArray_Pthreads(int const *farg1, double const *farg2, void *farg3, double const *farg4, void *farg5, void *farg6) {
-  int fresult ;
-  int arg1 ;
-  sunrealtype arg2 ;
-  N_Vector *arg3 = (N_Vector *) 0 ;
-  sunrealtype arg4 ;
-  N_Vector *arg5 = (N_Vector *) 0 ;
-  N_Vector *arg6 = (N_Vector *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (sunrealtype)(*farg2);
-  arg3 = (N_Vector *)(farg3);
-  arg4 = (sunrealtype)(*farg4);
-  arg5 = (N_Vector *)(farg5);
-  arg6 = (N_Vector *)(farg6);
-  result = (SUNErrCode)N_VLinearSumVectorArray_Pthreads(arg1,arg2,arg3,arg4,arg5,arg6);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VScaleVectorArray_Pthreads(int const *farg1, double *farg2, void *farg3, void *farg4) {
-  int fresult ;
-  int arg1 ;
-  sunrealtype *arg2 = (sunrealtype *) 0 ;
-  N_Vector *arg3 = (N_Vector *) 0 ;
-  N_Vector *arg4 = (N_Vector *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (sunrealtype *)(farg2);
-  arg3 = (N_Vector *)(farg3);
-  arg4 = (N_Vector *)(farg4);
-  result = (SUNErrCode)N_VScaleVectorArray_Pthreads(arg1,arg2,arg3,arg4);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VConstVectorArray_Pthreads(int const *farg1, double const *farg2, void *farg3) {
-  int fresult ;
-  int arg1 ;
-  sunrealtype arg2 ;
-  N_Vector *arg3 = (N_Vector *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (sunrealtype)(*farg2);
-  arg3 = (N_Vector *)(farg3);
-  result = (SUNErrCode)N_VConstVectorArray_Pthreads(arg1,arg2,arg3);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VWrmsNormVectorArray_Pthreads(int const *farg1, void *farg2, void *farg3, double *farg4) {
-  int fresult ;
-  int arg1 ;
-  N_Vector *arg2 = (N_Vector *) 0 ;
-  N_Vector *arg3 = (N_Vector *) 0 ;
-  sunrealtype *arg4 = (sunrealtype *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (N_Vector *)(farg2);
-  arg3 = (N_Vector *)(farg3);
-  arg4 = (sunrealtype *)(farg4);
-  result = (SUNErrCode)N_VWrmsNormVectorArray_Pthreads(arg1,arg2,arg3,arg4);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VWrmsNormMaskVectorArray_Pthreads(int const *farg1, void *farg2, void *farg3, N_Vector farg4, double *farg5) {
-  int fresult ;
-  int arg1 ;
-  N_Vector *arg2 = (N_Vector *) 0 ;
-  N_Vector *arg3 = (N_Vector *) 0 ;
-  N_Vector arg4 = (N_Vector) 0 ;
-  sunrealtype *arg5 = (sunrealtype *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (int)(*farg1);
-  arg2 = (N_Vector *)(farg2);
-  arg3 = (N_Vector *)(farg3);
-  arg4 = (N_Vector)(farg4);
-  arg5 = (sunrealtype *)(farg5);
-  result = (SUNErrCode)N_VWrmsNormMaskVectorArray_Pthreads(arg1,arg2,arg3,arg4,arg5);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VWSqrSumLocal_Pthreads(N_Vector farg1, N_Vector farg2) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  result = (sunrealtype)N_VWSqrSumLocal_Pthreads(arg1,arg2);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT double _wrap_FN_VWSqrSumMaskLocal_Pthreads(N_Vector farg1, N_Vector farg2, N_Vector farg3) {
-  double fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  N_Vector arg2 = (N_Vector) 0 ;
-  N_Vector arg3 = (N_Vector) 0 ;
-  sunrealtype result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (N_Vector)(farg2);
-  arg3 = (N_Vector)(farg3);
-  result = (sunrealtype)N_VWSqrSumMaskLocal_Pthreads(arg1,arg2,arg3);
-  fresult = (sunrealtype)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VBufSize_Pthreads(N_Vector farg1, int64_t *farg2) {
-  int fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  sunindextype *arg2 = (sunindextype *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (sunindextype *)(farg2);
-  result = (SUNErrCode)N_VBufSize_Pthreads(arg1,arg2);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VBufPack_Pthreads(N_Vector farg1, void *farg2) {
-  int fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  void *arg2 = (void *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (void *)(farg2);
-  result = (SUNErrCode)N_VBufPack_Pthreads(arg1,arg2);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
-SWIGEXPORT int _wrap_FN_VBufUnpack_Pthreads(N_Vector farg1, void *farg2) {
-  int fresult ;
-  N_Vector arg1 = (N_Vector) 0 ;
-  void *arg2 = (void *) 0 ;
-  SUNErrCode result;
-  
-  arg1 = (N_Vector)(farg1);
-  arg2 = (void *)(farg2);
-  result = (SUNErrCode)N_VBufUnpack_Pthreads(arg1,arg2);
-  fresult = (SUNErrCode)(result);
-  return fresult;
-}
-
-
 SWIGEXPORT int _wrap_FN_VEnableFusedOps_Pthreads(N_Vector farg1, int const *farg2) {
   int fresult ;
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableFusedOps_Pthreads(arg1,arg2);
@@ -857,7 +295,7 @@ SWIGEXPORT int _wrap_FN_VEnableLinearCombination_Pthreads(N_Vector farg1, int co
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableLinearCombination_Pthreads(arg1,arg2);
@@ -871,7 +309,7 @@ SWIGEXPORT int _wrap_FN_VEnableScaleAddMulti_Pthreads(N_Vector farg1, int const 
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableScaleAddMulti_Pthreads(arg1,arg2);
@@ -885,7 +323,7 @@ SWIGEXPORT int _wrap_FN_VEnableDotProdMulti_Pthreads(N_Vector farg1, int const *
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableDotProdMulti_Pthreads(arg1,arg2);
@@ -899,7 +337,7 @@ SWIGEXPORT int _wrap_FN_VEnableLinearSumVectorArray_Pthreads(N_Vector farg1, int
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableLinearSumVectorArray_Pthreads(arg1,arg2);
@@ -913,7 +351,7 @@ SWIGEXPORT int _wrap_FN_VEnableScaleVectorArray_Pthreads(N_Vector farg1, int con
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableScaleVectorArray_Pthreads(arg1,arg2);
@@ -927,7 +365,7 @@ SWIGEXPORT int _wrap_FN_VEnableConstVectorArray_Pthreads(N_Vector farg1, int con
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableConstVectorArray_Pthreads(arg1,arg2);
@@ -941,7 +379,7 @@ SWIGEXPORT int _wrap_FN_VEnableWrmsNormVectorArray_Pthreads(N_Vector farg1, int 
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableWrmsNormVectorArray_Pthreads(arg1,arg2);
@@ -955,7 +393,7 @@ SWIGEXPORT int _wrap_FN_VEnableWrmsNormMaskVectorArray_Pthreads(N_Vector farg1, 
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-  
+
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableWrmsNormMaskVectorArray_Pthreads(arg1,arg2);
@@ -971,7 +409,7 @@ SWIGEXPORT sunscalartype * _wrap_FN_VGetArrayPointer_Pthreads(N_Vector farg1) {
   sunscalartype *result = 0 ;
 
   arg1 = (N_Vector)(farg1);
-  result = (sunscalartype *)N_VGetArrayPointer_Pthreads(arg1);
+  result = (sunscalartype *)N_VGetArrayPointer(arg1);
   fresult = result;
   return fresult;
 }

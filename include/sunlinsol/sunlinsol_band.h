@@ -41,14 +41,14 @@ extern "C" {
  * Band Implementation of SUNLinearSolver
  * --------------------------------------- */
 
-struct _SUNLinearSolverContent_Band
+struct SUNLinearSolverContent_Band_
 {
   sunindextype N;
   sunindextype* pivots;
   sunindextype last_flag;
 };
 
-typedef struct _SUNLinearSolverContent_Band* SUNLinearSolverContent_Band;
+typedef struct SUNLinearSolverContent_Band_* SUNLinearSolverContent_Band;
 
 /* --------------------------------------
  * Exported Functions for SUNLINSOL_BAND
@@ -56,33 +56,6 @@ typedef struct _SUNLinearSolverContent_Band* SUNLinearSolverContent_Band;
 
 SUNDIALS_EXPORT
 SUNLinearSolver SUNLinSol_Band(N_Vector y, SUNMatrix A, SUNContext sunctx);
-
-SUNDIALS_EXPORT
-SUNLinearSolver_Type SUNLinSolGetType_Band(SUNLinearSolver S);
-
-SUNDIALS_EXPORT
-SUNLinearSolver_ID SUNLinSolGetID_Band(SUNLinearSolver S);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNLinSolInitialize_Band(SUNLinearSolver S);
-
-SUNDIALS_EXPORT
-int SUNLinSolSetup_Band(SUNLinearSolver S, SUNMatrix A);
-
-SUNDIALS_EXPORT
-int SUNLinSolSolve_Band(SUNLinearSolver S, SUNMatrix A, N_Vector x, N_Vector b,
-                        sunrealtype tol);
-
-SUNDIALS_EXPORT
-sunindextype SUNLinSolLastFlag_Band(SUNLinearSolver S);
-
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNLinSolSpace_Band(SUNLinearSolver S, long int* lenrwLS,
-                               long int* leniwLS);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNLinSolFree_Band(SUNLinearSolver S);
 
 #ifdef __cplusplus
 }

@@ -185,9 +185,9 @@ typedef struct ARKodeMRIStepMemRec
   MRI innter time stepper data structure
   ===============================================================*/
 
-typedef struct _MRIStepInnerStepper_Ops* MRIStepInnerStepper_Ops;
+typedef struct MRIStepInnerStepper_Ops_* MRIStepInnerStepper_Ops;
 
-struct _MRIStepInnerStepper_Ops
+struct MRIStepInnerStepper_Ops_
 {
   MRIStepInnerEvolveFn evolve;
   MRIStepInnerFullRhsFn fullrhs;
@@ -197,7 +197,7 @@ struct _MRIStepInnerStepper_Ops
   MRIStepInnerSetRTol setrtol;
 };
 
-struct _MRIStepInnerStepper
+struct MRIStepInnerStepper_
 {
   /* stepper specific content and operations */
   void* content;
@@ -218,12 +218,6 @@ struct _MRIStepInnerStepper
   /* fused op workspace */
   sunscalartype* vals;
   N_Vector* vecs;
-
-  /* Space requirements */
-  sunindextype lrw1; /* no. of sunrealtype words in 1 N_Vector          */
-  sunindextype liw1; /* no. of integer words in 1 N_Vector           */
-  long int lrw;      /* no. of sunrealtype words in ARKODE work vectors */
-  long int liw;      /* no. of integer words in ARKODE work vectors  */
 };
 
 /*===============================================================
@@ -354,8 +348,7 @@ int mriStepInnerStepper_ResetSUNStepper(MRIStepInnerStepper stepper,
 int mriStepInnerStepper_AllocVecs(MRIStepInnerStepper stepper, int count,
                                   N_Vector tmpl);
 int mriStepInnerStepper_Resize(MRIStepInnerStepper stepper, ARKVecResizeFn resize,
-                               void* resize_data, sunindextype lrw_diff,
-                               sunindextype liw_diff, N_Vector tmpl);
+                               void* resize_data, N_Vector tmpl);
 int mriStepInnerStepper_FreeVecs(MRIStepInnerStepper stepper);
 void mriStepInnerStepper_PrintMem(MRIStepInnerStepper stepper, FILE* outfile);
 
@@ -385,7 +378,7 @@ void mristepinnerstepper_user_supplied_fn_table_destroy(void* ptr);
   controller.
   ===============================================================*/
 
-typedef struct _mriStepControlContent
+typedef struct mriStepControlContent_
 {
   ARKodeMem ark_mem;         /* ARKODE memory pointer */
   ARKodeMRIStepMem step_mem; /* MRIStep memory pointer */
@@ -407,8 +400,6 @@ SUNErrCode SUNAdaptController_Reset_MRIStep(SUNAdaptController C);
 SUNErrCode SUNAdaptController_Write_MRIStep(SUNAdaptController C, FILE* fptr);
 SUNErrCode SUNAdaptController_UpdateH_MRIStep(SUNAdaptController C,
                                               sunrealtype h, sunrealtype dsm);
-SUNErrCode SUNAdaptController_Space_MRIStep(SUNAdaptController C,
-                                            long int* lenrw, long int* leniw);
 
 /*===============================================================
   Reusable MRIStep Error Messages

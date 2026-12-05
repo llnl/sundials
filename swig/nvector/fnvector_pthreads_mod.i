@@ -31,7 +31,7 @@
 %nvector_impl(Pthreads)
 
 // ignore the Pthreads_Data struct
-%ignore _Pthreads_Data;
+%ignore Pthreads_Data_;
 
 // Process and wrap functions in the following files
 %include "nvector/nvector_pthreads.h"
@@ -43,7 +43,7 @@ SWIGEXPORT sunscalartype * _wrap_FN_VGetArrayPointer_Pthreads(N_Vector farg1) {
   sunscalartype *result = 0 ;
 
   arg1 = (N_Vector)(farg1);
-  result = (sunscalartype *)N_VGetArrayPointer_Pthreads(arg1);
+  result = (sunscalartype *)N_VGetArrayPointer(arg1);
   fresult = result;
   return fresult;
 }
@@ -78,6 +78,6 @@ type(C_PTR) :: farg1
 
 farg1 = c_loc(v)
 fresult = swigc_FN_VGetArrayPointer_Pthreads(farg1)
-call c_f_pointer(fresult, swig_result, [FN_VGetLength_Pthreads(v)])
+call c_f_pointer(fresult, swig_result, [FN_VGetLength(v)])
 end function
 %}

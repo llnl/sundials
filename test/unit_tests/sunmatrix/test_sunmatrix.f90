@@ -467,11 +467,9 @@ contains
 
     integer(c_int)  :: myid
     type(SUNMatrix) :: A
-    integer(c_long) :: lenrw(1), leniw(1)
 
     failure = 0
 
-    failure = FSUNMatSpace(A, lenrw, leniw);
     if (failure /= 0) then
       call TEST_STATUS(">>> FAILED test -- SUNMatSpace ", myid)
       return

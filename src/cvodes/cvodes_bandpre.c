@@ -214,73 +214,6 @@ int CVBandPrecInit(void* cvode_mem, sunindextype N, sunindextype mu,
   return (flag);
 }
 
-int CVBandPrecGetWorkSpace(void* cvode_mem, long int* lenrwBP, long int* leniwBP)
-{
-  CVodeMem cv_mem;
-  CVLsMem cvls_mem;
-  CVBandPrecData pdata;
-  sunindextype lrw1, liw1;
-  long int lrw, liw;
-  int flag;
-
-  if (cvode_mem == NULL)
-  {
-    cvProcessError(NULL, CVLS_MEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBP_MEM_NULL);
-    return (CVLS_MEM_NULL);
-  }
-  cv_mem = (CVodeMem)cvode_mem;
-
-  if (cv_mem->cv_lmem == NULL)
-  {
-    cvProcessError(cv_mem, CVLS_LMEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBP_LMEM_NULL);
-    return (CVLS_LMEM_NULL);
-  }
-  cvls_mem = (CVLsMem)cv_mem->cv_lmem;
-
-  if (cvls_mem->P_data == NULL)
-  {
-    cvProcessError(cv_mem, CVLS_PMEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBP_PMEM_NULL);
-    return (CVLS_PMEM_NULL);
-  }
-  pdata = (CVBandPrecData)cvls_mem->P_data;
-
-  /* sum space requirements for all objects in pdata */
-  *leniwBP = 4;
-  *lenrwBP = 0;
-  if (cv_mem->cv_tempv->ops->nvspace)
-  {
-    N_VSpace(cv_mem->cv_tempv, &lrw1, &liw1);
-    *leniwBP += 2 * liw1;
-    *lenrwBP += 2 * lrw1;
-  }
-  if (pdata->savedJ->ops->space)
-  {
-    flag = SUNMatSpace(pdata->savedJ, &lrw, &liw);
-    if (flag != 0) { return (-1); }
-    *leniwBP += liw;
-    *lenrwBP += lrw;
-  }
-  if (pdata->savedP->ops->space)
-  {
-    flag = SUNMatSpace(pdata->savedP, &lrw, &liw);
-    if (flag != 0) { return (-1); }
-    *leniwBP += liw;
-    *lenrwBP += lrw;
-  }
-  if (pdata->LS->ops->space)
-  {
-    flag = SUNLinSolSpace(pdata->LS, &lrw, &liw);
-    if (flag != 0) { return (-1); }
-    *leniwBP += liw;
-    *lenrwBP += lrw;
-  }
-
-  return (CVLS_SUCCESS);
-}
-
 int CVBandPrecGetNumRhsEvals(void* cvode_mem, long int* nfevalsBP)
 {
   CVodeMem cv_mem;
@@ -420,7 +353,7 @@ static int cvBandPrecSetup(sunrealtype t, N_Vector y, N_Vector fy,
   }
 
   /* Do LU factorization of matrix and return error flag */
-  retval = SUNLinSolSetup_Band(pdata->LS, pdata->savedP);
+  retval = SUNLinSolSetup(pdata->LS, pdata->savedP);
   return (retval);
 }
 
@@ -610,53 +543,17 @@ static int cvBandPrecDQJac(CVBandPrecData pdata, sunrealtype t, N_Vector y,
 int CVBandPrecInitB(void* cvode_mem, int which, sunindextype nB,
                     sunindextype muB, sunindextype mlB)
 {
-  CVodeMem cv_mem;
-  CVadjMem ca_mem;
-  CVodeBMem cvB_mem;
-  void* cvodeB_mem;
-  int flag;
+  CVodeMem cv_mem   = NULL;
+  CVadjMem ca_mem   = NULL;
+  CVodeBMem cvB_mem = NULL;
+  void* cvodeB_mem  = NULL;
 
-  /* Check if cvode_mem exists */
-  if (cvode_mem == NULL)
-  {
-    cvProcessError(NULL, CVLS_MEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBP_MEM_NULL);
-    return (CVLS_MEM_NULL);
-  }
-  cv_mem = (CVodeMem)cvode_mem;
-
-  /* Was ASA initialized? */
-  if (cv_mem->cv_adjMallocDone == SUNFALSE)
-  {
-    cvProcessError(cv_mem, CVLS_NO_ADJ, __LINE__, __func__, __FILE__,
-                   MSGBP_NO_ADJ);
-    return (CVLS_NO_ADJ);
-  }
-  ca_mem = cv_mem->cv_adj_mem;
-
-  /* Check which */
-  if (which >= ca_mem->ca_nbckpbs)
-  {
-    cvProcessError(cv_mem, CVLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   MSGBP_BAD_WHICH);
-    return (CVLS_ILL_INPUT);
-  }
-
-  /* Find the CVodeBMem entry in the linked list corresponding to which */
-  cvB_mem = ca_mem->cvB_mem;
-  while (cvB_mem != NULL)
-  {
-    if (which == cvB_mem->cv_index) { break; }
-    /* advance */
-    cvB_mem = cvB_mem->cv_next;
-  }
-  /* cv_mem corresponding to 'which' problem. */
-  cvodeB_mem = (void*)(cvB_mem->cv_mem);
+  int flag = cvaGetMem(cvode_mem, which, &cv_mem, &ca_mem, &cvB_mem, &cvodeB_mem);
+  if (flag != CV_SUCCESS) { return flag; }
 
   /* Set pfree */
   cvB_mem->cv_pfree = NULL;
 
   /* Initialize the band preconditioner for this backward problem. */
-  flag = CVBandPrecInit(cvodeB_mem, nB, muB, mlB);
-  return (flag);
+  return CVBandPrecInit(cvodeB_mem, nB, muB, mlB);
 }

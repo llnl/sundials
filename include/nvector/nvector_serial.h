@@ -32,7 +32,7 @@
  *   - N_Vector arguments to arithmetic vector operations need not
  *     be distinct. For example, the following call:
  *
- *       N_VLinearSum_Serial(a,x,b,y,y);
+ *       N_VLinearSum(a,x,b,y,y);
  *
  *     (which stores the result of the operation a*x+b*y in y)
  *     is legal.
@@ -54,14 +54,14 @@ extern "C" {
  * -----------------------------------------------------------------
  */
 
-struct _N_VectorContent_Serial
+struct N_VectorContent_Serial_
 {
   sunindextype length;     /* vector length       */
   sunbooleantype own_data; /* data ownership flag */
   sunscalartype* data;     /* data array          */
 };
 
-typedef struct _N_VectorContent_Serial* N_VectorContent_Serial;
+typedef struct N_VectorContent_Serial_* N_VectorContent_Serial;
 
 /*
  * -----------------------------------------------------------------
@@ -95,158 +95,6 @@ N_Vector N_VNew_Serial(sunindextype vec_length, SUNContext sunctx);
 SUNDIALS_EXPORT
 N_Vector N_VMake_Serial(sunindextype vec_length, sunscalartype* v_data_1d,
                         SUNContext sunctx);
-
-SUNDIALS_EXPORT
-sunindextype N_VGetLength_Serial(N_Vector v);
-
-SUNDIALS_EXPORT
-void N_VPrint_Serial(N_Vector v);
-
-SUNDIALS_EXPORT
-void N_VPrintFile_Serial(N_Vector v, FILE* outfile);
-
-SUNDIALS_EXPORT
-N_Vector_ID N_VGetVectorID_Serial(N_Vector v);
-
-SUNDIALS_EXPORT
-N_Vector N_VCloneEmpty_Serial(N_Vector w);
-
-SUNDIALS_EXPORT
-N_Vector N_VClone_Serial(N_Vector w);
-
-SUNDIALS_EXPORT
-void N_VDestroy_Serial(N_Vector v);
-
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-void N_VSpace_Serial(N_Vector v, sunindextype* lrw, sunindextype* liw);
-
-SUNDIALS_EXPORT
-sunscalartype* N_VGetArrayPointer_Serial(N_Vector v);
-
-SUNDIALS_EXPORT
-void N_VSetArrayPointer_Serial(sunscalartype* v_data, N_Vector v);
-
-/* standard vector operations */
-SUNDIALS_EXPORT
-void N_VLinearSum_Serial(sunscalartype a, N_Vector x, sunscalartype b,
-                         N_Vector y, N_Vector z);
-SUNDIALS_EXPORT
-void N_VConst_Serial(sunscalartype c, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VProd_Serial(N_Vector x, N_Vector y, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VDiv_Serial(N_Vector x, N_Vector y, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VScale_Serial(sunscalartype c, N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VAbs_Serial(N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VInv_Serial(N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VAddConst_Serial(N_Vector x, sunscalartype b, N_Vector z);
-
-SUNDIALS_EXPORT
-sunrealtype N_VDotProd_Serial(N_Vector x, N_Vector y);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VDotProdComplex_Serial(N_Vector x, N_Vector y,
-                                    sunscalartype* result);
-
-SUNDIALS_EXPORT
-sunrealtype N_VMaxNorm_Serial(N_Vector x);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWrmsNorm_Serial(N_Vector x, N_Vector w);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWrmsNormMask_Serial(N_Vector x, N_Vector w, N_Vector id);
-
-SUNDIALS_EXPORT
-sunrealtype N_VMin_Serial(N_Vector x);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWL2Norm_Serial(N_Vector x, N_Vector w);
-
-SUNDIALS_EXPORT
-sunrealtype N_VL1Norm_Serial(N_Vector x);
-
-SUNDIALS_EXPORT
-void N_VCompare_Serial(sunrealtype c, N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-sunbooleantype N_VInvTest_Serial(N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-sunbooleantype N_VConstrMask_Serial(N_Vector c, N_Vector x, N_Vector m);
-
-SUNDIALS_EXPORT
-sunrealtype N_VMinQuotient_Serial(N_Vector num, N_Vector denom);
-
-/* fused vector operations */
-SUNDIALS_EXPORT
-SUNErrCode N_VLinearCombination_Serial(int nvec, sunscalartype* c, N_Vector* V,
-                                       N_Vector z);
-SUNDIALS_EXPORT
-SUNErrCode N_VScaleAddMulti_Serial(int nvec, sunscalartype* a, N_Vector x,
-                                   N_Vector* Y, N_Vector* Z);
-SUNDIALS_EXPORT
-SUNErrCode N_VDotProdMulti_Serial(int nvec, N_Vector x, N_Vector* Y,
-                                  sunscalartype* dotprods);
-
-/* vector array operations */
-SUNDIALS_EXPORT
-SUNErrCode N_VLinearSumVectorArray_Serial(int nvec, sunscalartype a,
-                                          N_Vector* X, sunscalartype b,
-                                          N_Vector* Y, N_Vector* Z);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VScaleVectorArray_Serial(int nvec, sunscalartype* c, N_Vector* X,
-                                      N_Vector* Z);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VConstVectorArray_Serial(int nvecs, sunscalartype c, N_Vector* Z);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VWrmsNormVectorArray_Serial(int nvecs, N_Vector* X, N_Vector* W,
-                                         sunrealtype* nrm);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VWrmsNormMaskVectorArray_Serial(int nvecs, N_Vector* X, N_Vector* W,
-                                             N_Vector id, sunrealtype* nrm);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VScaleAddMultiVectorArray_Serial(int nvec, int nsum,
-                                              sunscalartype* a, N_Vector* X,
-                                              N_Vector** Y, N_Vector** Z);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VLinearCombinationVectorArray_Serial(int nvec, int nsum,
-                                                  sunscalartype* c,
-                                                  N_Vector** X, N_Vector* Z);
-
-/* OPTIONAL local reduction kernels (no parallel communication) */
-SUNDIALS_EXPORT
-sunrealtype N_VWSqrSumLocal_Serial(N_Vector x, N_Vector w);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWSqrSumMaskLocal_Serial(N_Vector x, N_Vector w, N_Vector id);
-
-/* OPTIONAL XBraid interface operations */
-SUNDIALS_EXPORT
-SUNErrCode N_VBufSize_Serial(N_Vector x, sunindextype* size);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VBufPack_Serial(N_Vector x, void* buf);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VBufUnpack_Serial(N_Vector x, void* buf);
 
 /*
  * -----------------------------------------------------------------

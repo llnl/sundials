@@ -46,7 +46,7 @@ B. *Process-based multiphysics decompositions (multi-node)*:
 C. *Structure of arrays (SOA) data layouts (single-node or multi-node)*:
    for problems that require
    separate subvectors for each solution component.  For example, in an
-   incompressible Navier-Stokes simulation, separate subvectors may be
+   incompressible Navier--Stokes simulation, separate subvectors may be
    used for velocities and pressure, which are combined together into a
    single MPIManyVector for the overall "solution".
 
@@ -97,7 +97,7 @@ the beginning of the array of subvectors, and a boolean flag
 
 .. code-block:: c
 
-   struct _N_VectorContent_MPIManyVector {
+   struct N_VectorContent_MPIManyVector_ {
      MPI_Comm      comm;            /* overall MPI communicator        */
      sunindextype  num_subvectors;  /* number of vectors attached      */
      sunindextype  global_length;   /* overall mpimanyvector length    */
@@ -132,10 +132,9 @@ Instead, the NVECTOR_MPIMANYVECTOR module provides functions to access
 subvectors, whose data may in turn be accessed according to their
 NVECTOR implementations.
 
-The names of vector operations are obtained from those in
-:numref:`NVectors.Ops` by appending the suffix ``_MPIManyVector`` (e.g.
-``N_VDestroy_MPIManyVector``).  The module NVECTOR_MPIMANYVECTOR provides
-the following additional user-callable routines:
+These operations are invoked through the generic functions listed in
+:numref:`NVectors.Ops`. The module NVECTOR_MPIMANYVECTOR provides the following
+additional user-callable routines:
 
 .. c:function:: N_Vector N_VNew_MPIManyVector(sunindextype num_subvectors, N_Vector *vec_array, SUNContext sunctx)
 

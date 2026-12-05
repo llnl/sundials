@@ -39,9 +39,8 @@ if(SUNDIALS_ENABLE_ARKODE
     target_compile_definitions(${benchmark_target} PRIVATE USE_${backend})
 
     # directories to include
-    target_include_directories(
-      ${benchmark_target} PRIVATE ${PROJECT_SOURCE_DIR}/utilities
-                                  ${MPI_CXX_INCLUDE_DIRS})
+    target_include_directories(${benchmark_target}
+                               PRIVATE ${MPI_CXX_INCLUDE_DIRS})
 
     # libraries to link against
     target_link_libraries(

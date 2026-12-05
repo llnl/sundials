@@ -15,7 +15,7 @@
  * SUNDIALS Copyright End
  * -----------------------------------------------------------------
  * This is the header file for a generic NVECTOR package.
- * It defines the N_Vector structure (_generic_N_Vector) which
+ * It defines the N_Vector structure (N_Vector_) which
  * contains the following fields:
  *   - an implementation-dependent 'content' field which contains
  *     the description and actual data of the vector
@@ -25,8 +25,8 @@
  * This header file contains:
  *   - enumeration constants for all SUNDIALS-defined vector types,
  *     as well as a generic type for user-supplied vector types,
- *   - type declarations for the _generic_N_Vector and
- *     _generic_N_Vector_Ops structures, as well as references to
+ *   - type declarations for the N_Vector_ and
+ *     N_Vector_Ops_ structures, as well as references to
  *     pointers to such structures (N_Vector), and
  *   - prototypes for the vector functions which operate on
  *     N_Vector objects.
@@ -93,17 +93,17 @@ typedef enum N_Vector_ID N_Vector_ID;
  * ----------------------------------------------------------------- */
 
 /* Forward reference for pointer to N_Vector_Ops object */
-typedef _SUNDIALS_STRUCT_ _generic_N_Vector_Ops* N_Vector_Ops;
+typedef SUNDIALS_STRUCT N_Vector_Ops_* N_Vector_Ops;
 
 /* Forward reference for pointer to N_Vector object */
-typedef _SUNDIALS_STRUCT_ _generic_N_Vector* N_Vector;
+typedef SUNDIALS_STRUCT N_Vector_* N_Vector;
 
 /* Define array of N_Vectors */
 /* DEPRECATION NOTICE: N_Vector_S will be removed in the next major release */
 typedef N_Vector* N_Vector_S;
 
 /* Structure containing function pointers to vector operations  */
-struct _generic_N_Vector_Ops
+struct N_Vector_Ops_
 {
   /*
    * REQUIRED operations.
@@ -116,7 +116,6 @@ struct _generic_N_Vector_Ops
   N_Vector (*nvclone)(N_Vector);
   N_Vector (*nvcloneempty)(N_Vector);
   void (*nvdestroy)(N_Vector);
-  void (*nvspace)(N_Vector, sunindextype*, sunindextype*);
   sunscalartype* (*nvgetarraypointer)(N_Vector);
   sunscalartype* (*nvgetdevicearraypointer)(N_Vector);
   void (*nvsetarraypointer)(sunscalartype*, N_Vector);
@@ -205,7 +204,7 @@ struct _generic_N_Vector_Ops
 /* A vector is a structure with an implementation-dependent
    'content' field, and a pointer to a structure of vector
    operations corresponding to that implementation. */
-struct _generic_N_Vector
+struct N_Vector_
 {
   void* content;
   N_Vector_Ops ops;
@@ -228,9 +227,6 @@ SUNDIALS_EXPORT N_Vector_ID N_VGetVectorID(N_Vector w);
 SUNDIALS_EXPORT N_Vector N_VClone(N_Vector w);
 SUNDIALS_EXPORT N_Vector N_VCloneEmpty(N_Vector w);
 SUNDIALS_EXPORT void N_VDestroy(N_Vector v);
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-void N_VSpace(N_Vector v, sunindextype* lrw, sunindextype* liw);
 SUNDIALS_EXPORT sunscalartype* N_VGetArrayPointer(N_Vector v);
 SUNDIALS_EXPORT sunscalartype* N_VGetDeviceArrayPointer(N_Vector v);
 SUNDIALS_EXPORT void N_VSetArrayPointer(sunscalartype* v_data_1d, N_Vector v);
@@ -284,7 +280,8 @@ SUNErrCode N_VDotProdMulti(int nvec, N_Vector x, N_Vector* Y_1d,
 /* vector array operations */
 SUNDIALS_EXPORT
 SUNErrCode N_VLinearSumVectorArray(int nvec, sunscalartype a, N_Vector* X_1d,
-                                   sunscalartype b, N_Vector* Y_1d, N_Vector* Z_1d);
+                                   sunscalartype b, N_Vector* Y_1d,
+                                   N_Vector* Z_1d);
 
 SUNDIALS_EXPORT
 SUNErrCode N_VScaleVectorArray(int nvec, sunscalartype* c_1d, N_Vector* X_1d,
@@ -307,8 +304,9 @@ SUNErrCode N_VScaleAddMultiVectorArray(int nvec, int nsum, sunscalartype* a_1d,
                                        N_Vector** Z_2d);
 
 SUNDIALS_EXPORT
-SUNErrCode N_VLinearCombinationVectorArray(int nvec, int nsum, sunscalartype* c_1d,
-                                           N_Vector** X_2d, N_Vector* Z_1d);
+SUNErrCode N_VLinearCombinationVectorArray(int nvec, int nsum,
+                                           sunscalartype* c_1d, N_Vector** X_2d,
+                                           N_Vector* Z_1d);
 
 /*
  * OPTIONAL operations with no default implementation.

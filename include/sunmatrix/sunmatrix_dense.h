@@ -45,7 +45,7 @@ extern "C" {
  * Dense implementation of SUNMatrix
  * ---------------------------------- */
 
-struct _SUNMatrixContent_Dense
+struct SUNMatrixContent_Dense_
 {
   sunindextype M;
   sunindextype N;
@@ -54,7 +54,7 @@ struct _SUNMatrixContent_Dense
   sunscalartype** cols;
 };
 
-typedef struct _SUNMatrixContent_Dense* SUNMatrixContent_Dense;
+typedef struct SUNMatrixContent_Dense_* SUNMatrixContent_Dense;
 
 /* ------------------------------------
  * Macros for access to SUNMATRIX_DENSE
@@ -105,9 +105,6 @@ SUNDIALS_EXPORT SUNErrCode SUNMatMatvec_Dense(SUNMatrix A, N_Vector x,
 SUNDIALS_EXPORT SUNErrCode SUNMatHermitianTransposeVec_Dense(SUNMatrix A,
                                                              N_Vector x,
                                                              N_Vector y);
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNMatSpace_Dense(SUNMatrix A, long int* lenrw, long int* leniw);
 
 #ifdef __cplusplus
 }

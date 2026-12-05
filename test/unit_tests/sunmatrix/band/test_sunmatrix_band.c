@@ -126,7 +126,7 @@ int main(int argc, char* argv[])
     for (k = kstart; k <= kend; k++)
     {
 #ifdef SUNDIALS_SCALAR_TYPE_COMPLEX
-      colj[k] = (j - k)*(ONE + I); /* A(i,j) = (j + (j-i)) * (ONE + I) */
+      colj[k] = (j - k) * (ONE + I); /* A(i,j) = (j + (j-i)) * (ONE + I) */
 #else
       colj[k] = j - k; /* A(i,j) = j + (j-i) */
 #endif
@@ -204,7 +204,6 @@ int main(int argc, char* argv[])
   }
 
   fails += Test_SUNMatHermitianTransposeVec(A, AT, x, y, 0);
-  fails += Test_SUNMatSpace(A, 0);
 
   /* Print result */
   if (fails)
@@ -217,9 +216,9 @@ int main(int argc, char* argv[])
     printf("\nI =\n");
     SUNBandMatrix_Print(K, stdout);
     printf("\nx =\n");
-    N_VPrint_Serial(x);
+    N_VPrint(x);
     printf("\ny =\n");
-    N_VPrint_Serial(y);
+    N_VPrint(y);
   }
   else { printf("SUCCESS: SUNMatrix module passed all tests \n \n"); }
 
@@ -374,7 +373,8 @@ int check_matrix_entry(SUNMatrix A, sunscalartype val, sunrealtype tol)
       {
         failure++;
 #ifdef SUNDIALS_SCALAR_TYPE_COMPLEX
-        printf("j = %li, Acolj[%li] = %" GSYM " + %" GSYM "I, val = %" GSYM " + %" GSYM "I\n",
+        printf("j = %li, Acolj[%li] = %" GSYM " + %" GSYM "I, val = %" GSYM
+               " + %" GSYM "I\n",
                (long int)j, (long int)i, SUN_REAL(Acolj[i]), SUN_IMAG(Acolj[i]),
                SUN_REAL(val), SUN_IMAG(val));
 #else
@@ -396,14 +396,10 @@ int check_vector(N_Vector x, N_Vector y, sunrealtype tol)
   sunindextype xldata, yldata;
   sunindextype i;
 
-  /* get vector data */
-  xdata = N_VGetArrayPointer(x);
-  ydata = N_VGetArrayPointer(y);
-
-  /* check data lengths */
+  xdata  = N_VGetArrayPointer(x);
+  ydata  = N_VGetArrayPointer(y);
   xldata = N_VGetLength(x);
   yldata = N_VGetLength(y);
-
   if (xldata != yldata)
   {
     printf(">>> ERROR: check_vector: Different data array lengths \n");
@@ -424,9 +420,11 @@ int check_vector(N_Vector x, N_Vector y, sunrealtype tol)
       if (SUNCompareTol(xdata[i], ydata[i], tol) != 0)
       {
 #ifdef SUNDIALS_SCALAR_TYPE_COMPLEX
-        printf("  xdata[%ld] = %" GSYM " + %" GSYM "I != %" GSYM " + %" GSYM "I (err = %" GSYM ")\n",
-               (long int)i, SUN_REAL(xdata[i]), SUN_IMAG(xdata[i]), SUN_REAL(ydata[i]),
-               SUN_IMAG(ydata[i]), SUNabs(xdata[i] - ydata[i]));
+        printf("  xdata[%ld] = %" GSYM " + %" GSYM "I != %" GSYM " + %" GSYM
+               "I (err = %" GSYM ")\n",
+               (long int)i, SUN_REAL(xdata[i]), SUN_IMAG(xdata[i]),
+               SUN_REAL(ydata[i]), SUN_IMAG(ydata[i]),
+               SUNabs(xdata[i] - ydata[i]));
 #else
         printf("  xdata[%ld] = %" GSYM " != %" GSYM " (err = %" GSYM ")\n",
                (long int)i, xdata[i], ydata[i], SUNRabs(xdata[i] - ydata[i]));

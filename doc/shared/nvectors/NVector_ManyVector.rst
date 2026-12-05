@@ -36,7 +36,7 @@ A. *Heterogeneous computational architectures*:
 
 B. *Structure of arrays (SOA) data layouts*: for problems that require
    separate subvectors for each solution component.  For example, in an
-   incompressible Navier-Stokes simulation, separate subvectors may be
+   incompressible Navier--Stokes simulation, separate subvectors may be
    used for velocities and pressure, which are combined together into a
    single NVECTOR_MANYVECTOR for the overall "solution".
 
@@ -81,7 +81,7 @@ the beginning of the array of subvectors, and a boolean flag
 
 .. code-block:: c
 
-   struct _N_VectorContent_ManyVector {
+   struct N_VectorContent_ManyVector_ {
      sunindextype  num_subvectors;  /* number of vectors attached      */
      sunindextype  global_length;   /* overall manyvector length       */
      N_Vector*     subvec_array;    /* pointer to N_Vector array       */
@@ -108,10 +108,9 @@ Instead, the NVECTOR_MANYVECTOR module provides functions to access
 subvectors, whose data may in turn be accessed according to their
 NVECTOR implementations.
 
-The names of vector operations are obtained from those in
-:numref:`NVectors.Ops` by appending the suffix ``_ManyVector`` (e.g.
-``N_VDestroy_ManyVector``).  The module NVECTOR_MANYVECTOR provides
-the following additional user-callable routines:
+These operations are invoked through the generic functions listed in
+:numref:`NVectors.Ops`. The module NVECTOR_MANYVECTOR provides the following
+additional user-callable routines:
 
 .. c:function:: N_Vector N_VNew_ManyVector(sunindextype num_subvectors, N_Vector *vec_array, SUNContext sunctx)
 

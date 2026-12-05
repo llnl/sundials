@@ -75,8 +75,7 @@ int CVBBDPrecInit(void* cvode_mem, sunindextype Nlocal, sunindextype mudq,
   CVodeMem cv_mem;
   CVLsMem cvls_mem;
   CVBBDPrecData pdata;
-  sunindextype muk, mlk, storage_mu, lrw1, liw1;
-  long int lrw, liw;
+  sunindextype muk, mlk, storage_mu;
   int flag;
 
   if (cvode_mem == NULL)
@@ -270,37 +269,7 @@ int CVBBDPrecInit(void* cvode_mem, sunindextype Nlocal, sunindextype mudq,
   /* Set work space sizes and initialize nge */
   pdata->rpwsize = 0;
   pdata->ipwsize = 0;
-  if (cv_mem->cv_tempv->ops->nvspace)
-  {
-    N_VSpace(cv_mem->cv_tempv, &lrw1, &liw1);
-    pdata->rpwsize += 3 * lrw1;
-    pdata->ipwsize += 3 * liw1;
-  }
-  if (pdata->rlocal->ops->nvspace)
-  {
-    N_VSpace(pdata->rlocal, &lrw1, &liw1);
-    pdata->rpwsize += 2 * lrw1;
-    pdata->ipwsize += 2 * liw1;
-  }
-  if (pdata->savedJ->ops->space)
-  {
-    flag = SUNMatSpace(pdata->savedJ, &lrw, &liw);
-    pdata->rpwsize += lrw;
-    pdata->ipwsize += liw;
-  }
-  if (pdata->savedP->ops->space)
-  {
-    flag = SUNMatSpace(pdata->savedP, &lrw, &liw);
-    pdata->rpwsize += lrw;
-    pdata->ipwsize += liw;
-  }
-  if (pdata->LS->ops->space)
-  {
-    flag = SUNLinSolSpace(pdata->LS, &lrw, &liw);
-    pdata->rpwsize += lrw;
-    pdata->ipwsize += liw;
-  }
-  pdata->nge = 0;
+  pdata->nge     = 0;
 
   /* make sure P_data is free from any previous allocations */
   if (cvls_mem->pfree) { cvls_mem->pfree(cv_mem); }
@@ -360,43 +329,6 @@ int CVBBDPrecReInit(void* cvode_mem, sunindextype mudq, sunindextype mldq,
 
   /* Re-initialize nge */
   pdata->nge = 0;
-
-  return (CVLS_SUCCESS);
-}
-
-int CVBBDPrecGetWorkSpace(void* cvode_mem, long int* lenrwBBDP,
-                          long int* leniwBBDP)
-{
-  CVodeMem cv_mem;
-  CVLsMem cvls_mem;
-  CVBBDPrecData pdata;
-
-  if (cvode_mem == NULL)
-  {
-    cvProcessError(NULL, CVLS_MEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBBD_MEM_NULL);
-    return (CVLS_MEM_NULL);
-  }
-  cv_mem = (CVodeMem)cvode_mem;
-
-  if (cv_mem->cv_lmem == NULL)
-  {
-    cvProcessError(cv_mem, CVLS_LMEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBBD_LMEM_NULL);
-    return (CVLS_LMEM_NULL);
-  }
-  cvls_mem = (CVLsMem)cv_mem->cv_lmem;
-
-  if (cvls_mem->P_data == NULL)
-  {
-    cvProcessError(cv_mem, CVLS_PMEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBBD_PMEM_NULL);
-    return (CVLS_PMEM_NULL);
-  }
-  pdata = (CVBBDPrecData)cvls_mem->P_data;
-
-  *lenrwBBDP = pdata->rpwsize;
-  *leniwBBDP = pdata->ipwsize;
 
   return (CVLS_SUCCESS);
 }
@@ -549,7 +481,7 @@ static int cvBBDPrecSetup(sunrealtype t, N_Vector y,
   }
 
   /* Do LU factorization of matrix and return error flag */
-  retval = SUNLinSolSetup_Band(pdata->LS, pdata->savedP);
+  retval = SUNLinSolSetup(pdata->LS, pdata->savedP);
   return (retval);
 }
 
@@ -769,49 +701,13 @@ int CVBBDPrecInitB(void* cvode_mem, int which, sunindextype NlocalB,
                    sunindextype mlkeepB, sunrealtype dqrelyB, CVLocalFnB glocB,
                    CVCommFnB cfnB)
 {
-  CVodeMem cv_mem;
-  CVadjMem ca_mem;
-  CVodeBMem cvB_mem;
-  CVBBDPrecDataB cvbbdB_mem;
-  void* cvodeB_mem;
-  int flag;
+  CVodeMem cv_mem   = NULL;
+  CVadjMem ca_mem   = NULL;
+  CVodeBMem cvB_mem = NULL;
+  void* cvodeB_mem  = NULL;
 
-  /* Check if cvode_mem exists */
-  if (cvode_mem == NULL)
-  {
-    cvProcessError(NULL, CVLS_MEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBBD_MEM_NULL);
-    return (CVLS_MEM_NULL);
-  }
-  cv_mem = (CVodeMem)cvode_mem;
-
-  /* Was ASA initialized? */
-  if (cv_mem->cv_adjMallocDone == SUNFALSE)
-  {
-    cvProcessError(cv_mem, CVLS_NO_ADJ, __LINE__, __func__, __FILE__,
-                   MSGBBD_NO_ADJ);
-    return (CVLS_NO_ADJ);
-  }
-  ca_mem = cv_mem->cv_adj_mem;
-
-  /* Check which */
-  if (which >= ca_mem->ca_nbckpbs)
-  {
-    cvProcessError(cv_mem, CVLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   MSGBBD_BAD_WHICH);
-    return (CVLS_ILL_INPUT);
-  }
-
-  /* Find the CVodeBMem entry in the linked list corresponding to which */
-  cvB_mem = ca_mem->cvB_mem;
-  while (cvB_mem != NULL)
-  {
-    if (which == cvB_mem->cv_index) { break; }
-    /* advance */
-    cvB_mem = cvB_mem->cv_next;
-  }
-  /* cv_mem corresponding to 'which' problem. */
-  cvodeB_mem = (void*)(cvB_mem->cv_mem);
+  int flag = cvaGetMem(cvode_mem, which, &cv_mem, &ca_mem, &cvB_mem, &cvodeB_mem);
+  if (flag != CV_SUCCESS) { return flag; }
 
   /* Initialize the BBD preconditioner for this backward problem. */
   flag = CVBBDPrecInit(cvodeB_mem, NlocalB, mudqB, mldqB, mukeepB, mlkeepB,
@@ -820,8 +716,8 @@ int CVBBDPrecInitB(void* cvode_mem, int which, sunindextype NlocalB,
 
   /* Allocate memory for CVBBDPrecDataB to store the user-provided
      functions which will be called from the wrappers */
-  cvbbdB_mem = NULL;
-  cvbbdB_mem = (CVBBDPrecDataB)malloc(sizeof(*cvbbdB_mem));
+  CVBBDPrecDataB cvbbdB_mem = NULL;
+  cvbbdB_mem                = (CVBBDPrecDataB)malloc(sizeof(*cvbbdB_mem));
   if (cvbbdB_mem == NULL)
   {
     cvProcessError(cv_mem, CVLS_MEM_FAIL, __LINE__, __func__, __FILE__,
@@ -843,52 +739,16 @@ int CVBBDPrecInitB(void* cvode_mem, int which, sunindextype NlocalB,
 int CVBBDPrecReInitB(void* cvode_mem, int which, sunindextype mudqB,
                      sunindextype mldqB, sunrealtype dqrelyB)
 {
-  CVodeMem cv_mem;
-  CVadjMem ca_mem;
-  CVodeBMem cvB_mem;
-  void* cvodeB_mem;
-  int flag;
+  CVodeMem cv_mem   = NULL;
+  CVadjMem ca_mem   = NULL;
+  CVodeBMem cvB_mem = NULL;
+  void* cvodeB_mem  = NULL;
 
-  /* Check if cvode_mem exists */
-  if (cvode_mem == NULL)
-  {
-    cvProcessError(NULL, CVLS_MEM_NULL, __LINE__, __func__, __FILE__,
-                   MSGBBD_MEM_NULL);
-    return (CVLS_MEM_NULL);
-  }
-  cv_mem = (CVodeMem)cvode_mem;
-
-  /* Was ASA initialized? */
-  if (cv_mem->cv_adjMallocDone == SUNFALSE)
-  {
-    cvProcessError(cv_mem, CVLS_NO_ADJ, __LINE__, __func__, __FILE__,
-                   MSGBBD_NO_ADJ);
-    return (CVLS_NO_ADJ);
-  }
-  ca_mem = cv_mem->cv_adj_mem;
-
-  /* Check which */
-  if (which >= ca_mem->ca_nbckpbs)
-  {
-    cvProcessError(cv_mem, CVLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   MSGBBD_BAD_WHICH);
-    return (CVLS_ILL_INPUT);
-  }
-
-  /* Find the CVodeBMem entry in the linked list corresponding to which */
-  cvB_mem = ca_mem->cvB_mem;
-  while (cvB_mem != NULL)
-  {
-    if (which == cvB_mem->cv_index) { break; }
-    /* advance */
-    cvB_mem = cvB_mem->cv_next;
-  }
-  /* cv_mem corresponding to 'which' backward problem. */
-  cvodeB_mem = (void*)(cvB_mem->cv_mem);
+  int flag = cvaGetMem(cvode_mem, which, &cv_mem, &ca_mem, &cvB_mem, &cvodeB_mem);
+  if (flag != CV_SUCCESS) { return flag; }
 
   /* ReInitialize the BBD preconditioner for this backward problem. */
-  flag = CVBBDPrecReInit(cvodeB_mem, mudqB, mldqB, dqrelyB);
-  return (flag);
+  return CVBBDPrecReInit(cvodeB_mem, mudqB, mldqB, dqrelyB);
 }
 
 static int CVBBDPrecFreeB(CVodeBMem cvB_mem)

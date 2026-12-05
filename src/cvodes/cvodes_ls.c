@@ -720,60 +720,6 @@ int CVodeGetJacNumSteps(void* cvode_mem, long int* nst_J)
   return CVLS_SUCCESS;
 }
 
-/* CVodeGetLinWorkSpace returns the length of workspace allocated
-   for the CVLS linear solver interface */
-int CVodeGetLinWorkSpace(void* cvode_mem, long int* lenrwLS, long int* leniwLS)
-{
-  CVodeMem cv_mem;
-  CVLsMem cvls_mem;
-  sunindextype lrw1, liw1;
-  long int lrw, liw;
-  int retval;
-
-  /* access CVLsMem structure */
-  retval = cvLs_AccessLMem(cvode_mem, __func__, &cv_mem, &cvls_mem);
-  if (retval != CVLS_SUCCESS) { return (retval); }
-
-  /* start with fixed sizes plus vector/matrix pointers */
-  *lenrwLS = 2;
-  *leniwLS = 30;
-
-  /* add NVector sizes */
-  if (cv_mem->cv_tempv->ops->nvspace)
-  {
-    N_VSpace(cv_mem->cv_tempv, &lrw1, &liw1);
-    *lenrwLS += 2 * lrw1;
-    *leniwLS += 2 * liw1;
-  }
-
-  /* add SUNMatrix size (only account for the one owned by Ls interface) */
-  if (cvls_mem->savedJ)
-  {
-    if (cvls_mem->savedJ->ops->space)
-    {
-      retval = SUNMatSpace(cvls_mem->savedJ, &lrw, &liw);
-      if (retval == 0)
-      {
-        *lenrwLS += lrw;
-        *leniwLS += liw;
-      }
-    }
-  }
-
-  /* add LS sizes */
-  if (cvls_mem->LS->ops->space)
-  {
-    retval = SUNLinSolSpace(cvls_mem->LS, &lrw, &liw);
-    if (retval == 0)
-    {
-      *lenrwLS += lrw;
-      *leniwLS += liw;
-    }
-  }
-
-  return (CVLS_SUCCESS);
-}
-
 /* CVodeGetNumJacEvals returns the number of Jacobian evaluations */
 int CVodeGetNumJacEvals(void* cvode_mem, long int* njevals)
 {
@@ -1991,23 +1937,14 @@ int cvLsFree(CVodeMem cv_mem)
   cvls_mem = (CVLsMem)cv_mem->cv_lmem;
 
   /* Free N_Vector memory */
-  if (cvls_mem->ytemp)
-  {
-    N_VDestroy(cvls_mem->ytemp);
-    cvls_mem->ytemp = NULL;
-  }
-  if (cvls_mem->x)
-  {
-    N_VDestroy(cvls_mem->x);
-    cvls_mem->x = NULL;
-  }
+  N_VDestroy(cvls_mem->ytemp);
+  cvls_mem->ytemp = NULL;
+  N_VDestroy(cvls_mem->x);
+  cvls_mem->x = NULL;
 
   /* Free savedJ memory */
-  if (cvls_mem->savedJ)
-  {
-    SUNMatDestroy(cvls_mem->savedJ);
-    cvls_mem->savedJ = NULL;
-  }
+  SUNMatDestroy(cvls_mem->savedJ);
+  cvls_mem->savedJ = NULL;
 
   /* Nullify other N_Vector pointers */
   cvls_mem->ycur = NULL;
@@ -2021,6 +1958,7 @@ int cvLsFree(CVodeMem cv_mem)
 
   /* free CVLs interface structure */
   free(cv_mem->cv_lmem);
+  cv_mem->cv_lmem = NULL;
 
   return (CVLS_SUCCESS);
 }
@@ -2160,7 +2098,7 @@ int CVodeSetLinearSolverB(void* cvode_mem, int which, SUNLinearSolver LS,
   retval     = CVodeSetLinearSolver(cvodeB_mem, LS, A);
   if (retval != CVLS_SUCCESS)
   {
-    free(cvlsB_mem);
+    cvLsFreeB(cvB_mem);
     cvlsB_mem = NULL;
   }
 
@@ -2870,6 +2808,7 @@ int cvLsFreeB(CVodeBMem cvB_mem)
 
   /* free CVLsMemB interface structure */
   free(cvlsB_mem);
+  cvB_mem->cv_lmem = NULL;
 
   return (CVLS_SUCCESS);
 }
@@ -2879,51 +2818,28 @@ int cvLsFreeB(CVodeBMem cvB_mem)
    If any are missing it returns CVLS_MEM_NULL, CVLS_NO_ADJ,
    CVS_ILL_INPUT, or CVLS_LMEMB_NULL. */
 int cvLs_AccessLMemB(void* cvode_mem, int which, const char* fname,
-                     CVodeMem* cv_mem, CVadjMem* ca_mem, CVodeBMem* cvB_mem,
-                     CVLsMemB* cvlsB_mem)
+                     CVodeMem* cv_mem_out, CVadjMem* ca_mem_out,
+                     CVodeBMem* cvB_mem_out, CVLsMemB* cvlsB_mem_out)
 {
-  /* access CVodeMem structure */
-  if (cvode_mem == NULL)
+  /* access integrator memory structures */
+  void* cvodeB_mem_out = NULL;
+  int flag = cvaGetMem(cvode_mem, which, cv_mem_out, ca_mem_out, cvB_mem_out,
+                       &cvodeB_mem_out);
+  if (flag != CV_SUCCESS)
   {
-    cvProcessError(NULL, CVLS_MEM_NULL, __LINE__, fname, __FILE__,
-                   MSG_LS_CVMEM_NULL);
-    return (CVLS_MEM_NULL);
-  }
-  *cv_mem = (CVodeMem)cvode_mem;
-
-  /* access CVadjMem structure */
-  if ((*cv_mem)->cv_adjMallocDone == SUNFALSE)
-  {
-    cvProcessError(*cv_mem, CVLS_NO_ADJ, __LINE__, fname, __FILE__,
-                   MSG_LS_NO_ADJ);
-    return (CVLS_NO_ADJ);
-  }
-  *ca_mem = (*cv_mem)->cv_adj_mem;
-
-  /* Check which */
-  if (which >= (*ca_mem)->ca_nbckpbs)
-  {
-    cvProcessError(*cv_mem, CVLS_ILL_INPUT, __LINE__, fname, __FILE__,
-                   MSG_LS_BAD_WHICH);
-    return (CVLS_ILL_INPUT);
+    cvProcessError(NULL, CV_MEM_NULL, __LINE__, fname, __FILE__, MSGCV_NO_MEM);
+    return flag;
   }
 
-  /* Find the CVodeBMem entry in the linked list corresponding to which */
-  *cvB_mem = (*ca_mem)->cvB_mem;
-  while ((*cvB_mem) != NULL)
+  /* access linear solver memory structure */
+  *cvlsB_mem_out = NULL;
+  if ((*cvB_mem_out)->cv_lmem == NULL)
   {
-    if (which == (*cvB_mem)->cv_index) { break; }
-    *cvB_mem = (*cvB_mem)->cv_next;
-  }
-
-  /* access CVLsMemB structure */
-  if ((*cvB_mem)->cv_lmem == NULL)
-  {
-    cvProcessError(*cv_mem, CVLS_LMEMB_NULL, __LINE__, fname, __FILE__,
+    cvProcessError(*cv_mem_out, CVLS_LMEMB_NULL, __LINE__, fname, __FILE__,
                    MSG_LS_LMEMB_NULL);
     return (CVLS_LMEMB_NULL);
   }
-  *cvlsB_mem = (CVLsMemB)((*cvB_mem)->cv_lmem);
+  *cvlsB_mem_out = (CVLsMemB)((*cvB_mem_out)->cv_lmem);
 
   return (CVLS_SUCCESS);
 }

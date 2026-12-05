@@ -38,9 +38,9 @@ contains
   integer function smoke_tests() result(ret)
     implicit none
 
-    integer(kind=myindextype) :: lenrw(1), leniw(1)  ! real and int work space size
     integer(c_long)           :: ival                ! integer work value
     real(c_double)            :: rval                ! real work value
+    real(c_double) :: dotprod(1)
     real(c_double)            :: xdata(local_length) ! vector data array
     real(c_double), pointer   :: xptr(:)             ! pointer to vector data array
     real(c_double)            :: nvarr(nv)           ! array of nv constants to go with vector array
@@ -50,9 +50,9 @@ contains
     !===== Setup ====
     x => FN_VMake_Parallel(comm, local_length, global_length, xdata, sunctx)
     call FN_VConst(ONE, x)
-    y => FN_VClone_Parallel(x)
+    y => FN_VClone(x)
     call FN_VConst(ONE, y)
-    z => FN_VClone_Parallel(x)
+    z => FN_VClone(x)
     call FN_VConst(ONE, z)
 
     xvecs = FN_VCloneVectorArray(nv, x)
@@ -63,60 +63,59 @@ contains
 
     ! test constructors
     tmp => FN_VNewEmpty_Parallel(comm, local_length, global_length, sunctx)
-    call FN_VDestroy_Parallel(tmp)
+    call FN_VDestroy(tmp)
     tmp => FN_VMake_Parallel(comm, local_length, global_length, xdata, sunctx)
-    call FN_VDestroy_Parallel(tmp)
+    call FN_VDestroy(tmp)
     tmp => FN_VNew_Parallel(comm, local_length, global_length, sunctx)
-    call FN_VDestroy_Parallel(tmp)
-    tmp => FN_VCloneEmpty_Parallel(x)
-    call FN_VDestroy_Parallel(tmp)
+    call FN_VDestroy(tmp)
+    tmp => FN_VCloneEmpty(x)
+    call FN_VDestroy(tmp)
 
     ! test generic vector functions
-    ival = FN_VGetVectorID_Parallel(x)
-    call FN_VSpace_Parallel(x, lenrw, leniw)
-    xptr => FN_VGetArrayPointer_Parallel(x)
-    call FN_VSetArrayPointer_Parallel(xdata, x)
-    ival = FN_VGetCommunicator_Parallel(x)
-    ival = FN_VGetLength_Parallel(x)
+    ival = FN_VGetVectorID(x)
+    xptr => FN_VGetArrayPointer(x)
+    call FN_VSetArrayPointer(xdata, x)
+    ival = FN_VGetCommunicator(x)
+    ival = FN_VGetLength(x)
 
     ! test standard vector operations
-    call FN_VLinearSum_Parallel(ONE, x, ONE, y, z)
-    call FN_VConst_Parallel(ONE, z)
-    call FN_VProd_Parallel(x, y, z)
-    call FN_VDiv_Parallel(x, y, z)
-    call FN_VScale_Parallel(ONE, x, y)
-    call FN_VAbs_Parallel(x, y)
-    call FN_VInv_Parallel(x, z)
-    call FN_VAddConst_Parallel(x, ONE, z)
-    rval = FN_VDotProd_Parallel(x, y)
-    call FN_VDotProdComplex_Parallel(x, y, rval)
-    rval = FN_VMaxNorm_Parallel(x)
-    rval = FN_VWrmsNorm_Parallel(x, y)
-    rval = FN_VWrmsNormMask_Parallel(x, y, z)
-    rval = FN_VMin_Parallel(x)
-    rval = FN_VWL2Norm_Parallel(x, y)
-    rval = FN_VL1Norm_Parallel(x)
-    call FN_VCompare_Parallel(ONE, x, y)
-    ival = FN_VInvTest_Parallel(x, y)
-    ival = FN_VConstrMask_Parallel(z, x, y)
-    rval = FN_VMinQuotient_Parallel(x, y)
+    call FN_VLinearSum(ONE, x, ONE, y, z)
+    call FN_VConst(ONE, z)
+    call FN_VProd(x, y, z)
+    call FN_VDiv(x, y, z)
+    call FN_VScale(ONE, x, y)
+    call FN_VAbs(x, y)
+    call FN_VInv(x, z)
+    call FN_VAddConst(x, ONE, z)
+    rval = FN_VDotProd(x, y)
+    ival = FN_VDotProdComplex(x, y, dotprod)
+    rval = FN_VMaxNorm(x)
+    rval = FN_VWrmsNorm(x, y)
+    rval = FN_VWrmsNormMask(x, y, z)
+    rval = FN_VMin(x)
+    rval = FN_VWL2Norm(x, y)
+    rval = FN_VL1Norm(x)
+    call FN_VCompare(ONE, x, y)
+    ival = FN_VInvTest(x, y)
+    ival = FN_VConstrMask(z, x, y)
+    rval = FN_VMinQuotient(x, y)
 
     ! test fused vector operations
-    ival = FN_VLinearCombination_Parallel(int(nv, 4), nvarr, xvecs, x)
-    ival = FN_VScaleAddMulti_Parallel(int(nv, 4), nvarr, x, xvecs, zvecs)
-    ival = FN_VDotProdMulti_Parallel(int(nv, 4), x, xvecs, nvarr)
+    ival = FN_VLinearCombination(int(nv, 4), nvarr, xvecs, x)
+    ival = FN_VScaleAddMulti(int(nv, 4), nvarr, x, xvecs, zvecs)
+    ival = FN_VDotProdMulti(int(nv, 4), x, xvecs, nvarr)
 
     ! test vector array operations
-    ival = FN_VLinearSumVectorArray_Parallel(int(nv, 4), ONE, xvecs, ONE, xvecs, zvecs)
-    ival = FN_VScaleVectorArray_Parallel(int(nv, 4), nvarr, xvecs, zvecs)
-    ival = FN_VConstVectorArray_Parallel(int(nv, 4), ONE, xvecs)
-    ival = FN_VWrmsNormVectorArray_Parallel(int(nv, 4), xvecs, xvecs, nvarr)
-    ival = FN_VWrmsNormMaskVectorArray_Parallel(int(nv, 4), xvecs, xvecs, x, nvarr)
+    ival = FN_VLinearSumVectorArray(int(nv, 4), ONE, xvecs, ONE, xvecs, zvecs)
+    ival = FN_VScaleVectorArray(int(nv, 4), nvarr, xvecs, zvecs)
+    ival = FN_VConstVectorArray(int(nv, 4), ONE, xvecs)
+    ival = FN_VWrmsNormVectorArray(int(nv, 4), xvecs, xvecs, nvarr)
+    ival = FN_VWrmsNormMaskVectorArray(int(nv, 4), xvecs, xvecs, x, nvarr)
 
     !==== Cleanup =====
-    call FN_VDestroy_Parallel(x)
-    call FN_VDestroy_Parallel(y)
-    call FN_VDestroy_Parallel(z)
+    call FN_VDestroy(x)
+    call FN_VDestroy(y)
+    call FN_VDestroy(z)
     call FN_VDestroyVectorArray(xvecs, nv)
     call FN_VDestroyVectorArray(zvecs, nv)
 
@@ -151,7 +150,7 @@ contains
     fails = Test_FN_VLinearCombination(x, local_length, myid)
 
     !=== cleanup ====
-    call FN_VDestroy_Parallel(x)
+    call FN_VDestroy(x)
 
   end function unit_tests
 

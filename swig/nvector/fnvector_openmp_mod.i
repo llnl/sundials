@@ -40,7 +40,7 @@ SWIGEXPORT sunscalartype * _wrap_FN_VGetArrayPointer_OpenMP(N_Vector farg1) {
   sunscalartype *result = 0 ;
 
   arg1 = (N_Vector)(farg1);
-  result = (sunscalartype *)N_VGetArrayPointer_OpenMP(arg1);
+  result = (sunscalartype *)N_VGetArrayPointer(arg1);
   fresult = result;
   return fresult;
 }
@@ -75,6 +75,6 @@ type(C_PTR) :: farg1
 
 farg1 = c_loc(v)
 fresult = swigc_FN_VGetArrayPointer_OpenMP(farg1)
-call c_f_pointer(fresult, swig_result, [FN_VGetLength_OpenMP(v)])
+call c_f_pointer(fresult, swig_result, [FN_VGetLength(v)])
 end function
 %}
