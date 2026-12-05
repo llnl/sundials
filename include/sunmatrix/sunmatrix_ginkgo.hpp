@@ -24,6 +24,7 @@
 #include <memory>
 #include <sundials/sundials_base.hpp>
 #include <sundials/sundials_matrix.hpp>
+#include <type_traits>
 #include <utility>
 
 #include "sundials/sundials_errors.h"
@@ -38,6 +39,9 @@ using GkoVecType  = GkoDenseMat;
 // Forward declaration of regular Matrix class
 template<typename GkoMatType>
 class Matrix;
+
+template<typename GkoMatType>
+class BatchMatrix;
 
 // =============================================================================
 // Everything in the implementation (impl) namespace is private and should not
@@ -254,6 +258,16 @@ private:
     this->object_->ops->destroy   = impl::SUNMatDestroy_Ginkgo<GkoMatType>;
   }
 };
+
+/// Get the underlying Ginkgo matrix. GkoMatType must match the wrapped type.
+template<typename GkoMatType>
+std::shared_ptr<GkoMatType> GetMatrix(SUNMatrix A)
+{
+  using Wrapper =
+    typename std::conditional<std::is_base_of<gko::LinOp, GkoMatType>::value,
+                              Matrix<GkoMatType>, BatchMatrix<GkoMatType>>::type;
+  return static_cast<Wrapper*>(A->content)->GkoMtx();
+}
 
 // =============================================================================
 // Everything in the implementation (impl) namespace is private and should not

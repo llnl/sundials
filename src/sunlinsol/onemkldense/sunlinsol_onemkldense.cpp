@@ -123,23 +123,21 @@ SUNLinearSolver SUNLinSol_OneMklDense(N_Vector y, SUNMatrix Amat,
     return NULL;
   }
 
-  if (!(Amat->content))
+  if (!SUNMatrix_OneMklDense_MemoryHelper(Amat))
   {
     SUNDIALS_DEBUG_ERROR("Illegal input, SUNMatID != SUNMATRIX_ONEMKLDENSE\n");
     return NULL;
   }
 
-  SUNMatrixContent_OneMklDense A = (SUNMatrixContent_OneMklDense)Amat->content;
-
   // Check that the matrix is square
-  if (A->rows != A->cols)
+  if (SUNMatrix_OneMklDense_Rows(Amat) != SUNMatrix_OneMklDense_Columns(Amat))
   {
     SUNDIALS_DEBUG_ERROR("Illegal input, A is not square\n");
     return NULL;
   }
 
   // Check that the matrix and vector dimensions agree
-  if (A->cols != N_VGetLength(y))
+  if (SUNMatrix_OneMklDense_Columns(Amat) != N_VGetLength(y))
   {
     SUNDIALS_DEBUG_ERROR(
       "Illegal input, number of columns in A != length of y\n");
@@ -175,20 +173,20 @@ SUNLinearSolver SUNLinSol_OneMklDense(N_Vector y, SUNMatrix Amat,
 
   // Fill content
   LS_CONTENT(S)->last_flag      = 0;
-  LS_CONTENT(S)->rows           = A->rows;
+  LS_CONTENT(S)->rows           = SUNMatrix_OneMklDense_Rows(Amat);
   LS_CONTENT(S)->pivots         = NULL;
   LS_CONTENT(S)->f_scratch_size = 0;
   LS_CONTENT(S)->f_scratchpad   = NULL;
   LS_CONTENT(S)->s_scratch_size = 0;
   LS_CONTENT(S)->s_scratchpad   = NULL;
-  LS_CONTENT(S)->mem_type       = A->mem_type;
-  LS_CONTENT(S)->mem_helper     = A->mem_helper;
-  LS_CONTENT(S)->queue          = A->queue;
+  LS_CONTENT(S)->mem_type       = SUNMatrix_OneMklDense_MemoryType(Amat);
+  LS_CONTENT(S)->mem_helper     = SUNMatrix_OneMklDense_MemoryHelper(Amat);
+  LS_CONTENT(S)->queue          = SUNMatrix_OneMklDense_Queue(Amat);
 
   // Allocate data
   retval = SUNMemoryHelper_Alloc(LS_MEM_HELPER(S), &(LS_PIVOTS(S)),
-                                 A->rows * sizeof(sunindextype), LS_MEM_TYPE(S),
-                                 A->queue);
+                                 LS_ROWS(S) * sizeof(sunindextype),
+                                 LS_MEM_TYPE(S), LS_QUEUE(S));
   if (retval)
   {
     SUNDIALS_DEBUG_ERROR("Pivots allocation failed\n");
@@ -197,7 +195,7 @@ SUNLinearSolver SUNLinSol_OneMklDense(N_Vector y, SUNMatrix Amat,
   }
 
   // Compute scratchpad size for factorization and solve
-  ::sycl::queue* queue    = A->queue;
+  ::sycl::queue* queue    = LS_QUEUE(S);
   sunindextype M          = SUNMatrix_OneMklDense_BlockRows(Amat);
   sunindextype N          = SUNMatrix_OneMklDense_BlockColumns(Amat);
   sunindextype num_blocks = SUNMatrix_OneMklDense_NumBlocks(Amat);

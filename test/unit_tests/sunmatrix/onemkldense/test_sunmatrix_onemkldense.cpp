@@ -422,5 +422,5 @@ sunbooleantype is_square(SUNMatrix A)
 
 void sync_device(SUNMatrix A)
 {
-  ((SUNMatrixContent_OneMklDense)(A->content))->queue->wait_and_throw();
+  SUNMatrix_OneMklDense_Queue(A)->wait_and_throw();
 }

@@ -96,11 +96,20 @@ sunindextype SUNMatrix_OneMklDense_LData(SUNMatrix A);
 SUNDIALS_EXPORT
 sunrealtype* SUNMatrix_OneMklDense_Data(SUNMatrix A);
 
+SUNDIALS_EXPORT
+SUNMemoryHelper SUNMatrix_OneMklDense_MemoryHelper(SUNMatrix A);
+
+SUNDIALS_EXPORT
+SUNMemoryType SUNMatrix_OneMklDense_MemoryType(SUNMatrix A);
+
+SUNDIALS_EXPORT
+::sycl::queue* SUNMatrix_OneMklDense_Queue(SUNMatrix A);
+
 static inline sunrealtype* SUNMatrix_OneMklDense_Column(SUNMatrix Amat,
                                                         sunindextype j)
 {
-  SUNMatrixContent_OneMklDense A = (SUNMatrixContent_OneMklDense)Amat->content;
-  return (((sunrealtype*)A->data->ptr) + j * A->block_rows);
+  return SUNMatrix_OneMklDense_Data(Amat) +
+         j * SUNMatrix_OneMklDense_BlockRows(Amat);
 }
 
 /* Get matrix block data */
@@ -114,17 +123,16 @@ sunrealtype** SUNMatrix_OneMklDense_BlockData(SUNMatrix A);
 static inline sunrealtype* SUNMatrix_OneMklDense_Block(SUNMatrix Amat,
                                                        sunindextype k)
 {
-  SUNMatrixContent_OneMklDense A = (SUNMatrixContent_OneMklDense)Amat->content;
-  return (((sunrealtype*)A->data->ptr) + k * A->block_rows * A->block_cols);
+  return SUNMatrix_OneMklDense_Data(Amat) +
+         k * SUNMatrix_OneMklDense_BlockLData(Amat);
 }
 
 static inline sunrealtype* SUNMatrix_OneMklDense_BlockColumn(SUNMatrix Amat,
                                                              sunindextype k,
                                                              sunindextype j)
 {
-  SUNMatrixContent_OneMklDense A = (SUNMatrixContent_OneMklDense)Amat->content;
-  return (((sunrealtype*)A->data->ptr) + k * A->block_rows * A->block_cols +
-          j * A->block_rows);
+  return SUNMatrix_OneMklDense_Block(Amat, k) +
+         j * SUNMatrix_OneMklDense_BlockRows(Amat);
 }
 
 /* Copy data */

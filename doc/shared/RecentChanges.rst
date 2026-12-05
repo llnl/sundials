@@ -30,6 +30,10 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Added accessors for underlying Ginkgo matrices and MAGMA/oneMKL execution and
+memory resources. Their solvers, examples, and tests now use accessors rather
+than reading SUNMatrix content structs.
+
 Added sensitivity-wrapper subvector accessors and a pointer setter. CVODES
 and IDAS now attach and access wrapped vectors through these functions
 without changing vector ownership.

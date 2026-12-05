@@ -22,6 +22,7 @@
 #include <sundials/sundials_math.h>
 #include <sundials/sundials_types.h>
 #include <sunmatrix/sunmatrix_dense.h>
+#include <sunmatrix/sunmatrix_ginkgo.hpp>
 #include <sunmatrix/sunmatrix_ginkgobatch.hpp>
 
 #include "test_sunmatrix.h"
@@ -208,6 +209,9 @@ int main(int argc, char* argv[])
 
   /* Compute true solution */
   SUNMatrix Aref{SUNDenseMatrix(tot_rows, tot_cols, sunctx)};
+
+  sunscalartype** Aref_cols = SUNDenseMatrix_Cols(Aref);
+
   if (using_csr_matrix_type)
   {
 #ifdef SUNDIALS_INT32_T
@@ -249,10 +253,9 @@ int main(int argc, char* argv[])
         for (sunindextype inz = gko_exec->copy_val_to_host(Arowptrs + irow);
              inz < gko_exec->copy_val_to_host(Arowptrs + irow + 1); inz++)
         {
-          SM_ELEMENT_D(Aref, batchi * matrows + irow,
-                       batchi * matcols +
-                         gko_exec->copy_val_to_host(Acolidxs + inz)) =
-            gko_exec->copy_val_to_host(Avalues + inz);
+          Aref_cols[batchi * matcols + gko_exec->copy_val_to_host(Acolidxs + inz)]
+                   [batchi * matrows + irow] =
+                     gko_exec->copy_val_to_host(Avalues + inz);
         }
       }
     }
@@ -302,7 +305,7 @@ int main(int argc, char* argv[])
       {
         for (sunindextype j = 0; j < matcols; j++)
         {
-          SM_ELEMENT_D(Aref, batchi * matrows + i, batchi * matcols + j) =
+          Aref_cols[batchi * matcols + j][batchi * matrows + i] =
             gko_exec->copy_val_to_host(
               Avalues + gko_batch_matrix->get_cumulative_offset(batchi) +
               i * gko_batch_matrix->get_size().get_common_size()[1] + j);
@@ -354,8 +357,8 @@ static int check_matrix_csr(SUNMatrix A, SUNMatrix B, sunrealtype tol)
 {
 #ifdef SUNDIALS_INT32_T
   int failure{0};
-  auto Amat{static_cast<BatchMatrix<GkoBatchCsrMat>*>(A->content)->GkoMtx()};
-  auto Bmat{static_cast<BatchMatrix<GkoBatchCsrMat>*>(B->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoBatchCsrMat>(A)};
+  auto Bmat{sundials::ginkgo::GetMatrix<GkoBatchCsrMat>(B)};
   auto Amat_ref = Amat->clone(Amat->get_executor()->get_master());
   auto Bmat_ref = Bmat->clone(Bmat->get_executor()->get_master());
   const auto Avalues{Amat_ref->get_const_values()};
@@ -385,8 +388,8 @@ static int check_matrix_csr(SUNMatrix A, SUNMatrix B, sunrealtype tol)
 static int check_matrix_dense(SUNMatrix A, SUNMatrix B, sunrealtype tol)
 {
   int failure{0};
-  auto Amat{static_cast<BatchMatrix<GkoBatchDenseMat>*>(A->content)->GkoMtx()};
-  auto Bmat{static_cast<BatchMatrix<GkoBatchDenseMat>*>(B->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoBatchDenseMat>(A)};
+  auto Bmat{sundials::ginkgo::GetMatrix<GkoBatchDenseMat>(B)};
   auto Amat_ref = Amat->clone(Amat->get_executor()->get_master());
   auto Bmat_ref = Bmat->clone(Bmat->get_executor()->get_master());
   auto batches{Amat->get_num_batch_items()};
@@ -428,7 +431,7 @@ static int check_matrix_entry_csr(SUNMatrix A, sunrealtype val, sunrealtype tol)
 {
 #ifdef SUNDIALS_INT32_T
   int failure{0};
-  auto Amat{static_cast<BatchMatrix<GkoBatchCsrMat>*>(A->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoBatchCsrMat>(A)};
   auto Amat_ref = Amat->clone(Amat->get_executor()->get_master());
   auto Avalues{Amat_ref->get_const_values()};
 
@@ -449,7 +452,7 @@ static int check_matrix_entry_csr(SUNMatrix A, sunrealtype val, sunrealtype tol)
 static int check_matrix_entry_dense(SUNMatrix A, sunrealtype val, sunrealtype tol)
 {
   int failure{0};
-  auto Amat{static_cast<BatchMatrix<GkoBatchDenseMat>*>(A->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoBatchDenseMat>(A)};
   auto batches{Amat->get_num_batch_items()};
   auto rows{Amat->get_size().get_common_size()[0]};
   auto cols{Amat->get_size().get_common_size()[1]};
@@ -527,7 +530,7 @@ extern "C" sunbooleantype has_data(SUNMatrix A)
   if (using_csr_matrix_type)
   {
 #ifdef SUNDIALS_INT32_T
-    auto Amat{static_cast<BatchMatrix<GkoBatchCsrMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoBatchCsrMat>(A)};
     return !(Amat->get_values() == NULL || Amat->get_num_batch_items() == 0);
 #else
     return SUNFALSE;
@@ -535,7 +538,7 @@ extern "C" sunbooleantype has_data(SUNMatrix A)
   }
   else if (using_dense_matrix_type)
   {
-    auto Amat{static_cast<BatchMatrix<GkoBatchDenseMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoBatchDenseMat>(A)};
     return !(Amat->get_values() == NULL || Amat->get_num_batch_items() == 0);
   }
   else { return SUNFALSE; }
@@ -546,7 +549,7 @@ extern "C" sunbooleantype is_square(SUNMatrix A)
   if (using_csr_matrix_type)
   {
 #ifdef SUNDIALS_INT32_T
-    auto Amat{static_cast<BatchMatrix<GkoBatchCsrMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoBatchCsrMat>(A)};
     if (Amat->get_size().get_common_size()[0] !=
         Amat->get_size().get_common_size()[1])
     {
@@ -559,7 +562,7 @@ extern "C" sunbooleantype is_square(SUNMatrix A)
   }
   else if (using_dense_matrix_type)
   {
-    auto Amat{static_cast<BatchMatrix<GkoBatchDenseMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoBatchDenseMat>(A)};
     if (Amat->get_size().get_common_size()[0] !=
         Amat->get_size().get_common_size()[1])
     {

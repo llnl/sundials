@@ -84,6 +84,7 @@
 #include <cvode/cvode.h> /* prototypes for CVODE fcts., consts. */
 #include <sunlinsol/sunlinsol_ginkgobatch.hpp> /* access to Ginkgo batch SUNLinearSolver */
 #include <sunlinsol/sunlinsol_spbcgs.h> /* access to SUNDIALS BiCGSTAB SUNLinearSolver */
+#include <sunmatrix/sunmatrix_ginkgo.hpp>
 
 #include "cv_bruss_batched_ginkgo.hpp"
 
@@ -382,7 +383,7 @@ int main(int argc, char* argv[])
 
 int JacInit(SUNMatrix J)
 {
-  auto Jgko     = static_cast<SUNGkoMatrixType*>(J->content)->GkoMtx();
+  auto Jgko     = sundials::ginkgo::GetMatrix<GkoBatchMatrixType>(J);
   auto gko_exec = Jgko->get_executor();
 
   sunindextype* rowptrs = Jgko->get_row_ptrs();
@@ -444,7 +445,7 @@ int Jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J, void* user_data,
 {
   UserData* udata = (UserData*)user_data;
 
-  auto Jgko          = static_cast<SUNGkoMatrixType*>(J->content)->GkoMtx();
+  auto Jgko          = sundials::ginkgo::GetMatrix<GkoBatchMatrixType>(J);
   sunrealtype* Jdata = Jgko->get_values();
   sunrealtype* ydata = N_VGetArrayPointer(y);
   j_kernel(ydata, Jdata, udata->a.get(), udata->b.get(), udata->ep.get(),
