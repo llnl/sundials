@@ -22,9 +22,6 @@ install(CODE "MESSAGE(\"\nInstall NVECTOR_MPIPLUSX\n\")")
 if(MPI_C_FOUND AND MPI_C_COMPILER)
   # use MPI wrapper as the compiler
   set(CMAKE_C_COMPILER ${MPI_C_COMPILER})
-elseif(MPI_C_FOUND)
-  # add MPI_INCLUDE_PATH to include directories
-  include_directories(${MPI_INCLUDE_PATH})
 endif()
 
 # Create the library
@@ -32,6 +29,7 @@ sundials_add_library(
   sundials_nvecmpiplusx
   SOURCES nvector_mpiplusx.c
   HEADERS ${SUNDIALS_SOURCE_DIR}/include/nvector/nvector_mpiplusx.h
+          ${SUNDIALS_SOURCE_DIR}/include/nvector/nvector_mpiplusx_deprecated.h
   INCLUDE_SUBDIR nvector
   LINK_LIBRARIES PUBLIC sundials_core
   OBJECT_LIBRARIES sundials_nvecmpimanyvector_obj

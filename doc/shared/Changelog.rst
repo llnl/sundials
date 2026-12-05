@@ -1968,7 +1968,7 @@ Changes to SUNDIALS in release 6.1.1
 **New Feature**
 
 Added new Fortran example program,
-``examples/arkode/F2003_serial/ark_kpr_mri_f2003.f90`` demonstrating MRI
+``examples/arkode/ark_kpr/fortran_mri/ark_kpr_mri_f2003.f90`` demonstrating MRI
 capabilities.
 
 **Bug Fixes**
@@ -3738,7 +3738,7 @@ Changes to SUNDIALS in release 3.1.0
 ====================================
 
 Added :c:type:`N_Vector` print functions that write vector data to a specified
-file (e.g., :c:func:`N_VPrintFile_Serial`).
+file (e.g., ``N_VPrintFile_Serial``).
 
 Added ``make test`` and ``make test_install`` options to the build system for
 testing SUNDIALS after building with ``make`` and installing with ``make
