@@ -161,19 +161,20 @@ int sunLinSolSetup_Band(SUNLinearSolver S, SUNMatrix A)
   /* access data pointers (return with failure on NULL) */
   A_cols = NULL;
   pivots = NULL;
-  A_cols = SM_COLS_B(A);
+  A_cols = SUNBandMatrix_Cols(A);
   pivots = PIVOTS(S);
   SUNAssert(A_cols, SUN_ERR_ARG_CORRUPT);
   SUNAssert(pivots, SUN_ERR_ARG_CORRUPT);
 
   /* ensure that storage upper bandwidth is sufficient for fill-in */
-  SUNAssert(SM_SUBAND_B(A) >=
-              SUNMIN(SM_COLUMNS_B(A) - 1, SM_UBAND_B(A) + SM_LBAND_B(A)),
-            SUN_ERR_ARG_INCOMPATIBLE);
+  sunindextype cols = SUNBandMatrix_Columns(A);
+  sunindextype mu   = SUNBandMatrix_UpperBandwidth(A);
+  sunindextype ml   = SUNBandMatrix_LowerBandwidth(A);
+  sunindextype smu  = SUNBandMatrix_StoredUpperBandwidth(A);
+  SUNAssert(smu >= SUNMIN(cols - 1, mu + ml), SUN_ERR_ARG_INCOMPATIBLE);
 
   /* perform LU factorization of input matrix */
-  LASTFLAG(S) = SUNDlsMat_bandGBTRF(A_cols, SM_COLUMNS_B(A), SM_UBAND_B(A),
-                                    SM_LBAND_B(A), SM_SUBAND_B(A), pivots);
+  LASTFLAG(S) = SUNDlsMat_bandGBTRF(A_cols, cols, mu, ml, smu, pivots);
 
   /* store error flag (if nonzero, that row encountered zero-valued pivot) */
   if (LASTFLAG(S) > 0) { return (SUNLS_LUFACT_FAIL); }
@@ -203,8 +204,9 @@ int sunLinSolSolve_Band(SUNLinearSolver S, SUNMatrix A, N_Vector x, N_Vector b,
   SUNAssert(pivots, SUN_ERR_ARG_CORRUPT);
 
   /* solve using LU factors */
-  SUNDlsMat_bandGBTRS(A_cols, SM_COLUMNS_B(A), SM_SUBAND_B(A), SM_LBAND_B(A),
-                      pivots, xdata);
+  SUNDlsMat_bandGBTRS(A_cols, SUNBandMatrix_Columns(A),
+                      SUNBandMatrix_StoredUpperBandwidth(A),
+                      SUNBandMatrix_LowerBandwidth(A), pivots, xdata);
   LASTFLAG(S) = SUN_SUCCESS;
   return SUN_SUCCESS;
 }

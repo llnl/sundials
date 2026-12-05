@@ -30,6 +30,9 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Replaced band-matrix content macros in package preconditioners, Jacobian
+code, and the band linear solver with existing accessors and column indexing.
+
 Added serial/CUDA data-replacement functions that release owned storage before
 borrowing external arrays while retaining ownership of unchanged pointers.
 CUDA also provides an external-array copy function using the vector's memory
