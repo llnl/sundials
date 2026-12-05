@@ -141,6 +141,9 @@ SUNDIALS_EXPORT
 N_Vector N_VMake_Pthreads(sunindextype vec_length, int n_threads,
                           sunrealtype* v_data, SUNContext sunctx);
 
+SUNDIALS_EXPORT
+int N_VGetNumThreads_Pthreads(N_Vector v);
+
 /*
  * -----------------------------------------------------------------
  * Enable / disable fused vector operations
