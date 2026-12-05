@@ -1162,16 +1162,18 @@ int J_advection(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
 
   sunrealtype c = -ONE * udata->c / (TWO * udata->dx);
 
+  sunscalartype** cols = SUNBandMatrix_Cols(J);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(J);
   for (sunindextype i = 1; i < udata->nx - 1; i++)
   {
-    SM_ELEMENT_B(J, UIDX(i), UIDX(i - 1)) = -c;
-    SM_ELEMENT_B(J, UIDX(i), UIDX(i + 1)) = c;
+    cols[UIDX(i - 1)][smu + NSPECIES] = -c;
+    cols[UIDX(i + 1)][smu - NSPECIES] = c;
 
-    SM_ELEMENT_B(J, VIDX(i), VIDX(i - 1)) = -c;
-    SM_ELEMENT_B(J, VIDX(i), VIDX(i + 1)) = c;
+    cols[VIDX(i - 1)][smu + NSPECIES] = -c;
+    cols[VIDX(i + 1)][smu - NSPECIES] = c;
 
-    SM_ELEMENT_B(J, WIDX(i), WIDX(i - 1)) = -c;
-    SM_ELEMENT_B(J, WIDX(i), WIDX(i + 1)) = c;
+    cols[WIDX(i - 1)][smu + NSPECIES] = -c;
+    cols[WIDX(i + 1)][smu - NSPECIES] = c;
   }
 
   return 0;
@@ -1232,19 +1234,21 @@ int J_diffusion(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
 
   sunrealtype d = udata->d / (udata->dx * udata->dx);
 
+  sunscalartype** cols = SUNBandMatrix_Cols(J);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(J);
   for (sunindextype i = 1; i < udata->nx - 1; i++)
   {
-    SM_ELEMENT_B(J, UIDX(i), UIDX(i - 1)) = d;
-    SM_ELEMENT_B(J, UIDX(i), UIDX(i))     = -d * TWO;
-    SM_ELEMENT_B(J, UIDX(i), UIDX(i + 1)) = d;
+    cols[UIDX(i - 1)][smu + NSPECIES] = d;
+    cols[UIDX(i)][smu] = -d * TWO;
+    cols[UIDX(i + 1)][smu - NSPECIES] = d;
 
-    SM_ELEMENT_B(J, VIDX(i), VIDX(i - 1)) = d;
-    SM_ELEMENT_B(J, VIDX(i), VIDX(i))     = -d * TWO;
-    SM_ELEMENT_B(J, VIDX(i), VIDX(i + 1)) = d;
+    cols[VIDX(i - 1)][smu + NSPECIES] = d;
+    cols[VIDX(i)][smu] = -d * TWO;
+    cols[VIDX(i + 1)][smu - NSPECIES] = d;
 
-    SM_ELEMENT_B(J, WIDX(i), WIDX(i - 1)) = d;
-    SM_ELEMENT_B(J, WIDX(i), WIDX(i))     = -d * TWO;
-    SM_ELEMENT_B(J, WIDX(i), WIDX(i + 1)) = d;
+    cols[WIDX(i - 1)][smu + NSPECIES] = d;
+    cols[WIDX(i)][smu] = -d * TWO;
+    cols[WIDX(i + 1)][smu - NSPECIES] = d;
   }
 
   return 0;
@@ -1297,6 +1301,8 @@ int J_reaction(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
 
   sunrealtype u, v, w;
 
+  sunscalartype** cols = SUNBandMatrix_Cols(J);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(J);
   for (sunindextype i = 1; i < udata->nx - 1; i++)
   {
     u = ydata[UIDX(i)];
@@ -1304,18 +1310,18 @@ int J_reaction(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
     w = ydata[WIDX(i)];
 
     // all vars wrt u
-    SM_ELEMENT_B(J, UIDX(i), UIDX(i)) = -(w + ONE) + TWO * u * v;
-    SM_ELEMENT_B(J, VIDX(i), UIDX(i)) = w - TWO * u * v;
-    SM_ELEMENT_B(J, WIDX(i), UIDX(i)) = -w;
+    cols[UIDX(i)][smu] = -(w + ONE) + TWO * u * v;
+    cols[UIDX(i)][smu + 1] = w - TWO * u * v;
+    cols[UIDX(i)][smu + 2] = -w;
 
     // all vars wrt v
-    SM_ELEMENT_B(J, UIDX(i), VIDX(i)) = u * u;
-    SM_ELEMENT_B(J, VIDX(i), VIDX(i)) = -u * u;
+    cols[VIDX(i)][smu - 1] = u * u;
+    cols[VIDX(i)][smu] = -u * u;
 
     // all vars wrt w
-    SM_ELEMENT_B(J, UIDX(i), WIDX(i)) = -u;
-    SM_ELEMENT_B(J, VIDX(i), WIDX(i)) = u;
-    SM_ELEMENT_B(J, WIDX(i), WIDX(i)) = (-ONE / udata->eps) - u;
+    cols[WIDX(i)][smu - 2] = -u;
+    cols[WIDX(i)][smu - 1] = u;
+    cols[WIDX(i)][smu] = (-ONE / udata->eps) - u;
   }
 
   return 0;

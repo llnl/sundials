@@ -137,7 +137,7 @@ int main(int argc, char* argv[])
   y        = N_VNew_Serial(NEQ, ctx); /* Create serial vector for solution */
   if (check_flag((void*)y, "N_VNew_Serial", 0)) { return 1; }
 
-  sunrealtype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   ydata[0]           = u0; /* Set initial conditions */
   ydata[1]           = v0;
   ydata[2]           = w0;
@@ -164,7 +164,7 @@ int main(int argc, char* argv[])
   q = N_VClone(y);
   if (check_flag(q, "N_VClone", 0)) { return 1; }
 
-  sunrealtype* qd = N_VGetArrayPointer(q);
+  sunscalartype* qd = N_VGetArrayPointer(q);
   for (int i = 0; i < NEQ; i++)
   {
     qd[i] = (sunrealtype)rand() / (sunrealtype)RAND_MAX;
@@ -227,7 +227,7 @@ int main(int argc, char* argv[])
   printf("        t           u           v           w\n");
   printf("   -------------------------------------------\n");
   printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "\n", t,
-         NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+         ydata[0], ydata[1], ydata[2]);
 
   for (iout = 0; iout < Nt; iout++)
   {
@@ -235,7 +235,7 @@ int main(int argc, char* argv[])
     if (check_flag(&flag, "ARKodeEvolve", 1)) { break; }
     printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM
            "\n", /* access/print solution */
-           t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+           t, ydata[0], ydata[1], ydata[2]);
     if (flag >= 0)
     { /* successful solve: update time */
       tout += dTout;
@@ -274,14 +274,16 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
   sunrealtype a  = rdata[0];                    /* access data entries */
   sunrealtype b  = rdata[1];
   sunrealtype ep = rdata[2];
-  sunrealtype u  = NV_Ith_S(y, 0); /* access solution values */
-  sunrealtype v  = NV_Ith_S(y, 1);
-  sunrealtype w  = NV_Ith_S(y, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* fdata = N_VGetArrayPointer(ydot);
+  sunrealtype u  = ydata[0]; /* access solution values */
+  sunrealtype v  = ydata[1];
+  sunrealtype w  = ydata[2];
 
   /* fill in the RHS function */
-  NV_Ith_S(ydot, 0) = a - (w + 1.0) * u + v * u * u;
-  NV_Ith_S(ydot, 1) = w * u - v * u * u;
-  NV_Ith_S(ydot, 2) = (b - w) / ep - w * u;
+  fdata[0] = a - (w + 1.0) * u + v * u * u;
+  fdata[1] = w * u - v * u * u;
+  fdata[2] = (b - w) / ep - w * u;
 
   return 0; /* Return with success */
 }

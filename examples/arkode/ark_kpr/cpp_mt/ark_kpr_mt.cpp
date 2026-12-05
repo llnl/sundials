@@ -353,8 +353,10 @@ int main(int argc, char* argv[])
 static int fe(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   UserData* udata     = (UserData*)user_data;
-  const sunrealtype u = NV_Ith_S(y, 0);
-  const sunrealtype v = NV_Ith_S(y, 1);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* fdata = N_VGetArrayPointer(ydot);
+  const sunrealtype u = ydata[0];
+  const sunrealtype v = ydata[1];
   sunrealtype gcos, gsin, tmp1, tmp2;
 
   // fill in the RHS function:
@@ -364,8 +366,8 @@ static int fe(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
   gsin = (udata->M_timedep) ? udata->g * sin(t) : udata->g * sin(PI4);
   tmp1 = rdot(t) / (TWO * u);
   tmp2 = sdot(t) / (TWO * v);
-  NV_Ith_S(ydot, 0) = gcos * tmp1 + gsin * tmp2;
-  NV_Ith_S(ydot, 1) = -gsin * tmp1 + gcos * tmp2;
+  fdata[0] = gcos * tmp1 + gsin * tmp2;
+  fdata[1] = -gsin * tmp1 + gcos * tmp2;
 
   // Return with success
   return 0;
@@ -375,8 +377,10 @@ static int fe(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 static int fi(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   UserData* udata     = (UserData*)user_data;
-  const sunrealtype u = NV_Ith_S(y, 0);
-  const sunrealtype v = NV_Ith_S(y, 1);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* fdata = N_VGetArrayPointer(ydot);
+  const sunrealtype u = ydata[0];
+  const sunrealtype v = ydata[1];
   sunrealtype gcos, gsin, tmp1, tmp2, tmp3, tmp4;
 
   // fill in the RHS function:
@@ -388,8 +392,8 @@ static int fi(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
   tmp2 = (-TWO + v * v - s(t)) / (TWO * v);
   tmp3 = udata->G * tmp1 + udata->e * tmp2;
   tmp4 = udata->e * tmp1 - tmp2;
-  NV_Ith_S(ydot, 0) = gcos * tmp3 + gsin * tmp4;
-  NV_Ith_S(ydot, 1) = -gsin * tmp3 + gcos * tmp4;
+  fdata[0] = gcos * tmp3 + gsin * tmp4;
+  fdata[1] = -gsin * tmp3 + gcos * tmp4;
 
   // Return with success
   return 0;
@@ -398,8 +402,10 @@ static int fi(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 static int fn(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   UserData* udata     = (UserData*)user_data;
-  const sunrealtype u = NV_Ith_S(y, 0);
-  const sunrealtype v = NV_Ith_S(y, 1);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* fdata = N_VGetArrayPointer(ydot);
+  const sunrealtype u = ydata[0];
+  const sunrealtype v = ydata[1];
   sunrealtype gcos, gsin, tmp1, tmp2, tmp3, tmp4;
 
   // fill in the RHS function:
@@ -411,8 +417,8 @@ static int fn(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
   tmp2 = (-TWO + v * v - s(t)) / (TWO * v);
   tmp3 = udata->G * tmp1 + udata->e * tmp2 + rdot(t) / (TWO * u);
   tmp4 = udata->e * tmp1 - tmp2 + sdot(t) / (TWO * v);
-  NV_Ith_S(ydot, 0) = gcos * tmp3 + gsin * tmp4;
-  NV_Ith_S(ydot, 1) = -gsin * tmp3 + gcos * tmp4;
+  fdata[0] = gcos * tmp3 + gsin * tmp4;
+  fdata[1] = -gsin * tmp3 + gcos * tmp4;
 
   // Return with success
   return 0;
@@ -422,8 +428,9 @@ static int Ji(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
               void* user_data, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
 {
   UserData* udata     = (UserData*)user_data;
-  const sunrealtype u = NV_Ith_S(y, 0);
-  const sunrealtype v = NV_Ith_S(y, 1);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  const sunrealtype u = ydata[0];
+  const sunrealtype v = ydata[1];
   sunrealtype gcos, gsin, t11, t12, t21, t22, m11, m12, m21, m22;
 
   // fill in the Jacobian:
@@ -439,10 +446,11 @@ static int Ji(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   m12  = udata->G * t12 + udata->e * t22;
   m21  = udata->e * t11 - t21;
   m22  = udata->e * t12 - t22;
-  SM_ELEMENT_D(J, 0, 0) = gcos * m11 + gsin * m21;
-  SM_ELEMENT_D(J, 0, 1) = gcos * m12 + gsin * m22;
-  SM_ELEMENT_D(J, 1, 0) = -gsin * m11 + gcos * m21;
-  SM_ELEMENT_D(J, 1, 1) = -gsin * m12 + gcos * m22;
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(J);
+  Jcols[0][0] = gcos * m11 + gsin * m21;
+  Jcols[1][0] = gcos * m12 + gsin * m22;
+  Jcols[0][1] = -gsin * m11 + gcos * m21;
+  Jcols[1][1] = -gsin * m12 + gcos * m22;
 
   // Return with success
   return 0;
@@ -452,8 +460,9 @@ static int Jn(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
               void* user_data, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
 {
   UserData* udata     = (UserData*)user_data;
-  const sunrealtype u = NV_Ith_S(y, 0);
-  const sunrealtype v = NV_Ith_S(y, 1);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  const sunrealtype u = ydata[0];
+  const sunrealtype v = ydata[1];
   sunrealtype gcos, gsin, t11, t12, t21, t22, m11, m12, m21, m22;
 
   // fill in the Jacobian:
@@ -469,10 +478,11 @@ static int Jn(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   m12  = udata->G * t12 + udata->e * t22;
   m21  = udata->e * t11 - t21;
   m22  = udata->e * t12 - t22 - sdot(t) / (TWO * v * v);
-  SM_ELEMENT_D(J, 0, 0) = gcos * m11 + gsin * m21;
-  SM_ELEMENT_D(J, 0, 1) = gcos * m12 + gsin * m22;
-  SM_ELEMENT_D(J, 1, 0) = -gsin * m11 + gcos * m21;
-  SM_ELEMENT_D(J, 1, 1) = -gsin * m12 + gcos * m22;
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(J);
+  Jcols[0][0] = gcos * m11 + gsin * m21;
+  Jcols[1][0] = gcos * m12 + gsin * m22;
+  Jcols[0][1] = -gsin * m11 + gcos * m21;
+  Jcols[1][1] = -gsin * m12 + gcos * m22;
 
   // Return with success
   return 0;
@@ -485,14 +495,11 @@ static int MassMatrix(sunrealtype t, SUNMatrix M, void* user_data,
   UserData* udata = (UserData*)user_data;
 
   // fill in the mass matrix: g*[ cos(t) sin(t); -sin(t) cos(t)]
-  SM_ELEMENT_D(M, 0, 0) = (udata->M_timedep) ? udata->g * cos(t)
-                                             : udata->g * cos(PI4);
-  SM_ELEMENT_D(M, 0, 1) = (udata->M_timedep) ? udata->g * sin(t)
-                                             : udata->g * sin(PI4);
-  SM_ELEMENT_D(M, 1, 0) = (udata->M_timedep) ? -udata->g * sin(t)
-                                             : -udata->g * sin(PI4);
-  SM_ELEMENT_D(M, 1, 1) = (udata->M_timedep) ? udata->g * cos(t)
-                                             : udata->g * cos(PI4);
+  sunscalartype** Mcols = SUNDenseMatrix_Cols(M);
+  Mcols[0][0] = (udata->M_timedep) ? udata->g * cos(t) : udata->g * cos(PI4);
+  Mcols[1][0] = (udata->M_timedep) ? udata->g * sin(t) : udata->g * sin(PI4);
+  Mcols[0][1] = (udata->M_timedep) ? -udata->g * sin(t) : -udata->g * sin(PI4);
+  Mcols[1][1] = (udata->M_timedep) ? udata->g * cos(t) : udata->g * cos(PI4);
 
   return 0;
 }
@@ -520,10 +527,11 @@ static int adaptive_run(void* arkode_mem, N_Vector y, sunrealtype T0,
   fprintf(UFID, "# t u v uerr verr\n");
 
   // output initial condition to disk
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   fprintf(UFID,
           " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM "\n",
-          T0, NV_Ith_S(y, 0), NV_Ith_S(y, 1), SUNRabs(NV_Ith_S(y, 0) - utrue(T0)),
-          SUNRabs(NV_Ith_S(y, 1) - vtrue(T0)));
+          T0, ydata[0], ydata[1], SUNRabs(ydata[0] - utrue(T0)),
+          SUNRabs(ydata[1] - vtrue(T0)));
 
   // Main time-stepping loop: calls ARKodeEvolve to perform integration,
   // then prints results. Stops when the final time has been reached
@@ -539,7 +547,7 @@ static int adaptive_run(void* arkode_mem, N_Vector y, sunrealtype T0,
   cout << "   ------------------------------------------------------\n";
   printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "  %.2" ESYM "  %.2" ESYM
          "\n",
-         t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), uerr, verr);
+         t, ydata[0], ydata[1], uerr, verr);
 
   for (int iout = 0; iout < Nt; iout++)
   {
@@ -548,14 +556,14 @@ static int adaptive_run(void* arkode_mem, N_Vector y, sunrealtype T0,
     if (check_retval(&retval, "ARKodeEvolve", 1)) { break; }
 
     // access/print solution and error
-    uerr = SUNRabs(NV_Ith_S(y, 0) - utrue(t));
-    verr = SUNRabs(NV_Ith_S(y, 1) - vtrue(t));
+    uerr = SUNRabs(ydata[0] - utrue(t));
+    verr = SUNRabs(ydata[1] - vtrue(t));
     printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "  %.2" ESYM
            "  %.2" ESYM "\n",
-           t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), uerr, verr);
+           t, ydata[0], ydata[1], uerr, verr);
     fprintf(UFID,
             " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM "\n",
-            t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), uerr, verr);
+            t, ydata[0], ydata[1], uerr, verr);
     uerrtot += uerr * uerr;
     verrtot += verr * verr;
     errtot += uerr * uerr + verr * verr;
@@ -666,6 +674,7 @@ static int check_order(void* arkode_mem, N_Vector y, sunrealtype T0,
   vector<sunrealtype> orders(hvals.size() - 1);
 
   // Loop over fixed step sizes
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   cout << "\n Fixed-step runs:\n";
   cout << " -----------------------------------------------------\n";
   for (size_t ih = 0; ih < hvals.size(); ih++)
@@ -694,8 +703,8 @@ static int check_order(void* arkode_mem, N_Vector y, sunrealtype T0,
       tout = (tout > Tf) ? Tf : tout;
 
       // accumulate solution error
-      uerr = SUNRabs(NV_Ith_S(y, 0) - utrue(t));
-      verr = SUNRabs(NV_Ith_S(y, 1) - vtrue(t));
+      uerr = SUNRabs(ydata[0] - utrue(t));
+      verr = SUNRabs(ydata[1] - vtrue(t));
       errs[ih] += uerr * uerr + verr * verr;
     }
     errs[ih] = SUNMIN(ONE, SUNRsqrt(errs[ih] / ((sunrealtype)Nout * 2)));
@@ -760,8 +769,9 @@ static sunrealtype vtrue(sunrealtype t) { return (SUNRsqrt(TWO + s(t))); }
 
 static int Ytrue(sunrealtype t, N_Vector y)
 {
-  NV_Ith_S(y, 0) = utrue(t);
-  NV_Ith_S(y, 1) = vtrue(t);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  ydata[0] = utrue(t);
+  ydata[1] = vtrue(t);
   return (0);
 }
 
