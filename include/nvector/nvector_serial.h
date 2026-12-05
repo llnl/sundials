@@ -96,6 +96,10 @@ SUNDIALS_EXPORT
 N_Vector N_VMake_Serial(sunindextype vec_length, sunscalartype* v_data_1d,
                         SUNContext sunctx);
 
+/* Release owned storage and borrow v_data; an unchanged pointer keeps ownership. */
+SUNDIALS_EXPORT
+SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* v_data, N_Vector v);
+
 /*
  * -----------------------------------------------------------------
  * Enable / disable fused vector operations

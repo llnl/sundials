@@ -72,6 +72,14 @@ SUNDIALS_EXPORT N_Vector N_VMake_Cuda(sunindextype length,
 SUNDIALS_EXPORT N_Vector N_VMakeManaged_Cuda(sunindextype length,
                                              sunrealtype* vdata_1d,
                                              SUNContext sunctx);
+/* Unchanged pointers retain ownership; changed pointers are borrowed (NULL
+ * detaches storage). Managed vectors require h_data == d_data. Synchronize
+ * before replacing storage. On release failure, no new pointers are attached,
+ * and successfully released slots are NULL. A failing custom deallocator must
+ * retain the allocation and SUNMemory descriptor for retry/destruction. */
+SUNDIALS_EXPORT SUNErrCode N_VReplaceArrayPointer_Cuda(sunrealtype* h_data,
+                                                     sunrealtype* d_data,
+                                                        N_Vector v);
 SUNDIALS_EXPORT sunbooleantype N_VIsManagedMemory_Cuda(N_Vector x);
 /* Borrowed streaming policy, valid until policy replacement or destruction. */
 SUNDIALS_EXPORT SUNCudaExecPolicy* N_VGetKernelExecPolicy_Cuda(N_Vector x);
@@ -81,6 +89,13 @@ SUNErrCode N_VSetKernelExecPolicy_Cuda(N_Vector x,
                                        SUNCudaExecPolicy* reduce_exec_policy);
 SUNDIALS_EXPORT void N_VCopyToDevice_Cuda(N_Vector v);
 SUNDIALS_EXPORT void N_VCopyFromDevice_Cuda(N_Vector v);
+/* Copy length real values into existing device storage without changing
+ * ownership. Synchronize prior accesses before calling. May be asynchronous:
+ * keep data alive and synchronize the streaming policy's stream before
+ * consuming results or releasing data. */
+SUNDIALS_EXPORT SUNErrCode N_VCopyFromArray_Cuda(const sunrealtype* data,
+                                              SUNMemoryType source_type,
+                                              N_Vector v);
 
 /*
  * -----------------------------------------------------------------

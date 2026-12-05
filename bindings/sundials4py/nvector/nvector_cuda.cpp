@@ -53,11 +53,10 @@ void require_cuda_nvector(N_Vector v)
 
 void* cuda_stream(N_Vector v)
 {
-  auto content = static_cast<N_VectorContent_Cuda>(v->content);
-  return content->stream_exec_policy
-           ? static_cast<void*>(
-               const_cast<cudaStream_t*>(content->stream_exec_policy->stream()))
-           : nullptr;
+  auto policy = N_VGetKernelExecPolicy_Cuda(v);
+  return policy ? static_cast<void*>(
+                   const_cast<cudaStream_t*>(policy->stream()))
+                : nullptr;
 }
 
 void require_compatible_pointer(N_Vector v, sunrealtype* ptr, ArrayDevice device)
@@ -112,34 +111,12 @@ void replace_cuda_array_pointer(N_Vector v, sunrealtype* ptr,
   require_cuda_nvector(v);
   require_compatible_pointer(v, ptr, device);
 
-  auto content = static_cast<N_VectorContent_Cuda>(v->content);
-  auto current = device == ArrayDevice::Cpu ? content->host_data
-                                            : content->device_data;
-  if (current && current->ptr == ptr) { return; }
+  auto host_data   = N_VGetArrayPointer(v);
+  auto device_data = N_VGetDeviceArrayPointer(v);
+  auto current     = device == ArrayDevice::Cpu ? host_data : device_data;
+  if (current == ptr) { return; }
 
   const bool managed = N_VIsManagedMemory_Cuda(v);
-  auto mem_type      = managed                      ? SUNMEMTYPE_UVM
-                       : device == ArrayDevice::Cpu ? SUNMEMTYPE_HOST
-                                                    : SUNMEMTYPE_DEVICE;
-  auto replacement   = SUNMemoryHelper_Wrap(content->mem_helper, ptr, mem_type);
-  if (!replacement)
-  {
-    throw sundials4py::error_returned(
-      "Failed to wrap replacement CUDA array pointer");
-  }
-
-  SUNMemory replacement_alias = nullptr;
-  if (managed)
-  {
-    replacement_alias = SUNMemoryHelper_Alias(content->mem_helper, replacement);
-    if (!replacement_alias)
-    {
-      SUNMemoryHelper_Dealloc(content->mem_helper, replacement, cuda_stream(v));
-      throw sundials4py::error_returned(
-        "Failed to create managed-memory host alias");
-    }
-  }
-
   prepare_python_array_owners(v);
 
   auto stream = cuda_stream(v);
@@ -147,22 +124,19 @@ void replace_cuda_array_pointer(N_Vector v, sunrealtype* ptr,
     stream ? *static_cast<const cudaStream_t*>(stream) : cudaStream_t{});
   if (status != cudaSuccess)
   {
-    SUNMemoryHelper_Dealloc(content->mem_helper, replacement_alias, stream);
-    SUNMemoryHelper_Dealloc(content->mem_helper, replacement, stream);
     throw sundials4py::error_returned(
       "Failed to synchronize before replacing CUDA array pointer");
   }
 
-  SUNMemory old_host   = content->host_data;
-  SUNMemory old_device = content->device_data;
-
-  if (managed)
+  if (managed || device == ArrayDevice::Cpu) { host_data = ptr; }
+  if (managed || device == ArrayDevice::Cuda) { device_data = ptr; }
+  // Unchanged pointers must keep their storage and ownership in the C API.
+  // A failed replacement must not attach the new pointer: owner is local here.
+  if (N_VReplaceArrayPointer_Cuda(host_data, device_data, v) != SUN_SUCCESS)
   {
-    content->device_data = replacement;
-    content->host_data   = replacement_alias;
+    throw sundials4py::error_returned(
+      "Failed to replace the CUDA array pointer");
   }
-  else if (device == ArrayDevice::Cpu) { content->host_data = replacement; }
-  else { content->device_data = replacement; }
 
   if (managed)
   {
@@ -177,27 +151,6 @@ void replace_cuda_array_pointer(N_Vector v, sunrealtype* ptr,
     retain_python_host_array(v, std::move(owner));
   }
   else { retain_python_device_array(v, std::move(owner)); }
-
-  SUNErrCode dealloc_status = SUN_SUCCESS;
-  if (managed)
-  {
-    dealloc_status     = SUNMemoryHelper_Dealloc(content->mem_helper, old_host,
-                                                 stream);
-    auto device_status = SUNMemoryHelper_Dealloc(content->mem_helper,
-                                                 old_device, stream);
-    if (dealloc_status == SUN_SUCCESS) { dealloc_status = device_status; }
-  }
-  else
-  {
-    auto old       = device == ArrayDevice::Cpu ? old_host : old_device;
-    dealloc_status = SUNMemoryHelper_Dealloc(content->mem_helper, old, stream);
-  }
-
-  if (dealloc_status != SUN_SUCCESS)
-  {
-    throw sundials4py::error_returned(
-      "Failed to release the previous CUDA array pointer");
-  }
 }
 
 void copy_to_cuda_array_pointer(N_Vector v, const sunrealtype* ptr,
@@ -228,18 +181,10 @@ void copy_to_cuda_array_pointer(N_Vector v, const sunrealtype* ptr,
                                                       : SUNMEMTYPE_DEVICE;
   }
 
-  auto content = static_cast<N_VectorContent_Cuda>(v->content);
-  if (!content->device_data)
+  if (!N_VGetDeviceArrayPointer(v))
   {
     throw sundials4py::error_returned(
       "CUDA N_Vector does not have device storage");
-  }
-
-  auto source = SUNMemoryHelper_Wrap(content->mem_helper,
-                                     const_cast<sunrealtype*>(ptr), source_type);
-  if (!source)
-  {
-    throw sundials4py::error_returned("Failed to wrap the array pointer");
   }
 
   auto stream      = cuda_stream(v);
@@ -248,9 +193,7 @@ void copy_to_cuda_array_pointer(N_Vector v, const sunrealtype* ptr,
   SUNErrCode copy_status = SUN_SUCCESS;
   if (cuda_status == cudaSuccess)
   {
-    copy_status = SUNMemoryHelper_Copy(content->mem_helper,
-                                       content->device_data, source,
-                                       length * sizeof(sunrealtype), stream);
+    copy_status = N_VCopyFromArray_Cuda(ptr, source_type, v);
     if (copy_status == SUN_SUCCESS)
     {
       cuda_status = cudaStreamSynchronize(
@@ -258,10 +201,7 @@ void copy_to_cuda_array_pointer(N_Vector v, const sunrealtype* ptr,
     }
   }
 
-  auto dealloc_status = SUNMemoryHelper_Dealloc(content->mem_helper, source,
-                                                stream);
-  if (cuda_status != cudaSuccess || copy_status != SUN_SUCCESS ||
-      dealloc_status != SUN_SUCCESS)
+  if (cuda_status != cudaSuccess || copy_status != SUN_SUCCESS)
   {
     cudaGetLastError();
     throw sundials4py::error_returned(
@@ -312,10 +252,9 @@ int device_id_for_pointer(void* ptr)
 void sync_device(N_Vector v)
 {
   require_cuda_nvector(v);
-  auto content = static_cast<N_VectorContent_Cuda>(v->content);
-  auto stream  = content->stream_exec_policy
-                   ? *content->stream_exec_policy->stream()
-                   : cudaStream_t{};
+  auto stream_ptr = nvector_detail::cuda_stream(v);
+  auto stream     = stream_ptr ? *static_cast<const cudaStream_t*>(stream_ptr)
+                           : cudaStream_t{};
   if (cudaStreamSynchronize(stream) != cudaSuccess)
   {
     cudaGetLastError();

@@ -44,6 +44,8 @@ enum pol_type
   LDS_REDUCTIONS
 };
 
+static int Test_CudaStorageAPIs(N_Vector x, bool custom_helper);
+
 /* ----------------------------------------------------------------------
  * Main NVector Testing Routine
  * --------------------------------------------------------------------*/
@@ -226,6 +228,8 @@ int main(int argc, char* argv[])
       /* Check vector communicator */
       fails += Test_N_VGetCommunicator(X, SUN_COMM_NULL, 0);
 
+      fails += Test_CudaStorageAPIs(X, memtype == SUNMEMORY);
+
       /* Test clone functions */
       fails += Test_N_VCloneEmpty(X, 0);
       fails += Test_N_VClone(X, length, 0);
@@ -400,6 +404,296 @@ int main(int argc, char* argv[])
   cudaDeviceReset();
   Test_Finalize();
   return (fails);
+}
+
+/* Instrument a dedicated helper without changing the harness vectors. */
+static SUNMemoryHelper_Ops_ storage_ops;
+static int storage_deallocs, storage_copies, storage_fail_after;
+static int storage_host_deallocs, storage_device_deallocs;
+static bool storage_copy_fail;
+static void* storage_queue;
+static bool storage_queue_ok;
+
+static SUNErrCode StorageDealloc(SUNMemoryHelper helper, SUNMemory mem, void* queue)
+{
+  storage_queue_ok = storage_queue_ok && queue == storage_queue;
+  if (mem && mem->own)
+  {
+    if (storage_fail_after == 0) { return SUN_ERR_MEM_FAIL; }
+    if (storage_fail_after > 0) { storage_fail_after--; }
+    storage_deallocs++;
+    if (mem->type == SUNMEMTYPE_HOST) { storage_host_deallocs++; }
+    else { storage_device_deallocs++; }
+  }
+  return storage_ops.dealloc(helper, mem, queue);
+}
+
+static SUNErrCode StorageCopy(SUNMemoryHelper helper, SUNMemory dst, SUNMemory src,
+                               size_t bytes, void* queue)
+{
+  storage_queue_ok = storage_queue_ok && queue == storage_queue;
+  storage_copies++;
+  if (storage_copy_fail) { return SUN_ERR_MEM_FAIL; }
+  if (storage_ops.copyasync)
+  {
+    return storage_ops.copyasync(helper, dst, src, bytes, queue);
+  }
+  return storage_ops.copy(helper, dst, src, bytes, queue);
+}
+
+static void StorageIgnoreError(int, const char*, const char*, const char*,
+                                SUNErrCode, void*, SUNContext)
+{}
+
+static int Test_CudaStorageAPIs(N_Vector x, bool custom_helper)
+{
+  int fails = 0;
+  const sunindextype length = 4;
+  const bool managed = N_VIsManagedMemory_Cuda(x);
+  SUNCudaExecPolicy* policy = N_VGetKernelExecPolicy_Cuda(x);
+  SUNMemoryHelper helper = custom_helper ? MyMemoryHelper(sunctx) :
+                                          SUNMemoryHelper_Cuda(sunctx);
+  if (!helper) { return 1; }
+  N_Vector w = N_VNewWithMemHelp_Cuda(length, managed, helper, sunctx);
+  N_Vector r = N_VNewWithMemHelp_Cuda(length, managed, helper, sunctx);
+  N_Vector f = N_VNewWithMemHelp_Cuda(length, managed, helper, sunctx);
+  N_Vector serial = N_VNew_Serial(length, sunctx);
+  if (!w || !r || !f || !serial || !policy)
+  {
+    N_VDestroy(w);
+    N_VDestroy(r);
+    N_VDestroy(f);
+    N_VDestroy(serial);
+    SUNMemoryHelper_Destroy(helper);
+    return 1;
+  }
+  N_VSetKernelExecPolicy_Cuda(w, policy, NULL);
+  N_VSetKernelExecPolicy_Cuda(f, policy, NULL);
+  storage_ops = *helper->ops;
+  storage_deallocs = storage_copies = 0;
+  storage_host_deallocs = storage_device_deallocs = 0;
+  storage_fail_after = -1;
+  storage_copy_fail = false;
+  storage_queue = (void*)N_VGetKernelExecPolicy_Cuda(w)->stream();
+  storage_queue_ok = true;
+  helper->ops->dealloc = StorageDealloc;
+  /* Exercise the synchronous fallback as well as the asynchronous helper. */
+  if (custom_helper) { helper->ops->copy = StorageCopy; }
+  else { helper->ops->copyasync = StorageCopy; }
+  SUNContext_PushErrHandler(sunctx, StorageIgnoreError, NULL);
+
+#define CUDA_STORAGE_CHECK(expr)                                      \
+  do                                                                 \
+  {                                                                  \
+    if (!(expr))                                                     \
+    {                                                                \
+      printf("FAIL: CUDA storage API check at line %d\n", __LINE__); \
+      fails++;                                                       \
+    }                                                                \
+  }                                                                  \
+  while (0)
+
+  CUDA_STORAGE_CHECK(N_VGetKernelExecPolicy_Cuda(x) == policy);
+  CUDA_STORAGE_CHECK(*N_VGetKernelExecPolicy_Cuda(w)->stream() == *policy->stream());
+  CUDA_STORAGE_CHECK(N_VGetKernelExecPolicy_Cuda(NULL) == NULL);
+  CUDA_STORAGE_CHECK(N_VGetKernelExecPolicy_Cuda(serial) == NULL);
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(NULL, NULL, NULL) ==
+                     SUN_ERR_ARG_CORRUPT);
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(NULL, NULL, serial) ==
+                     SUN_ERR_ARG_WRONGTYPE);
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(NULL, SUNMEMTYPE_HOST, NULL) ==
+                     SUN_ERR_ARG_CORRUPT);
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(NULL, SUNMEMTYPE_HOST, serial) ==
+                     SUN_ERR_ARG_WRONGTYPE);
+  SUNContext_GetLastError(sunctx);
+
+  sunrealtype* h = N_VGetArrayPointer(w);
+  sunrealtype* d = N_VGetDeviceArrayPointer(w);
+  sunrealtype* rh = N_VGetArrayPointer(r);
+  sunrealtype* rd = N_VGetDeviceArrayPointer(r);
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(h, d, w) == SUN_SUCCESS);
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == h &&
+                     N_VGetDeviceArrayPointer(w) == d);
+  CUDA_STORAGE_CHECK(storage_deallocs == 0);
+
+  sunrealtype data[4] = {SUN_RCONST(1.0), SUN_RCONST(2.0), SUN_RCONST(3.0),
+                         SUN_RCONST(4.0)};
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(data, SUNMEMTYPE_HOST, w) == SUN_SUCCESS);
+  cudaStreamSynchronize(*policy->stream());
+  N_VCopyFromDevice_Cuda(w);
+  for (int i = 0; i < 4; i++) { CUDA_STORAGE_CHECK(h[i] == data[i]); }
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == h &&
+                     N_VGetDeviceArrayPointer(w) == d);
+  CUDA_STORAGE_CHECK(storage_deallocs == 0);
+  CUDA_STORAGE_CHECK(storage_copies == 2);
+
+  N_VConst(SUN_RCONST(7.0), r);
+  cudaDeviceSynchronize();
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(rd, managed ? SUNMEMTYPE_UVM :
+                                         SUNMEMTYPE_DEVICE, w) == SUN_SUCCESS);
+  cudaStreamSynchronize(*policy->stream());
+  N_VCopyFromDevice_Cuda(w);
+  for (int i = 0; i < 4; i++) { CUDA_STORAGE_CHECK(h[i] == SUN_RCONST(7.0)); }
+
+  if (!custom_helper)
+  {
+    for (int kind = 0; kind < 2; kind++)
+    {
+      sunrealtype* source = NULL;
+      cudaError_t err = kind ? cudaMallocManaged((void**)&source, sizeof(data)) :
+                              cudaMallocHost((void**)&source, sizeof(data));
+      CUDA_STORAGE_CHECK(err == cudaSuccess);
+      if (err != cudaSuccess) { continue; }
+      for (int i = 0; i < 4; i++) { source[i] = data[i]; }
+      CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(source, kind ? SUNMEMTYPE_UVM :
+                                             SUNMEMTYPE_PINNED, w) == SUN_SUCCESS);
+      cudaStreamSynchronize(*policy->stream());
+      N_VCopyFromDevice_Cuda(w);
+      for (int i = 0; i < 4; i++) { CUDA_STORAGE_CHECK(h[i] == data[i]); }
+      if (kind) { cudaFree(source); }
+      else { cudaFreeHost(source); }
+    }
+  }
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(NULL, SUNMEMTYPE_HOST, w) ==
+                     SUN_ERR_ARG_CORRUPT);
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(data, (SUNMemoryType)-1, w) ==
+                     SUN_ERR_ARG_OUTOFRANGE);
+  storage_copy_fail = true;
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(data, SUNMEMTYPE_HOST, w) == SUN_ERR_MEM_FAIL);
+  storage_copy_fail = false;
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == h &&
+                     N_VGetDeviceArrayPointer(w) == d);
+  CUDA_STORAGE_CHECK(storage_deallocs == 0);
+  SUNContext_GetLastError(sunctx);
+
+  if (managed)
+  {
+    CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, d, w) ==
+                       SUN_ERR_ARG_INCOMPATIBLE);
+    CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == h &&
+                       N_VGetDeviceArrayPointer(w) == d);
+    CUDA_STORAGE_CHECK(storage_deallocs == 0);
+    SUNContext_GetLastError(sunctx);
+    CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, w) == SUN_SUCCESS);
+    CUDA_STORAGE_CHECK(storage_deallocs == 1);
+    CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) ==
+                       N_VGetDeviceArrayPointer(w));
+    CUDA_STORAGE_CHECK(storage_host_deallocs == 0 &&
+                       storage_device_deallocs == 1);
+  }
+  else
+  {
+    CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, d, w) == SUN_SUCCESS);
+    CUDA_STORAGE_CHECK(storage_deallocs == 1);
+    CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == rh &&
+                       N_VGetDeviceArrayPointer(w) == d);
+    CUDA_STORAGE_CHECK(storage_host_deallocs == 1 &&
+                       storage_device_deallocs == 0);
+    CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, w) == SUN_SUCCESS);
+    CUDA_STORAGE_CHECK(storage_deallocs == 2);
+    CUDA_STORAGE_CHECK(storage_host_deallocs == 1 &&
+                       storage_device_deallocs == 1);
+  }
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == rh &&
+                     N_VGetDeviceArrayPointer(w) == rd);
+  int deallocs = storage_deallocs;
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, w) == SUN_SUCCESS);
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == rh &&
+                     N_VGetDeviceArrayPointer(w) == rd);
+  CUDA_STORAGE_CHECK(storage_deallocs == deallocs);
+  N_VCopyFromDevice_Cuda(w);
+  for (int i = 0; i < 4; i++) { CUDA_STORAGE_CHECK(rh[i] == SUN_RCONST(7.0)); }
+
+  /* A first-release failure must preserve both pointers and their data. */
+  storage_queue = (void*)N_VGetKernelExecPolicy_Cuda(f)->stream();
+  sunrealtype* fh = N_VGetArrayPointer(f);
+  sunrealtype* fd = N_VGetDeviceArrayPointer(f);
+  N_VConst(SUN_RCONST(9.0), f);
+  cudaStreamSynchronize(*policy->stream());
+  storage_fail_after = 0;
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, f) == SUN_ERR_MEM_FAIL);
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(f) == fh &&
+                     N_VGetDeviceArrayPointer(f) == fd);
+  CUDA_STORAGE_CHECK(storage_deallocs == deallocs);
+  SUNContext_GetLastError(sunctx);
+  N_VCopyFromDevice_Cuda(f);
+  for (int i = 0; i < 4; i++) { CUDA_STORAGE_CHECK(fh[i] == SUN_RCONST(9.0)); }
+
+  /* Fail the owning managed release or the second unmanaged release. */
+  storage_fail_after = managed ? 0 : 1;
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, f) == SUN_ERR_MEM_FAIL);
+  CUDA_STORAGE_CHECK(N_VGetDeviceArrayPointer(f) == fd);
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(f) == (managed ? fh : NULL));
+  CUDA_STORAGE_CHECK(storage_deallocs == deallocs + (managed ? 0 : 1));
+  SUNContext_GetLastError(sunctx);
+  storage_fail_after = -1;
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, f) == SUN_SUCCESS);
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(f) == rh &&
+                     N_VGetDeviceArrayPointer(f) == rd);
+  CUDA_STORAGE_CHECK(storage_deallocs == deallocs + (managed ? 1 : 2));
+
+  if (!managed)
+  {
+    /* Device-only replacement must retain host storage and its ownership. */
+    int borrowed_releases = storage_deallocs;
+    N_VDestroy(f);
+    CUDA_STORAGE_CHECK(storage_deallocs == borrowed_releases);
+    *helper->ops = storage_ops;
+    f = N_VNewWithMemHelp_Cuda(length, SUNFALSE, helper, sunctx);
+    if (!f) { Test_Abort(1); }
+    N_VSetKernelExecPolicy_Cuda(f, policy, NULL);
+    helper->ops->dealloc = StorageDealloc;
+    storage_queue = (void*)N_VGetKernelExecPolicy_Cuda(f)->stream();
+    fh = N_VGetArrayPointer(f);
+    for (int i = 0; i < 4; i++) { fh[i] = data[i]; }
+    int releases = storage_deallocs;
+    int host_releases = storage_host_deallocs;
+    CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(fh, rd, f) == SUN_SUCCESS);
+    CUDA_STORAGE_CHECK(N_VGetArrayPointer(f) == fh &&
+                       N_VGetDeviceArrayPointer(f) == rd);
+    for (int i = 0; i < 4; i++) { CUDA_STORAGE_CHECK(fh[i] == data[i]); }
+    CUDA_STORAGE_CHECK(storage_deallocs == releases + 1);
+    CUDA_STORAGE_CHECK(storage_host_deallocs == host_releases);
+  }
+
+  /* Changing borrowed storage must not release the external allocation. */
+  storage_queue = (void*)N_VGetKernelExecPolicy_Cuda(w)->stream();
+  int releases = storage_deallocs;
+  sunrealtype* borrowed = N_VGetArrayPointer(x);
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(
+                       borrowed, managed ? borrowed : rd, w) == SUN_SUCCESS);
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == borrowed);
+  CUDA_STORAGE_CHECK(N_VGetDeviceArrayPointer(w) ==
+                     (managed ? borrowed : rd));
+  CUDA_STORAGE_CHECK(storage_deallocs == releases);
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, w) == SUN_SUCCESS);
+  deallocs = storage_deallocs;
+  CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(NULL, NULL, w) == SUN_SUCCESS);
+  CUDA_STORAGE_CHECK(N_VGetArrayPointer(w) == NULL &&
+                     N_VGetDeviceArrayPointer(w) == NULL);
+  CUDA_STORAGE_CHECK(storage_deallocs == deallocs);
+  CUDA_STORAGE_CHECK(N_VCopyFromArray_Cuda(data, SUNMEMTYPE_HOST, w) ==
+                     SUN_ERR_ARG_CORRUPT);
+  N_VDestroy(w);
+  CUDA_STORAGE_CHECK(storage_deallocs == deallocs);
+  storage_queue = (void*)N_VGetKernelExecPolicy_Cuda(f)->stream();
+  int host_releases = storage_host_deallocs;
+  N_VDestroy(f);
+  CUDA_STORAGE_CHECK(storage_deallocs == deallocs + (managed ? 0 : 1));
+  CUDA_STORAGE_CHECK(storage_host_deallocs == host_releases + (managed ? 0 : 1));
+  CUDA_STORAGE_CHECK(storage_queue_ok);
+  *helper->ops = storage_ops;
+  /* Destroying borrowed vectors must not free r's storage. */
+  N_VCopyFromDevice_Cuda(r);
+  for (int i = 0; i < 4; i++) { CUDA_STORAGE_CHECK(rh[i] == SUN_RCONST(7.0)); }
+  N_VDestroy(r);
+  N_VDestroy(serial);
+  SUNMemoryHelper_Destroy(helper);
+  SUNContext_GetLastError(sunctx);
+  SUNContext_PopErrHandler(sunctx);
+  if (!fails) { printf("PASSED test -- CUDA storage APIs\n"); }
+#undef CUDA_STORAGE_CHECK
+  return fails;
 }
 
 /* ----------------------------------------------------------------------

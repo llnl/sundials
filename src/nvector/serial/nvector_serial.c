@@ -443,6 +443,32 @@ void nvSetArrayPointer_Serial(sunscalartype* v_data, N_Vector v)
   return;
 }
 
+SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* v_data, N_Vector v)
+{
+  SUNFunctionBegin(v ? v->sunctx : NULL);
+  SUNErrCode err = SUN_SUCCESS;
+  if (!v || !v->ops || !v->ops->nvgetvectorid || !v->content)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VGetVectorID(v) != SUNDIALS_NVEC_SERIAL)
+  {
+    err = SUN_ERR_ARG_WRONGTYPE;
+  }
+  else if (!v_data && NV_LENGTH_S(v) > 0) { err = SUN_ERR_ARG_CORRUPT; }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
+
+  if (v_data == NV_DATA_S(v)) { return SUN_SUCCESS; }
+  if (NV_OWN_DATA_S(v)) { free(NV_DATA_S(v)); }
+  NV_DATA_S(v)     = v_data;
+  NV_OWN_DATA_S(v) = SUNFALSE;
+  return SUN_SUCCESS;
+}
+
 void nvLinearSum_Serial(sunscalartype a, N_Vector x, sunscalartype b,
                         N_Vector y, N_Vector z)
 {

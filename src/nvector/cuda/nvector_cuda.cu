@@ -584,6 +584,106 @@ void nvSetDeviceArrayPointer_Cuda(sunrealtype* d_vdata, N_Vector v)
 }
 
 /* ----------------------------------------------------------------------------
+ * Replace storage, retaining unchanged pointers and their ownership
+ */
+
+SUNErrCode N_VReplaceArrayPointer_Cuda(sunrealtype* h_data, sunrealtype* d_data,
+                                     N_Vector v)
+{
+  SUNFunctionBegin(v ? v->sunctx : NULL);
+  SUNErrCode err = SUN_SUCCESS;
+  if (!v || !v->ops || !v->ops->nvgetvectorid || !v->content)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VGetVectorID(v) != SUNDIALS_NVEC_CUDA)
+  {
+    err = SUN_ERR_ARG_WRONGTYPE;
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
+
+  N_VectorContent_Cuda vc = NVEC_CUDA_CONTENT(v);
+  if (!vc->priv || !vc->mem_helper || !vc->mem_helper->ops ||
+      !vc->mem_helper->ops->dealloc || !vc->stream_exec_policy)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VIsManagedMemory_Cuda(v) && h_data != d_data)
+  {
+    err = SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
+
+  const bool managed = N_VIsManagedMemory_Cuda(v);
+  const bool change_host = h_data != nvGetHostArrayPointer_Cuda(v);
+  const bool change_device = d_data != nvGetDeviceArrayPointer_Cuda(v);
+  SUNMemory new_host = NULL, new_device = NULL;
+  void* queue = (void*)NVEC_CUDA_STREAM(v);
+
+  /* Do not borrow an allocation that this call is about to release. */
+  if ((change_host && vc->host_data && vc->host_data->own &&
+       vc->host_data->ptr && d_data == vc->host_data->ptr) ||
+      (change_device && vc->device_data && vc->device_data->own &&
+       vc->device_data->ptr && h_data == vc->device_data->ptr))
+  {
+    err = SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  if (err == SUN_SUCCESS && change_host && h_data)
+  {
+    new_host = SUNMemoryHelper_Wrap(vc->mem_helper, h_data,
+                                    managed ? SUNMEMTYPE_UVM : SUNMEMTYPE_HOST);
+    if (!new_host) { err = SUN_ERR_MALLOC_FAIL; }
+  }
+  if (err == SUN_SUCCESS && change_device && d_data)
+  {
+    new_device = SUNMemoryHelper_Wrap(vc->mem_helper, d_data,
+                                      managed ? SUNMEMTYPE_UVM : SUNMEMTYPE_DEVICE);
+    if (!new_device) { err = SUN_ERR_MALLOC_FAIL; }
+  }
+
+  /* Release managed ownership first so a failed release preserves both aliases.
+   * Borrowed wrappers are generic Wrap/Alias allocations, not helper storage. */
+  SUNMemory* old_data[2] = {&vc->host_data, &vc->device_data};
+  bool changed[2] = {change_host, change_device};
+  if (managed && vc->device_data && vc->device_data->own)
+  {
+    old_data[0] = &vc->device_data;
+    old_data[1] = &vc->host_data;
+    changed[0] = change_device;
+    changed[1] = change_host;
+  }
+  for (int i = 0; i < 2 && err == SUN_SUCCESS; i++)
+  {
+    if (!changed[i] || !*old_data[i]) { continue; }
+    if ((*old_data[i])->own)
+    {
+      err = SUNMemoryHelper_Dealloc(vc->mem_helper, *old_data[i], queue);
+    }
+    else { free(*old_data[i]); }
+    if (err == SUN_SUCCESS) { *old_data[i] = NULL; }
+  }
+  if (err != SUN_SUCCESS)
+  {
+    free(new_host);
+    free(new_device);
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
+
+  if (change_host) { vc->host_data = new_host; }
+  if (change_device) { vc->device_data = new_device; }
+  return SUN_SUCCESS;
+}
+
+/* ----------------------------------------------------------------------------
  * Return a flag indicating if the memory for the vector data is managed
  */
 
@@ -645,6 +745,67 @@ SUNErrCode N_VSetKernelExecPolicy_Cuda(N_Vector x,
   }
 
   return SUN_SUCCESS;
+}
+
+/* ----------------------------------------------------------------------------
+ * Copy external array data into existing device storage
+ */
+
+SUNErrCode N_VCopyFromArray_Cuda(const sunrealtype* data,
+                                SUNMemoryType source_type, N_Vector v)
+{
+  SUNFunctionBegin(v ? v->sunctx : NULL);
+  SUNErrCode err = SUN_SUCCESS;
+  if (!v || !v->ops || !v->ops->nvgetvectorid || !v->content)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VGetVectorID(v) != SUNDIALS_NVEC_CUDA)
+  {
+    err = SUN_ERR_ARG_WRONGTYPE;
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
+
+  N_VectorContent_Cuda vc = NVEC_CUDA_CONTENT(v);
+  if (!vc->mem_helper || !vc->mem_helper->ops ||
+      (!vc->mem_helper->ops->copyasync && !vc->mem_helper->ops->copy) ||
+      !vc->stream_exec_policy || !vc->device_data ||
+      (vc->length > 0 && (!data || !vc->device_data->ptr)))
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (vc->length < 0 ||
+           static_cast<size_t>(vc->length) >
+             std::numeric_limits<size_t>::max() / sizeof(sunrealtype) ||
+           (source_type != SUNMEMTYPE_HOST && source_type != SUNMEMTYPE_PINNED &&
+            source_type != SUNMEMTYPE_DEVICE && source_type != SUNMEMTYPE_UVM))
+  {
+    err = SUN_ERR_ARG_OUTOFRANGE;
+  }
+  else if (vc->device_data->type != SUNMEMTYPE_DEVICE &&
+           vc->device_data->type != SUNMEMTYPE_UVM)
+  {
+    err = SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  if (err == SUN_SUCCESS && vc->length > 0)
+  {
+    /* The helper consumes the descriptor during the call; only data must
+     * remain alive until an asynchronous copy completes. */
+    SUNMemory_ source = {const_cast<sunrealtype*>(data), source_type, SUNFALSE,
+                         NVEC_CUDA_MEMSIZE(v), 1};
+    err = SUNMemoryHelper_CopyAsync(vc->mem_helper, vc->device_data, &source,
+                                    NVEC_CUDA_MEMSIZE(v),
+                                    (void*)NVEC_CUDA_STREAM(v));
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+  }
+  return err;
 }
 
 /* ----------------------------------------------------------------------------
