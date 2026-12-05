@@ -61,6 +61,11 @@ Fixed the KINSOL dense difference-quotient Jacobian leaving a temporary
 perturbation in the solution vector when the system function fails. The
 linear-solver setup failure behavior is unchanged.
 
+Fixed a segfault in KINSOL when Anderson acceleration is enabled with
+`KINSetMAA` and the maximum number of iterations is one. The acceleration
+depth is limited to zero in this case, and `KINSol` now runs the fixed point
+or Picard iteration without acceleration.
+
 Fixed a segfault that could occur when handling errors without a `SUNContext`
 provided.
 
