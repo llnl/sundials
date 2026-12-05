@@ -256,6 +256,8 @@ typedef struct CVodeMemRec
     Step Data
     ---------*/
 
+  sunbooleantype cv_instep; /* is an internal step in progress? */
+
   int cv_q;      /* current order                               */
   int cv_qprime; /* order to be used on the next step
                                   qprime = q-1, q, or q+1                     */

@@ -22,6 +22,7 @@
 
 #include "cvodes/cvodes.h"
 #include "nvector/nvector_serial.h"
+#include "sundials/sundials_math.h"
 #include "sundials/sundials_matrix.h"
 #include "sundials/sundials_nvector.h"
 #include "sunlinsol/sunlinsol_dense.h"
@@ -47,8 +48,17 @@ static int ode_jac(sunrealtype t, N_Vector y, N_Vector f, SUNMatrix J,
                    void* user_data, N_Vector tempv1, N_Vector tempv2,
                    N_Vector tempv3)
 {
+  N_Vector ycur       = NULL;
   sunrealtype* J_data = SUNDenseMatrix_Data(J);
-  J_data[0]           = ZERO;
+
+  /* During a nonlinear solve, the getter must expose the current iterate. */
+  if (CVodeGetCurrentState(user_data, &ycur) || ycur != y)
+  {
+    printf("ERROR: Current state does not match nonlinear solver state!\n");
+    return -1;
+  }
+
+  J_data[0] = ZERO;
   return 0;
 }
 
@@ -56,6 +66,7 @@ int main(int argc, char* argv[])
 {
   SUNContext sunctx  = NULL;
   N_Vector y         = NULL;
+  N_Vector ycur      = NULL;
   SUNMatrix A        = NULL;
   SUNLinearSolver LS = NULL;
   void* cvode_mem    = NULL;
@@ -99,6 +110,9 @@ int main(int argc, char* argv[])
   flag = CVodeInit(cvode_mem, ode_rhs, ZERO, y);
   if (flag) { return 1; }
 
+  flag = CVodeSetUserData(cvode_mem, cvode_mem);
+  if (flag) { return 1; }
+
   flag = CVodeSStolerances(cvode_mem, SUN_RCONST(1.0e-4), SUN_RCONST(1.0e-8));
   if (flag) { return 1; }
 
@@ -139,6 +153,17 @@ int main(int argc, char* argv[])
 
     flag = CVodeGetCurrentTime(cvode_mem, &tcur);
     if (flag) { break; }
+
+    /* The current state must match the internal time, even after interpolation. */
+    flag = CVodeGetCurrentState(cvode_mem, &ycur);
+    if (flag) { break; }
+
+    if (SUNRCompare(N_VGetArrayPointer(ycur)[0], tcur))
+    {
+      printf("ERROR: Current state does not match current time!\n");
+      flag = 1;
+      break;
+    }
 
     printf("%i: tout = %" GSYM ", tstop = %" GSYM ", tret = %" GSYM
            ", tcur = %" GSYM ", return = %i\n",

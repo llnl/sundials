@@ -1525,7 +1525,8 @@ int CVodeGetCurrentState(void* cvode_mem, N_Vector* y)
 
   cv_mem = (CVodeMem)cvode_mem;
 
-  *y = cv_mem->cv_y;
+  /* Outside a step, return the solution at cv_tn rather than yout. */
+  *y = cv_mem->cv_instep ? cv_mem->cv_y : cv_mem->cv_zn[0];
 
   return (CV_SUCCESS);
 }

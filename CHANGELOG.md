@@ -146,6 +146,10 @@ disable compiler warnings emitted by deprecated SUNDIALS API annotations.
 
 ### Bug Fixes
 
+Fixed `CVodeGetCurrentState` in CVODE and CVODES to return the internal
+solution outside a step, consistent with `CVodeGetCurrentTime`, even after
+interpolated output.
+
 Fixed a bug where the factor provided by `ARKodeSetEpsLin` was scaled by 0.1.
 To restore the original behavior, call `ARKodeSetEpsLin` with an argument of
 0.005.
