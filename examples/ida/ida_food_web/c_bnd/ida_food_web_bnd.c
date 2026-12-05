@@ -138,7 +138,7 @@
  * species index is = 0, x-index ix = i, and y-index jy = j.
  */
 
-#define IJ_Vptr(vv, i, j) (&NV_Ith_S(vv, (i) * NUM_SPECIES + (j) * NSMX))
+#define IJ_Vptr(data, i, j) ((data) + (i) * NUM_SPECIES + (j) * NSMX)
 
 /* Type: UserData.  Contains problem constants, etc. */
 
@@ -166,9 +166,9 @@ static void PrintOutput(void* mem, N_Vector c, sunrealtype t);
 static void PrintFinalStats(void* mem);
 static void Fweb(sunrealtype tcalc, N_Vector cc, N_Vector crate,
                  UserData webdata);
-static void WebRates(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
-                     sunrealtype* ratesxy, UserData webdata);
-static sunrealtype dotprod(sunindextype size, sunrealtype* x1, sunrealtype* x2);
+static void WebRates(sunrealtype xx, sunrealtype yy, sunscalartype* cxy,
+                     sunscalartype* ratesxy, UserData webdata);
+static sunrealtype dotprod(sunindextype size, sunscalartype* x1, sunrealtype* x2);
 static int check_retval(void* returnvalue, const char* funcname, int opt);
 
 /*
@@ -327,7 +327,7 @@ static int resweb(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector res,
                   void* user_data)
 {
   sunindextype jx, jy, is, yloc, loc, np;
-  sunrealtype *resv, *cpv;
+  sunscalartype *resv, *cpv;
   UserData webdata;
 
   webdata = (UserData)user_data;
@@ -430,7 +430,7 @@ static void SetInitialProfiles(N_Vector cc, N_Vector cp, N_Vector id,
 {
   sunindextype loc, yloc, is, jx, jy, np;
   sunrealtype xx, yy, xyfactor;
-  sunrealtype *ccv, *cpv, *idv;
+  sunscalartype *ccv, *cpv, *idv;
 
   ccv = N_VGetArrayPointer(cc);
   cpv = N_VGetArrayPointer(cp);
@@ -518,7 +518,9 @@ static void PrintOutput(void* mem, N_Vector c, sunrealtype t)
 {
   int i, kused, retval;
   long int nst;
-  sunrealtype *c_bl, *c_tr, hused;
+  sunrealtype hused;
+  sunscalartype *c_bl, *c_tr;
+  sunscalartype* cdata = N_VGetArrayPointer(c);
 
   retval = IDAGetLastOrder(mem, &kused);
   check_retval(&retval, "IDAGetLastOrder", 1);
@@ -527,8 +529,8 @@ static void PrintOutput(void* mem, N_Vector c, sunrealtype t)
   retval = IDAGetLastStep(mem, &hused);
   check_retval(&retval, "IDAGetLastStep", 1);
 
-  c_bl = IJ_Vptr(c, 0, 0);
-  c_tr = IJ_Vptr(c, MX - 1, MY - 1);
+  c_bl = IJ_Vptr(cdata, 0, 0);
+  c_tr = IJ_Vptr(cdata, MX - 1, MY - 1);
 
 #if defined(SUNDIALS_EXTENDED_PRECISION)
   printf("%8.2Le %12.4Le %12.4Le   | %3ld  %1d %12.4Le\n", t, c_bl[0], c_tr[0],
@@ -599,7 +601,11 @@ static void PrintFinalStats(void* mem)
 static void Fweb(sunrealtype tcalc, N_Vector cc, N_Vector crate, UserData webdata)
 {
   sunindextype jx, jy, is, idyu, idyl, idxu, idxl;
-  sunrealtype xx, yy, *cxy, *ratesxy, *cratexy, dcyli, dcyui, dcxli, dcxui;
+  sunrealtype xx, yy, dcyli, dcyui, dcxli, dcxui;
+  sunscalartype *cxy, *ratesxy, *cratexy;
+  sunscalartype* cdata = N_VGetArrayPointer(cc);
+  sunscalartype* ratesdata = N_VGetArrayPointer(webdata->rates);
+  sunscalartype* cratedata = N_VGetArrayPointer(crate);
 
   /* Loop over grid points, evaluate interaction vector (length ns),
      form diffusion difference terms, and load crate.                    */
@@ -615,9 +621,9 @@ static void Fweb(sunrealtype tcalc, N_Vector cc, N_Vector crate, UserData webdat
       xx      = (webdata->dx) * jx;
       idxu    = (jx != MX - 1) ? NUM_SPECIES : -NUM_SPECIES;
       idxl    = (jx != 0) ? NUM_SPECIES : -NUM_SPECIES;
-      cxy     = IJ_Vptr(cc, jx, jy);
-      ratesxy = IJ_Vptr(webdata->rates, jx, jy);
-      cratexy = IJ_Vptr(crate, jx, jy);
+      cxy     = IJ_Vptr(cdata, jx, jy);
+      ratesxy = IJ_Vptr(ratesdata, jx, jy);
+      cratexy = IJ_Vptr(cratedata, jx, jy);
 
       /* Get interaction vector at this grid point. */
       WebRates(xx, yy, cxy, ratesxy, webdata);
@@ -647,8 +653,8 @@ static void Fweb(sunrealtype tcalc, N_Vector cc, N_Vector crate, UserData webdat
  * At a given (x,y), evaluate the array of ns reaction terms R.
  */
 
-static void WebRates(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
-                     sunrealtype* ratesxy, UserData webdata)
+static void WebRates(sunrealtype xx, sunrealtype yy, sunscalartype* cxy,
+                     sunscalartype* ratesxy, UserData webdata)
 {
   int is;
   sunrealtype fac;
@@ -670,10 +676,11 @@ static void WebRates(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
  * dotprod: dot product routine for sunrealtype arrays, for use by WebRates.
  */
 
-static sunrealtype dotprod(sunindextype size, sunrealtype* x1, sunrealtype* x2)
+static sunrealtype dotprod(sunindextype size, sunscalartype* x1, sunrealtype* x2)
 {
   sunindextype i;
-  sunrealtype *xx1, *xx2, temp = ZERO;
+  sunscalartype* xx1;
+  sunrealtype *xx2, temp = ZERO;
 
   xx1 = x1;
   xx2 = x2;

@@ -61,7 +61,7 @@
 
 /* Macro to define dense matrix elements, indexed from 1. */
 
-#define IJth(A, i, j) SM_ELEMENT_D(A, i - 1, j - 1)
+#define IJth(cols, i, j) ((cols)[(j) - 1][(i) - 1])
 
 /* Prototypes of functions called by IDA */
 
@@ -92,7 +92,8 @@ int main(void)
 {
   void* mem;
   N_Vector yy, yp, avtol;
-  sunrealtype rtol, *yval, *ypval, *atval;
+  sunrealtype rtol;
+  sunscalartype *yval, *ypval, *atval;
   sunrealtype t0, tout1, tout, tret;
   int iout, retval, retvalr;
   int rootsfound[2];
@@ -252,7 +253,7 @@ int main(void)
 int resrob(sunrealtype tres, N_Vector yy, N_Vector yp, N_Vector rr,
            void* user_data)
 {
-  sunrealtype *yval, *ypval, *rval;
+  sunscalartype *yval, *ypval, *rval;
 
   yval  = N_VGetArrayPointer(yy);
   ypval = N_VGetArrayPointer(yp);
@@ -273,7 +274,8 @@ int resrob(sunrealtype tres, N_Vector yy, N_Vector yp, N_Vector rr,
 static int grob(sunrealtype t, N_Vector yy, N_Vector yp, sunrealtype* gout,
                 void* user_data)
 {
-  sunrealtype *yval, y1, y3;
+  sunscalartype* yval;
+  sunrealtype y1, y3;
 
   yval    = N_VGetArrayPointer(yy);
   y1      = yval[0];
@@ -292,20 +294,21 @@ int jacrob(sunrealtype tt, sunrealtype cj, N_Vector yy, N_Vector yp,
            N_Vector resvec, SUNMatrix JJ, void* user_data, N_Vector tempv1,
            N_Vector tempv2, N_Vector tempv3)
 {
-  sunrealtype* yval;
+  sunscalartype* yval;
+  sunscalartype** cols = SUNDenseMatrix_Cols(JJ);
 
   yval = N_VGetArrayPointer(yy);
 
-  IJth(JJ, 1, 1) = SUN_RCONST(-0.04) - cj;
-  IJth(JJ, 2, 1) = SUN_RCONST(0.04);
-  IJth(JJ, 3, 1) = ONE;
-  IJth(JJ, 1, 2) = SUN_RCONST(1.0e4) * yval[2];
-  IJth(JJ, 2, 2) = SUN_RCONST(-1.0e4) * yval[2] - SUN_RCONST(6.0e7) * yval[1] -
+  IJth(cols, 1, 1) = SUN_RCONST(-0.04) - cj;
+  IJth(cols, 2, 1) = SUN_RCONST(0.04);
+  IJth(cols, 3, 1) = ONE;
+  IJth(cols, 1, 2) = SUN_RCONST(1.0e4) * yval[2];
+  IJth(cols, 2, 2) = SUN_RCONST(-1.0e4) * yval[2] - SUN_RCONST(6.0e7) * yval[1] -
                    cj;
-  IJth(JJ, 3, 2) = ONE;
-  IJth(JJ, 1, 3) = SUN_RCONST(1.0e4) * yval[1];
-  IJth(JJ, 2, 3) = SUN_RCONST(-1.0e4) * yval[1];
-  IJth(JJ, 3, 3) = ONE;
+  IJth(cols, 3, 2) = ONE;
+  IJth(cols, 1, 3) = SUN_RCONST(1.0e4) * yval[1];
+  IJth(cols, 2, 3) = SUN_RCONST(-1.0e4) * yval[1];
+  IJth(cols, 3, 3) = ONE;
 
   return (0);
 }
@@ -322,7 +325,7 @@ int jacrob(sunrealtype tt, sunrealtype cj, N_Vector yy, N_Vector yp,
 
 static void PrintHeader(sunrealtype rtol, N_Vector avtol, N_Vector y)
 {
-  sunrealtype *atval, *yval;
+  sunscalartype *atval, *yval;
 
   atval = N_VGetArrayPointer(avtol);
   yval  = N_VGetArrayPointer(y);
@@ -359,7 +362,7 @@ static void PrintHeader(sunrealtype rtol, N_Vector avtol, N_Vector y)
 
 static void PrintOutput(void* mem, sunrealtype t, N_Vector y)
 {
-  sunrealtype* yval;
+  sunscalartype* yval;
   int retval, kused;
   long int nst;
   sunrealtype hused;
@@ -446,9 +449,10 @@ static int check_ans(N_Vector y, sunrealtype t, sunrealtype rtol, N_Vector atol)
   ewt = N_VClone(y);
 
   /* set the reference solution data */
-  NV_Ith_S(ref, 0) = SUN_RCONST(5.2083474251394888e-08);
-  NV_Ith_S(ref, 1) = SUN_RCONST(2.0833390772616859e-13);
-  NV_Ith_S(ref, 2) = SUN_RCONST(9.9999994791631752e-01);
+  sunscalartype* refdata = N_VGetArrayPointer(ref);
+  refdata[0] = SUN_RCONST(5.2083474251394888e-08);
+  refdata[1] = SUN_RCONST(2.0833390772616859e-13);
+  refdata[2] = SUN_RCONST(9.9999994791631752e-01);
 
   /* compute the error weight vector, loosen atol */
   N_VAbs(ref, ewt);

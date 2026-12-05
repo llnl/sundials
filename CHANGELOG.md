@@ -30,6 +30,9 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Migrated IDA and IDAS examples from vector/matrix content macros to accessor
+functions, including serial, MPI, and OpenMP variants.
+
 Migrated ARKODE examples from vector/matrix content macros to accessor
 functions, preserving cached data pointers and matrix column indexing.
 

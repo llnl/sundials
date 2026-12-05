@@ -54,7 +54,7 @@
 
 /* Accessor macros */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component i= 1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i-th vector component i= 1..NEQ */
 
 /* Problem Constants */
 #define NEQ 3 /* number of equations                  */
@@ -603,12 +603,15 @@ static int resS(int Ns, sunrealtype t, N_Vector yy, N_Vector yp,
 
   for (is = 0; is < NP; is++)
   {
-    s1 = Ith(yyS[is], 1);
-    s2 = Ith(yyS[is], 2);
-    s3 = Ith(yyS[is], 3);
+    sunscalartype* sdata = N_VGetArrayPointer(yyS[is]);
+    sunscalartype* sddata = N_VGetArrayPointer(ypS[is]);
+    sunscalartype* rsdata = N_VGetArrayPointer(resvalS[is]);
+    s1 = sdata[0];
+    s2 = sdata[1];
+    s3 = sdata[2];
 
-    sd1 = Ith(ypS[is], 1);
-    sd2 = Ith(ypS[is], 2);
+    sd1 = sddata[0];
+    sd2 = sddata[1];
 
     rs1 = sd1 + p1 * s1 - p2 * y3 * s2 - p2 * y2 * s3;
     rs2 = sd2 - p1 * s1 + p2 * y3 * s2 + p2 * y2 * s3 + TWO * p3 * y2 * s2;
@@ -626,9 +629,9 @@ static int resS(int Ns, sunrealtype t, N_Vector yy, N_Vector yp,
       break;
     }
 
-    Ith(resvalS[is], 1) = rs1;
-    Ith(resvalS[is], 2) = rs2;
-    Ith(resvalS[is], 3) = rs3;
+    rsdata[0] = rs1;
+    rsdata[1] = rs2;
+    rsdata[2] = rs3;
   }
 
   return (0);
