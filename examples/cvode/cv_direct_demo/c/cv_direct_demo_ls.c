@@ -39,28 +39,11 @@
  * called only once, for the first run, whereas CVodeReInit is
  * called for each of the remaining seven runs.
  *
- * Notes: This program demonstrates the usage of the sequential
- * macros NV_Ith_S, SM_ELEMENT_D, SM_COLUMN_B, and
- * SM_COLUMN_ELEMENT_B. The NV_Ith_S macro is used to reference the
- * components of an N_Vector. It works for any size N=NEQ, but
- * due to efficiency concerns it should only by used when the
- * problem size is small. The Problem 1 right hand side and
- * Jacobian functions f1 and Jac1 both use NV_Ith_S. The
- * N_VGetArrayPointer function gives the user access to the
- * memory used for the component storage of an N_Vector. In the
- * sequential case, the user may assume that this is one contiguous
- * array of reals. The N_VGetArrayPointer function
- * gives a more efficient means (than the NV_Ith_S macro) to
- * access the components of an N_Vector and should be used when the
- * problem size is large. The Problem 2 right hand side function f2
- * uses the N_VGetArrayPointer function. The SM_ELEMENT_D macro
- * used in Jac1 gives access to an element of a dense SUNMatrix. It
- * should be used only when the problem size is small (the
- * size of a Dense SUNMatrix is NEQ x NEQ) due to efficiency concerns. For
- * larger problem sizes, the macro SM_COLUMN_D can be used in order
- * to work directly with a column of a Dense SUNMatrix. The SM_COLUMN_B and
- * SM_COLUMN_ELEMENT_B allow efficient columnwise access to the elements
- * of a Banded SUNMatix. These macros are used in the Jac2 function.
+ * Notes: N_VGetArrayPointer gives access to contiguous vector storage.
+ * Cache the returned pointer when accessing multiple components.
+ * SUNDenseMatrix_Column and SUNBandMatrix_Column give access to matrix
+ * columns in Jac1 and Jac2. A band column pointer is offset to its
+ * diagonal entry, so row i in column j is accessed at index i-j.
  * -----------------------------------------------------------------*/
 
 #include <cvode/cvode.h>      /* prototypes for CVODE fcts., consts.          */
@@ -204,6 +187,7 @@ static int Problem1(void)
 
   y = N_VNew_Serial(P1_NEQ, sunctx);
   if (check_retval((void*)y, "N_VNew_Serial", 0)) { return (1); }
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   PrintIntro1();
 
   cvode_mem = CVodeCreate(CV_ADAMS, sunctx);
@@ -212,8 +196,8 @@ static int Problem1(void)
   for (miter = FUNC; miter <= DIAG; miter++)
   {
     ero            = ZERO;
-    NV_Ith_S(y, 0) = TWO;
-    NV_Ith_S(y, 1) = ZERO;
+    ydata[0] = TWO;
+    ydata[1] = ZERO;
 
     firstrun = (miter == FUNC);
     if (firstrun)
@@ -247,7 +231,7 @@ static int Problem1(void)
       if (check_retval(&temp_retval, "CVodeGetLastOrder", 1)) { ++nerr; }
       temp_retval = CVodeGetLastStep(cvode_mem, &hu);
       if (check_retval(&temp_retval, "CVodeGetLastStep", 1)) { ++nerr; }
-      PrintOutput1(t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), qu, hu);
+      PrintOutput1(t, ydata[0], ydata[1], qu, hu);
       if (retval != CV_SUCCESS)
       {
         nerr++;
@@ -255,7 +239,7 @@ static int Problem1(void)
       }
       if (iout % 2 == 0)
       {
-        er = SUNRabs(NV_Ith_S(y, 0)) / abstol;
+        er = SUNRabs(ydata[0]) / abstol;
         if (er > ero) { ero = er; }
         if (er > P1_TOL_FACTOR)
         {
@@ -280,8 +264,8 @@ static int Problem1(void)
   for (miter = FUNC; miter <= DIAG; miter++)
   {
     ero            = ZERO;
-    NV_Ith_S(y, 0) = TWO;
-    NV_Ith_S(y, 1) = ZERO;
+    ydata[0] = TWO;
+    ydata[1] = ZERO;
 
     firstrun = (miter == FUNC);
     if (firstrun)
@@ -315,7 +299,7 @@ static int Problem1(void)
       if (check_retval(&temp_retval, "CVodeGetLastOrder", 1)) { ++nerr; }
       temp_retval = CVodeGetLastStep(cvode_mem, &hu);
       if (check_retval(&temp_retval, "CVodeGetLastStep", 1)) { ++nerr; }
-      PrintOutput1(t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), qu, hu);
+      PrintOutput1(t, ydata[0], ydata[1], qu, hu);
       if (retval != CV_SUCCESS)
       {
         nerr++;
@@ -323,7 +307,7 @@ static int Problem1(void)
       }
       if (iout % 2 == 0)
       {
-        er = SUNRabs(NV_Ith_S(y, 0)) / abstol;
+        er = SUNRabs(ydata[0]) / abstol;
         if (er > ero) { ero = er; }
         if (er > P1_TOL_FACTOR)
         {
@@ -384,11 +368,13 @@ static int f1(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   sunrealtype y0, y1;
 
-  y0 = NV_Ith_S(y, 0);
-  y1 = NV_Ith_S(y, 1);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* dydata = N_VGetArrayPointer(ydot);
+  y0 = ydata[0];
+  y1 = ydata[1];
 
-  NV_Ith_S(ydot, 0) = y1;
-  NV_Ith_S(ydot, 1) = (ONE - SQR(y0)) * P1_ETA * y1 - y0;
+  dydata[0] = y1;
+  dydata[1] = (ONE - SQR(y0)) * P1_ETA * y1 - y0;
 
   return (0);
 }
@@ -398,12 +384,14 @@ static int Jac1(sunrealtype tn, N_Vector y, N_Vector fy, SUNMatrix J,
 {
   sunrealtype y0, y1;
 
-  y0 = NV_Ith_S(y, 0);
-  y1 = NV_Ith_S(y, 1);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype** cols = SUNDenseMatrix_Cols(J);
+  y0 = ydata[0];
+  y1 = ydata[1];
 
-  SM_ELEMENT_D(J, 0, 1) = ONE;
-  SM_ELEMENT_D(J, 1, 0) = -TWO * P1_ETA * y0 * y1 - ONE;
-  SM_ELEMENT_D(J, 1, 1) = P1_ETA * (ONE - SQR(y0));
+  cols[1][0] = ONE;
+  cols[0][1] = -TWO * P1_ETA * y0 * y1 - ONE;
+  cols[1][1] = P1_ETA * (ONE - SQR(y0));
 
   return (0);
 }
@@ -434,6 +422,7 @@ static int Problem2(void)
 
   y = N_VNew_Serial(P2_NEQ, sunctx);
   if (check_retval((void*)y, "N_VNew_Serial", 0)) { return (1); }
+  sunscalartype* ydata = N_VGetArrayPointer(y);
 
   PrintIntro2();
 
@@ -445,7 +434,7 @@ static int Problem2(void)
     if ((miter == DENSE_USER) || (miter == DENSE_DQ)) { continue; }
     ero = ZERO;
     N_VConst(ZERO, y);
-    NV_Ith_S(y, 0) = ONE;
+    ydata[0] = ONE;
 
     firstrun = (miter == FUNC);
     if (firstrun)
@@ -514,7 +503,7 @@ static int Problem2(void)
     if ((miter == DENSE_USER) || (miter == DENSE_DQ)) { continue; }
     ero = ZERO;
     N_VConst(ZERO, y);
-    NV_Ith_S(y, 0) = ONE;
+    ydata[0] = ONE;
 
     firstrun = (miter == FUNC);
     if (firstrun)
@@ -647,7 +636,7 @@ static int Jac2(sunrealtype tn, N_Vector y, N_Vector fy, SUNMatrix J,
                 void* user_data, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
 {
   int i, j, k;
-  sunrealtype* kthCol;
+  sunscalartype* kthCol;
 
   /*
      The components of f(t,y) which depend on y    are
@@ -669,16 +658,16 @@ static int Jac2(sunrealtype tn, N_Vector y, N_Vector fy, SUNMatrix J,
   {
     for (i = 0; i < P2_MESHX; i++)
     {
-      k                                 = i + j * P2_MESHX;
-      kthCol                            = SM_COLUMN_B(J, k);
-      SM_COLUMN_ELEMENT_B(kthCol, k, k) = -TWO;
+      k = i + j * P2_MESHX;
+      kthCol = SUNBandMatrix_Column(J, k);
+      kthCol[0] = -TWO;
       if (i != P2_MESHX - 1)
       {
-        SM_COLUMN_ELEMENT_B(kthCol, k + 1, k) = P2_ALPH1;
+        kthCol[1] = P2_ALPH1;
       }
       if (j != P2_MESHY - 1)
       {
-        SM_COLUMN_ELEMENT_B(kthCol, k + P2_MESHX, k) = P2_ALPH2;
+        kthCol[P2_MESHX] = P2_ALPH2;
       }
     }
   }

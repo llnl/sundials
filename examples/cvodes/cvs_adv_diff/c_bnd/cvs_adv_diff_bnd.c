@@ -270,7 +270,8 @@ static int Jac(sunrealtype t, N_Vector u, N_Vector fu, SUNMatrix J,
                void* user_data, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
 {
   sunindextype i, j, k;
-  sunrealtype *kthCol, hordc, horac, verdc;
+  sunscalartype* kthCol;
+  sunrealtype hordc, horac, verdc;
   UserData data;
 
   /*
@@ -297,11 +298,11 @@ static int Jac(sunrealtype t, N_Vector u, N_Vector fu, SUNMatrix J,
 
       /* set the kth column of J */
 
-      SM_COLUMN_ELEMENT_B(kthCol, k, k) = -TWO * (verdc + hordc);
-      if (i != 1) { SM_COLUMN_ELEMENT_B(kthCol, k - MY, k) = hordc + horac; }
-      if (i != MX) { SM_COLUMN_ELEMENT_B(kthCol, k + MY, k) = hordc - horac; }
-      if (j != 1) { SM_COLUMN_ELEMENT_B(kthCol, k - 1, k) = verdc; }
-      if (j != MY) { SM_COLUMN_ELEMENT_B(kthCol, k + 1, k) = verdc; }
+      kthCol[0] = -TWO * (verdc + hordc);
+      if (i != 1) { kthCol[-MY] = hordc + horac; }
+      if (i != MX) { kthCol[MY] = hordc - horac; }
+      if (j != 1) { kthCol[-1] = verdc; }
+      if (j != MY) { kthCol[1] = verdc; }
     }
   }
 

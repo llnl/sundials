@@ -52,7 +52,7 @@
    using the N_VIth macro in nvector.h. N_VIth numbers the components of
    a vector starting from 0. */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component, i=1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i=1..NEQ */
 
 /* Problem Constants */
 
