@@ -44,9 +44,6 @@ previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 
 **Bug Fixes**
 
-Fixed conflicting C and C++ linkage in the CUDA N_Vector implementation that
-prevented CUDA-enabled builds, including sundials4py, from compiling.
-
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.
