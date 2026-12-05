@@ -30,6 +30,9 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Migrated KINSOL examples from vector/matrix content macros to accessor
+functions, including OpenMP and SuperLU_MT variants.
+
 Migrated IDA and IDAS examples from vector/matrix content macros to accessor
 functions, including serial, MPI, and OpenMP variants.
 

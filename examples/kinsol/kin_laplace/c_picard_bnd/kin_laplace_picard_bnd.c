@@ -291,7 +291,9 @@ static int jac(N_Vector u, N_Vector f, SUNMatrix J, void* user_data,
 {
   sunrealtype dx, dy;
   sunrealtype hdc, vdc;
-  sunrealtype* kthCol;
+  sunscalartype* kthCol;
+  sunscalartype** cols = SUNBandMatrix_Cols(J);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(J);
 
   int i, j, k;
 
@@ -319,13 +321,13 @@ static int jac(N_Vector u, N_Vector f, SUNMatrix J, void* user_data,
     {
       /* Evaluate diffusion coefficients */
 
-      k                                 = i + j * NX;
-      kthCol                            = SUNBandMatrix_Column(J, k);
-      SM_COLUMN_ELEMENT_B(kthCol, k, k) = -2.0 * hdc - 2.0 * vdc;
-      if (i != (NX - 1)) { SM_COLUMN_ELEMENT_B(kthCol, k + 1, k) = hdc; }
-      if (i != 0) { SM_COLUMN_ELEMENT_B(kthCol, k - 1, k) = hdc; }
-      if (j != (NY - 1)) { SM_COLUMN_ELEMENT_B(kthCol, k + NX, k) = vdc; }
-      if (j != 0) { SM_COLUMN_ELEMENT_B(kthCol, k - NX, k) = vdc; }
+      k         = i + j * NX;
+      kthCol    = cols[k] + smu;
+      kthCol[0] = -2.0 * hdc - 2.0 * vdc;
+      if (i != (NX - 1)) { kthCol[1] = hdc; }
+      if (i != 0) { kthCol[-1] = hdc; }
+      if (j != (NY - 1)) { kthCol[NX] = vdc; }
+      if (j != 0) { kthCol[-NX] = vdc; }
     }
   }
 

@@ -51,8 +51,8 @@
 #define ONE  SUN_RCONST(1.0)
 #define TWO  SUN_RCONST(2.0)
 
-#define Ith(v, i)     NV_Ith_S(v, i - 1)
-#define IJth(A, i, j) SM_ELEMENT_D(A, i - 1, j - 1)
+#define Ith(data, i) ((data)[(i) - 1])
+#define IJth(cols, i, j) ((cols)[(j) - 1][(i) - 1])
 
 static int func(N_Vector y, N_Vector f, void* user_data);
 static int jac(N_Vector y, N_Vector f, SUNMatrix J, void* user_data,
@@ -112,7 +112,8 @@ int main(void)
   /* Set optional inputs */
 
   N_VConst(ZERO, constraints);
-  for (i = NVAR + 1; i <= NEQ; i++) { Ith(constraints, i) = ONE; }
+  sunscalartype* constraintsdata = N_VGetArrayPointer(constraints);
+  for (i = NVAR + 1; i <= NEQ; i++) { Ith(constraintsdata, i) = ONE; }
 
   retval = KINSetConstraints(kmem, constraints);
   if (check_retval(&retval, "KINSetConstraints", 1)) { return (1); }
@@ -150,7 +151,8 @@ int main(void)
   /* Initial guess */
 
   N_VConst(ONE, y);
-  for (i = 1; i <= NVAR; i++) { Ith(y, i) = SUNRsqrt(TWO) / TWO; }
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  for (i = 1; i <= NVAR; i++) { Ith(ydata, i) = SUNRsqrt(TWO) / TWO; }
 
   printf("Initial guess:\n");
   PrintOutput(y);
@@ -195,7 +197,7 @@ int main(void)
 
 static int func(N_Vector y, N_Vector f, void* user_data)
 {
-  sunrealtype *yd, *fd;
+  sunscalartype *yd, *fd;
 
   sunrealtype x1, x2, x3, x4, x5, x6, x7, x8;
   sunrealtype l1, l2, l3, l4, l5, l6, l7, l8;
@@ -304,7 +306,8 @@ static int jac(N_Vector y, N_Vector f, SUNMatrix J, void* user_data,
                N_Vector tmp1, N_Vector tmp2)
 {
   int i;
-  sunrealtype* yd;
+  sunscalartype* yd;
+  sunscalartype** cols = SUNDenseMatrix_Cols(J);
   sunrealtype x1, x2, x3, x4, x5, x6, x7, x8;
 
   yd = N_VGetArrayPointer(y);
@@ -324,59 +327,59 @@ static int jac(N_Vector y, N_Vector f, SUNMatrix J, void* user_data,
      - 0.1238*x1 + x7 - 0.001637*x2
      - 0.9338*x4 + 0.004731*x1*x3 - 0.3578*x2*x3 - 0.3571
   */
-  IJth(J, 1, 1) = -0.1238 + 0.004731 * x3;
-  IJth(J, 1, 2) = -0.001637 - 0.3578 * x3;
-  IJth(J, 1, 3) = 0.004731 * x1 - 0.3578 * x2;
-  IJth(J, 1, 4) = -0.9338;
-  IJth(J, 1, 7) = 1.0;
+  IJth(cols, 1, 1) = -0.1238 + 0.004731 * x3;
+  IJth(cols, 1, 2) = -0.001637 - 0.3578 * x3;
+  IJth(cols, 1, 3) = 0.004731 * x1 - 0.3578 * x2;
+  IJth(cols, 1, 4) = -0.9338;
+  IJth(cols, 1, 7) = 1.0;
 
   /*
     0.2638*x1 - x7 - 0.07745*x2
     - 0.6734*x4 + 0.2238*x1*x3 + 0.7623*x2*x3 - 0.6022
   */
-  IJth(J, 2, 1) = 0.2638 + 0.2238 * x3;
-  IJth(J, 2, 2) = -0.07745 + 0.7623 * x3;
-  IJth(J, 2, 3) = 0.2238 * x1 + 0.7623 * x2;
-  IJth(J, 2, 4) = -0.6734;
-  IJth(J, 2, 7) = -1.0;
+  IJth(cols, 2, 1) = 0.2638 + 0.2238 * x3;
+  IJth(cols, 2, 2) = -0.07745 + 0.7623 * x3;
+  IJth(cols, 2, 3) = 0.2238 * x1 + 0.7623 * x2;
+  IJth(cols, 2, 4) = -0.6734;
+  IJth(cols, 2, 7) = -1.0;
 
   /*
     0.3578*x1 + 0.004731*x2 + x6*x8
   */
-  IJth(J, 3, 1) = 0.3578;
-  IJth(J, 3, 2) = 0.004731;
-  IJth(J, 3, 6) = x8;
-  IJth(J, 3, 8) = x6;
+  IJth(cols, 3, 1) = 0.3578;
+  IJth(cols, 3, 2) = 0.004731;
+  IJth(cols, 3, 6) = x8;
+  IJth(cols, 3, 8) = x6;
 
   /*
     - 0.7623*x1 + 0.2238*x2 + 0.3461
   */
-  IJth(J, 4, 1) = -0.7623;
-  IJth(J, 4, 2) = 0.2238;
+  IJth(cols, 4, 1) = -0.7623;
+  IJth(cols, 4, 2) = 0.2238;
 
   /*
     x1*x1 + x2*x2 - 1
   */
-  IJth(J, 5, 1) = 2.0 * x1;
-  IJth(J, 5, 2) = 2.0 * x2;
+  IJth(cols, 5, 1) = 2.0 * x1;
+  IJth(cols, 5, 2) = 2.0 * x2;
 
   /*
     x3*x3 + x4*x4 - 1
   */
-  IJth(J, 6, 3) = 2.0 * x3;
-  IJth(J, 6, 4) = 2.0 * x4;
+  IJth(cols, 6, 3) = 2.0 * x3;
+  IJth(cols, 6, 4) = 2.0 * x4;
 
   /*
     x5*x5 + x6*x6 - 1
   */
-  IJth(J, 7, 5) = 2.0 * x5;
-  IJth(J, 7, 6) = 2.0 * x6;
+  IJth(cols, 7, 5) = 2.0 * x5;
+  IJth(cols, 7, 6) = 2.0 * x6;
 
   /*
     x7*x7 + x8*x8 - 1
   */
-  IJth(J, 8, 7) = 2.0 * x7;
-  IJth(J, 8, 8) = 2.0 * x8;
+  IJth(cols, 8, 7) = 2.0 * x7;
+  IJth(cols, 8, 8) = 2.0 * x8;
 
   /*
     Lower bounds ( l_i = 1 + x_i >= 0)
@@ -385,8 +388,8 @@ static int jac(N_Vector y, N_Vector f, SUNMatrix J, void* user_data,
 
   for (i = 1; i <= 8; i++)
   {
-    IJth(J, 8 + i, i)     = -1.0;
-    IJth(J, 8 + i, 8 + i) = 1.0;
+    IJth(cols, 8 + i, i)     = -1.0;
+    IJth(cols, 8 + i, 8 + i) = 1.0;
   }
 
   /*
@@ -396,8 +399,8 @@ static int jac(N_Vector y, N_Vector f, SUNMatrix J, void* user_data,
 
   for (i = 1; i <= 8; i++)
   {
-    IJth(J, 16 + i, i)      = 1.0;
-    IJth(J, 16 + i, 16 + i) = 1.0;
+    IJth(cols, 16 + i, i)      = 1.0;
+    IJth(cols, 16 + i, 16 + i) = 1.0;
   }
 
   return (0);
@@ -414,17 +417,18 @@ static void PrintOutput(N_Vector y)
   printf("     l=x+1          x         u=1-x\n");
   printf("   ----------------------------------\n");
 
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   for (i = 1; i <= NVAR; i++)
   {
 #if defined(SUNDIALS_EXTENDED_PRECISION)
-    printf(" %10.6Lg   %10.6Lg   %10.6Lg\n", Ith(y, i + NVAR), Ith(y, i),
-           Ith(y, i + 2 * NVAR));
+    printf(" %10.6Lg   %10.6Lg   %10.6Lg\n", Ith(ydata, i + NVAR), Ith(ydata, i),
+           Ith(ydata, i + 2 * NVAR));
 #elif defined(SUNDIALS_DOUBLE_PRECISION)
-    printf(" %10.6g   %10.6g   %10.6g\n", Ith(y, i + NVAR), Ith(y, i),
-           Ith(y, i + 2 * NVAR));
+    printf(" %10.6g   %10.6g   %10.6g\n", Ith(ydata, i + NVAR), Ith(ydata, i),
+           Ith(ydata, i + 2 * NVAR));
 #else
-    printf(" %10.6g   %10.6g   %10.6g\n", Ith(y, i + NVAR), Ith(y, i),
-           Ith(y, i + 2 * NVAR));
+    printf(" %10.6g   %10.6g   %10.6g\n", Ith(ydata, i + NVAR), Ith(ydata, i),
+           Ith(ydata, i + 2 * NVAR));
 #endif
   }
 }
