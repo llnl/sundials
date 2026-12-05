@@ -319,8 +319,8 @@ void set_element(N_Vector X, sunindextype i, sunscalartype val)
   x0len   = N_VGetLength(Xsub[0]);
 
   /* set i-th element of data array (in appropriate subvector) */
-  if (i < x0len) { NV_Ith_S(Xsub[0], i) = val; }
-  else { NV_Ith_S(Xsub[1], i - x0len) = val; }
+  if (i < x0len) { N_VGetArrayPointer(Xsub[0])[i] = val; }
+  else { N_VGetArrayPointer(Xsub[1])[i - x0len] = val; }
 }
 
 void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
@@ -334,8 +334,11 @@ void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
   x0len   = N_VGetLength(Xsub[0]);
 
   /* set i-th element of data array (in appropriate subvector) */
-  for (i = is; i < x0len; i++) { NV_Ith_S(Xsub[0], i) = val; }
-  for (i = x0len; i <= ie; i++) { NV_Ith_S(Xsub[1], i - x0len) = val; }
+  for (i = is; i < x0len; i++) { N_VGetArrayPointer(Xsub[0])[i] = val; }
+  for (i = x0len; i <= ie; i++)
+  {
+    N_VGetArrayPointer(Xsub[1])[i - x0len] = val;
+  }
 }
 
 sunscalartype get_element(N_Vector X, sunindextype i)
@@ -348,8 +351,8 @@ sunscalartype get_element(N_Vector X, sunindextype i)
   x0len   = N_VGetLength(Xsub[0]);
 
   /* get i-th element of data array (from appropriate subvector) */
-  if (i < x0len) { return NV_Ith_S(Xsub[0], i); }
-  else { return NV_Ith_S(Xsub[1], i - x0len); }
+  if (i < x0len) { return N_VGetArrayPointer(Xsub[0])[i]; }
+  else { return N_VGetArrayPointer(Xsub[1])[i - x0len]; }
 }
 
 double max_time(N_Vector X, double time)

@@ -44,6 +44,7 @@ struct TpetraVectorInterface : public N_VectorContent_Trilinos_
 inline Teuchos::RCP<sundials::trilinos::nvector_tpetra::TpetraVectorInterface::vector_type> N_VGetVector_Trilinos(
   N_Vector v)
 {
+  if (v == nullptr || v->content == nullptr) { return Teuchos::null; }
   sundials::trilinos::nvector_tpetra::TpetraVectorInterface* iface =
     reinterpret_cast<sundials::trilinos::nvector_tpetra::TpetraVectorInterface*>(
       v->content);

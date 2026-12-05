@@ -84,9 +84,9 @@ int main(void)
   w = N_VClone(y0);
   if (check_retval(w, "N_VClone", 0)) { return 1; }
 
-  NV_Ith_S(y0, 0)   = ZERO;
-  NV_Ith_S(ycor, 0) = ZERO;
-  NV_Ith_S(w, 0)    = ONE;
+  N_VGetArrayPointer(y0)[0]   = ZERO;
+  N_VGetArrayPointer(ycor)[0] = ZERO;
+  N_VGetArrayPointer(w)[0]    = ONE;
 
   NLS = SUNNonlinSol_Auto(y0, 0, SUNNONLINSOL_AUTO_FIXEDPOINT, sunctx);
   if (check_retval(NLS, "SUNNonlinSol_Auto", 0)) { return 1; }
@@ -281,14 +281,14 @@ static int FPFunction(N_Vector ycor, N_Vector gy, void* mem)
 {
   (void)ycor;
   (void)mem;
-  NV_Ith_S(gy, 0) = ZERO;
+  N_VGetArrayPointer(gy)[0] = ZERO;
   return 0;
 }
 
 static int Res(N_Vector ycor, N_Vector f, void* mem)
 {
   (void)mem;
-  NV_Ith_S(f, 0) = NV_Ith_S(ycor, 0) - ONE;
+  N_VGetArrayPointer(f)[0] = N_VGetArrayPointer(ycor)[0] - ONE;
   return 0;
 }
 

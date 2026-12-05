@@ -375,7 +375,7 @@ int check_ans(sunrealtype ans, N_Vector X, sunindextype local_length)
   Xsub[0] = N_VGetSubvector_MPIManyVector(X, 0);
   Xsub[1] = N_VGetSubvector_MPIManyVector(X, 1);
   x0len   = N_VGetLength(Xsub[0]);
-  x1len   = NV_LOCLENGTH_P(Xsub[1]);
+  x1len   = N_VGetLocalLength(Xsub[1]);
   x0      = N_VGetSubvectorArrayPointer_MPIManyVector(X, 0);
   x1      = N_VGetSubvectorArrayPointer_MPIManyVector(X, 1);
 
@@ -405,8 +405,8 @@ void set_element(N_Vector X, sunindextype i, sunrealtype val)
   x0len   = N_VGetLength(Xsub[0]);
 
   /* set i-th element of data array (in appropriate subvector) */
-  if (i < x0len) { NV_Ith_S(Xsub[0], i) = val; }
-  else { NV_Ith_P(Xsub[1], i - x0len) = val; }
+  if (i < x0len) { N_VGetArrayPointer(Xsub[0])[i] = val; }
+  else { N_VGetArrayPointer(Xsub[1])[i - x0len] = val; }
 }
 
 void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
@@ -420,8 +420,11 @@ void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
   x0len   = N_VGetLength(Xsub[0]);
 
   /* set i-th element of data array (in appropriate subvector) */
-  for (i = is; i < x0len; i++) { NV_Ith_S(Xsub[0], i) = val; }
-  for (i = x0len; i <= ie; i++) { NV_Ith_P(Xsub[1], i - x0len) = val; }
+  for (i = is; i < x0len; i++) { N_VGetArrayPointer(Xsub[0])[i] = val; }
+  for (i = x0len; i <= ie; i++)
+  {
+    N_VGetArrayPointer(Xsub[1])[i - x0len] = val;
+  }
 }
 
 sunrealtype get_element(N_Vector X, sunindextype i)
@@ -434,8 +437,8 @@ sunrealtype get_element(N_Vector X, sunindextype i)
   x0len   = N_VGetLength(Xsub[0]);
 
   /* get i-th element of data array (from appropriate subvector) */
-  if (i < x0len) { return NV_Ith_S(Xsub[0], i); }
-  else { return NV_Ith_P(Xsub[1], i - x0len); }
+  if (i < x0len) { return N_VGetArrayPointer(Xsub[0])[i]; }
+  else { return N_VGetArrayPointer(Xsub[1])[i - x0len]; }
 }
 
 double max_time(N_Vector X, double time)

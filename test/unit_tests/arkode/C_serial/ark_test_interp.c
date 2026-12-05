@@ -180,6 +180,20 @@ int main(int argc, char* argv[])
   /*---- Part I: Hermite interpolation module ----*/
   printf("\nHermite interpolation module tests:\n");
 
+  sunscalartype* d2yerr_data  = N_VGetArrayPointer(d2yerr);
+  sunscalartype* d2ytest_data = N_VGetArrayPointer(d2ytest);
+  sunscalartype* d3yerr_data  = N_VGetArrayPointer(d3yerr);
+  sunscalartype* d3ytest_data = N_VGetArrayPointer(d3ytest);
+  sunscalartype* d4yerr_data  = N_VGetArrayPointer(d4yerr);
+  sunscalartype* d4ytest_data = N_VGetArrayPointer(d4ytest);
+  sunscalartype* d5yerr_data  = N_VGetArrayPointer(d5yerr);
+  sunscalartype* d5ytest_data = N_VGetArrayPointer(d5ytest);
+  sunscalartype* dyerr_data   = N_VGetArrayPointer(dyerr);
+  sunscalartype* dytest_data  = N_VGetArrayPointer(dytest);
+  sunscalartype* y_data       = N_VGetArrayPointer(y);
+  sunscalartype* yerr_data    = N_VGetArrayPointer(yerr);
+  sunscalartype* ytest_data   = N_VGetArrayPointer(ytest);
+
   /* loop over dense output polynomial degrees */
   for (ideg = 0; ideg <= ARK_INTERP_MAX_DEGREE; ideg++)
   {
@@ -201,8 +215,8 @@ int main(int argc, char* argv[])
       hvals[ih] = SUN_RCONST(2.0) / pow(hbase, ih);
 
       /* Initialize y values */
-      NV_Ith_S(y, 0) = SUN_RCONST(0.0);
-      NV_Ith_S(y, 1) = SUN_RCONST(1.0);
+      y_data[0] = SUN_RCONST(0.0);
+      y_data[1] = SUN_RCONST(1.0);
 
       /* Create/initialize ARKStep module */
       arkode_mem = ARKStepCreate(NULL, f, T0, y, sunctx);
@@ -273,43 +287,33 @@ int main(int argc, char* argv[])
 
         /* set error values */
         /*   y */
-        NV_Ith_S(yerr, 0) =
-          SUNabs(SIN(SUN_RCONST(2.0) * t_test) - NV_Ith_S(ytest, 0));
-        NV_Ith_S(yerr, 1) =
-          SUNabs(COS(SUN_RCONST(3.0) * t_test) - NV_Ith_S(ytest, 1));
+        yerr_data[0] = SUNabs(SIN(SUN_RCONST(2.0) * t_test) - ytest_data[0]);
+        yerr_data[1] = SUNabs(COS(SUN_RCONST(3.0) * t_test) - ytest_data[1]);
         /*   dy */
-        NV_Ith_S(dyerr, 0) = SUNabs(
-          SUN_RCONST(2.0) * COS(SUN_RCONST(2.0) * t_test) - NV_Ith_S(dytest, 0));
-        NV_Ith_S(dyerr, 1) = SUNabs(
-          -SUN_RCONST(3.0) * SIN(SUN_RCONST(3.0) * t_test) - NV_Ith_S(dytest, 1));
+        dyerr_data[0] = SUNabs(SUN_RCONST(2.0) * COS(SUN_RCONST(2.0) * t_test) -
+                               dytest_data[0]);
+        dyerr_data[1] = SUNabs(
+          -SUN_RCONST(3.0) * SIN(SUN_RCONST(3.0) * t_test) - dytest_data[1]);
         /*   d2y */
-        NV_Ith_S(d2yerr,
-                 0) = SUNabs(-SUN_RCONST(4.0) * SIN(SUN_RCONST(2.0) * t_test) -
-                             NV_Ith_S(d2ytest, 0));
-        NV_Ith_S(d2yerr,
-                 1) = SUNabs(-SUN_RCONST(9.0) * COS(SUN_RCONST(3.0) * t_test) -
-                             NV_Ith_S(d2ytest, 1));
+        d2yerr_data[0] = SUNabs(
+          -SUN_RCONST(4.0) * SIN(SUN_RCONST(2.0) * t_test) - d2ytest_data[0]);
+        d2yerr_data[1] = SUNabs(
+          -SUN_RCONST(9.0) * COS(SUN_RCONST(3.0) * t_test) - d2ytest_data[1]);
         /*   d3y */
-        NV_Ith_S(d3yerr,
-                 0) = SUNabs(-SUN_RCONST(8.0) * COS(SUN_RCONST(2.0) * t_test) -
-                             NV_Ith_S(d3ytest, 0));
-        NV_Ith_S(d3yerr,
-                 1) = SUNabs(SUN_RCONST(27.0) * SIN(SUN_RCONST(3.0) * t_test) -
-                             NV_Ith_S(d3ytest, 1));
+        d3yerr_data[0] = SUNabs(
+          -SUN_RCONST(8.0) * COS(SUN_RCONST(2.0) * t_test) - d3ytest_data[0]);
+        d3yerr_data[1] = SUNabs(
+          SUN_RCONST(27.0) * SIN(SUN_RCONST(3.0) * t_test) - d3ytest_data[1]);
         /*   d4y */
-        NV_Ith_S(d4yerr,
-                 0) = SUNabs(SUN_RCONST(16.0) * SIN(SUN_RCONST(2.0) * t_test) -
-                             NV_Ith_S(d4ytest, 0));
-        NV_Ith_S(d4yerr,
-                 1) = SUNabs(SUN_RCONST(81.0) * COS(SUN_RCONST(3.0) * t_test) -
-                             NV_Ith_S(d4ytest, 1));
+        d4yerr_data[0] = SUNabs(
+          SUN_RCONST(16.0) * SIN(SUN_RCONST(2.0) * t_test) - d4ytest_data[0]);
+        d4yerr_data[1] = SUNabs(
+          SUN_RCONST(81.0) * COS(SUN_RCONST(3.0) * t_test) - d4ytest_data[1]);
         /*   d5y */
-        NV_Ith_S(d5yerr,
-                 0) = SUNabs(SUN_RCONST(32.0) * COS(SUN_RCONST(2.0) * t_test) -
-                             NV_Ith_S(d5ytest, 0));
-        NV_Ith_S(d5yerr, 1) =
-          SUNabs(-SUN_RCONST(243.0) * SIN(SUN_RCONST(3.0) * t_test) -
-                 NV_Ith_S(d5ytest, 1));
+        d5yerr_data[0] = SUNabs(
+          SUN_RCONST(32.0) * COS(SUN_RCONST(2.0) * t_test) - d5ytest_data[0]);
+        d5yerr_data[1] = SUNabs(
+          -SUN_RCONST(243.0) * SIN(SUN_RCONST(3.0) * t_test) - d5ytest_data[1]);
 
         /* compute error norms (2-norm per test, max-norm over interval) */
         yerrs[ih]   = SUNMAX(yerrs[ih], SQRT(N_VDotProd(yerr, yerr)));
@@ -439,8 +443,8 @@ int main(int argc, char* argv[])
       hvals[ih] = SUN_RCONST(2.0) / pow(hbase, ih);
 
       /* Initialize y values */
-      NV_Ith_S(y, 0) = SUN_RCONST(0.0);
-      NV_Ith_S(y, 1) = SUN_RCONST(1.0);
+      y_data[0] = SUN_RCONST(0.0);
+      y_data[1] = SUN_RCONST(1.0);
 
       /* Create/initialize ARKStep module */
       arkode_mem = ARKStepCreate(NULL, f, T0, y, sunctx);
@@ -504,22 +508,18 @@ int main(int argc, char* argv[])
 
         /* set error values */
         /*   y */
-        NV_Ith_S(yerr, 0) =
-          SUNabs(SIN(SUN_RCONST(2.0) * t_test) - NV_Ith_S(ytest, 0));
-        NV_Ith_S(yerr, 1) =
-          SUNabs(COS(SUN_RCONST(3.0) * t_test) - NV_Ith_S(ytest, 1));
+        yerr_data[0] = SUNabs(SIN(SUN_RCONST(2.0) * t_test) - ytest_data[0]);
+        yerr_data[1] = SUNabs(COS(SUN_RCONST(3.0) * t_test) - ytest_data[1]);
         /*   dy */
-        NV_Ith_S(dyerr, 0) = SUNabs(
-          SUN_RCONST(2.0) * COS(SUN_RCONST(2.0) * t_test) - NV_Ith_S(dytest, 0));
-        NV_Ith_S(dyerr, 1) = SUNabs(
-          -SUN_RCONST(3.0) * SIN(SUN_RCONST(3.0) * t_test) - NV_Ith_S(dytest, 1));
+        dyerr_data[0] = SUNabs(SUN_RCONST(2.0) * COS(SUN_RCONST(2.0) * t_test) -
+                               dytest_data[0]);
+        dyerr_data[1] = SUNabs(
+          -SUN_RCONST(3.0) * SIN(SUN_RCONST(3.0) * t_test) - dytest_data[1]);
         /*   d2y */
-        NV_Ith_S(d2yerr,
-                 0) = SUNabs(-SUN_RCONST(4.0) * SIN(SUN_RCONST(2.0) * t_test) -
-                             NV_Ith_S(d2ytest, 0));
-        NV_Ith_S(d2yerr,
-                 1) = SUNabs(-SUN_RCONST(9.0) * COS(SUN_RCONST(3.0) * t_test) -
-                             NV_Ith_S(d2ytest, 1));
+        d2yerr_data[0] = SUNabs(
+          -SUN_RCONST(4.0) * SIN(SUN_RCONST(2.0) * t_test) - d2ytest_data[0]);
+        d2yerr_data[1] = SUNabs(
+          -SUN_RCONST(9.0) * COS(SUN_RCONST(3.0) * t_test) - d2ytest_data[1]);
 
         /* compute error norms (2-norm per test, max-norm over interval) */
         yerrs[ih]   = SUNMAX(yerrs[ih], SQRT(N_VDotProd(yerr, yerr)));
@@ -652,12 +652,16 @@ int main(int argc, char* argv[])
 static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   sunrealtype* lambda = (sunrealtype*)user_data;
-  NV_Ith_S(ydot, 0) = (*lambda) * (NV_Ith_S(y, 0) - SIN(SUN_RCONST(2.0) * t)) +
-                      NV_Ith_S(y, 1) - COS(SUN_RCONST(3.0) * t) +
-                      SUN_RCONST(2.0) * COS(SUN_RCONST(2.0) * t);
-  NV_Ith_S(ydot, 1) = NV_Ith_S(y, 0) - NV_Ith_S(y, 1) -
-                      SIN(SUN_RCONST(2.0) * t) + COS(SUN_RCONST(3.0) * t) -
-                      SUN_RCONST(3.0) * SIN(SUN_RCONST(3.0) * t);
+
+  sunscalartype* y_data    = N_VGetArrayPointer(y);
+  sunscalartype* ydot_data = N_VGetArrayPointer(ydot);
+
+  ydot_data[0] = (*lambda) * (y_data[0] - SIN(SUN_RCONST(2.0) * t)) +
+                 y_data[1] - COS(SUN_RCONST(3.0) * t) +
+                 SUN_RCONST(2.0) * COS(SUN_RCONST(2.0) * t);
+  ydot_data[1] = y_data[0] - y_data[1] - SIN(SUN_RCONST(2.0) * t) +
+                 COS(SUN_RCONST(3.0) * t) -
+                 SUN_RCONST(3.0) * SIN(SUN_RCONST(3.0) * t);
   return 0; /* Return with success */
 }
 

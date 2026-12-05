@@ -396,10 +396,13 @@ int main(int argc, char* argv[])
 static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   sunrealtype* rdata = (sunrealtype*)user_data; // cast user_data to sunrealtype
-  sunrealtype lam    = rdata[0];       // set shortcut for stiffness parameter
-  sunscalartype y0   = NV_Ith_S(y, 0); // access current solution values
-  sunscalartype y1   = NV_Ith_S(y, 1);
-  sunscalartype y2   = NV_Ith_S(y, 2);
+  sunrealtype lam    = rdata[0]; // set shortcut for stiffness parameter
+
+  sunscalartype* y_data = N_VGetArrayPointer(y);
+
+  sunscalartype y0 = y_data[0]; // access current solution values
+  sunscalartype y1 = y_data[1];
+  sunscalartype y2 = y_data[2];
   sunscalartype yd0, yd1, yd2;
 
   // fill in the RHS function: f(t,y) = V*D*Vi*y
@@ -416,9 +419,12 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
         SUN_RCONST(1.0) * y2; // yd = V*y
   yd1 = -SUN_RCONST(1.0) * y0 + SUN_RCONST(2.0) * y1 + SUN_RCONST(1.0) * y2;
   yd2 = SUN_RCONST(0.0) * y0 - SUN_RCONST(1.0) * y1 + SUN_RCONST(2.0) * y2;
-  NV_Ith_S(ydot, 0) = yd0;
-  NV_Ith_S(ydot, 1) = yd1;
-  NV_Ith_S(ydot, 2) = yd2;
+
+  sunscalartype* ydot_data = N_VGetArrayPointer(ydot);
+
+  ydot_data[0] = yd0;
+  ydot_data[1] = yd1;
+  ydot_data[2] = yd2;
 
   return 0; // Return with success
 }
@@ -445,33 +451,39 @@ static int Jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   SUNMatZero(D); // (not technically required)
   SUNMatZero(Vi);
 
+  sunscalartype** V_cols = SUNDenseMatrix_Cols(V);
+
   // Fill in temporary matrices:
   //    V = [1 -1 1; -1 2 1; 0 -1 2]
-  SM_ELEMENT_D(V, 0, 0) = SUN_RCONST(1.0);
-  SM_ELEMENT_D(V, 0, 1) = -SUN_RCONST(1.0);
-  SM_ELEMENT_D(V, 0, 2) = SUN_RCONST(1.0);
-  SM_ELEMENT_D(V, 1, 0) = -SUN_RCONST(1.0);
-  SM_ELEMENT_D(V, 1, 1) = SUN_RCONST(2.0);
-  SM_ELEMENT_D(V, 1, 2) = SUN_RCONST(1.0);
-  SM_ELEMENT_D(V, 2, 0) = SUN_RCONST(0.0);
-  SM_ELEMENT_D(V, 2, 1) = -SUN_RCONST(1.0);
-  SM_ELEMENT_D(V, 2, 2) = SUN_RCONST(2.0);
+  V_cols[0][0] = SUN_RCONST(1.0);
+  V_cols[1][0] = -SUN_RCONST(1.0);
+  V_cols[2][0] = SUN_RCONST(1.0);
+  V_cols[0][1] = -SUN_RCONST(1.0);
+  V_cols[1][1] = SUN_RCONST(2.0);
+  V_cols[2][1] = SUN_RCONST(1.0);
+  V_cols[0][2] = SUN_RCONST(0.0);
+  V_cols[1][2] = -SUN_RCONST(1.0);
+  V_cols[2][2] = SUN_RCONST(2.0);
+
+  sunscalartype** Vi_cols = SUNDenseMatrix_Cols(Vi);
 
   //    Vi = 0.25*[5 1 -3; 2 2 -2; 1 1 1]
-  SM_ELEMENT_D(Vi, 0, 0) = SUN_RCONST(0.25) * SUN_RCONST(5.0);
-  SM_ELEMENT_D(Vi, 0, 1) = SUN_RCONST(0.25) * SUN_RCONST(1.0);
-  SM_ELEMENT_D(Vi, 0, 2) = -SUN_RCONST(0.25) * SUN_RCONST(3.0);
-  SM_ELEMENT_D(Vi, 1, 0) = SUN_RCONST(0.25) * SUN_RCONST(2.0);
-  SM_ELEMENT_D(Vi, 1, 1) = SUN_RCONST(0.25) * SUN_RCONST(2.0);
-  SM_ELEMENT_D(Vi, 1, 2) = -SUN_RCONST(0.25) * SUN_RCONST(2.0);
-  SM_ELEMENT_D(Vi, 2, 0) = SUN_RCONST(0.25) * SUN_RCONST(1.0);
-  SM_ELEMENT_D(Vi, 2, 1) = SUN_RCONST(0.25) * SUN_RCONST(1.0);
-  SM_ELEMENT_D(Vi, 2, 2) = SUN_RCONST(0.25) * SUN_RCONST(1.0);
+  Vi_cols[0][0] = SUN_RCONST(0.25) * SUN_RCONST(5.0);
+  Vi_cols[1][0] = SUN_RCONST(0.25) * SUN_RCONST(1.0);
+  Vi_cols[2][0] = -SUN_RCONST(0.25) * SUN_RCONST(3.0);
+  Vi_cols[0][1] = SUN_RCONST(0.25) * SUN_RCONST(2.0);
+  Vi_cols[1][1] = SUN_RCONST(0.25) * SUN_RCONST(2.0);
+  Vi_cols[2][1] = -SUN_RCONST(0.25) * SUN_RCONST(2.0);
+  Vi_cols[0][2] = SUN_RCONST(0.25) * SUN_RCONST(1.0);
+  Vi_cols[1][2] = SUN_RCONST(0.25) * SUN_RCONST(1.0);
+  Vi_cols[2][2] = SUN_RCONST(0.25) * SUN_RCONST(1.0);
+
+  sunscalartype** D_cols = SUNDenseMatrix_Cols(D);
 
   //    D = [-0.5 0 0; 0 -0.1 0; 0 0 lam]
-  SM_ELEMENT_D(D, 0, 0) = -SUN_RCONST(0.5);
-  SM_ELEMENT_D(D, 1, 1) = -SUN_RCONST(0.1);
-  SM_ELEMENT_D(D, 2, 2) = lam;
+  D_cols[0][0] = -SUN_RCONST(0.5);
+  D_cols[1][1] = -SUN_RCONST(0.1);
+  D_cols[2][2] = lam;
 
   // Compute J = V*D*Vi
   if (dense_MM(D, Vi, J) != 0)
