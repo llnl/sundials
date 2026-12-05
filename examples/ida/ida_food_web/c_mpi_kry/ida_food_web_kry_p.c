@@ -163,7 +163,7 @@
    IJ_Vptr(vv,i,j) returns a pointer to the location in vv corresponding to
    species index is = 0, x-index ix = i, and y-index jy = j.                */
 
-#define IJ_Vptr(vv, i, j) (&NV_Ith_P(vv, (i) * NUM_SPECIES + (j) * NSMXSUB))
+#define IJ_Vptr(data, i, j) ((data) + (i) * NUM_SPECIES + (j) * NSMXSUB)
 
 /* Type: UserData.  Contains problem constants, preconditioner data, etc. */
 
@@ -210,10 +210,10 @@ static void BRecvWait(MPI_Request request[], int ixsub, int jysub, int dsizex,
 static int reslocal(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector res,
                     void* user_data);
 
-static void WebRates(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
-                     sunrealtype* ratesxy, UserData webdata);
+static void WebRates(sunrealtype xx, sunrealtype yy, sunscalartype* cxy,
+                     sunscalartype* ratesxy, UserData webdata);
 
-static sunrealtype dotprod(int size, sunrealtype* x1, sunrealtype* x2);
+static sunrealtype dotprod(int size, sunscalartype* x1, sunrealtype* x2);
 
 /* Prototypes for private Helper Functions. */
 
@@ -576,7 +576,11 @@ static void SetInitialProfiles(N_Vector cc, N_Vector cp, N_Vector id,
                                N_Vector res, UserData webdata)
 {
   int ixsub, jysub, mxsub, mysub, np, ix, jy, is;
-  sunrealtype *cxy, *idxy, *cpxy, dx, dy, xx, yy, xyfactor;
+  sunrealtype dx, dy, xx, yy, xyfactor;
+  sunscalartype *cxy, *idxy, *cpxy;
+  sunscalartype* ccdata = N_VGetArrayPointer(cc);
+  sunscalartype* cpdata = N_VGetArrayPointer(cp);
+  sunscalartype* iddata = N_VGetArrayPointer(id);
 
   ixsub = webdata->ixsub;
   jysub = webdata->jysub;
@@ -596,8 +600,8 @@ static void SetInitialProfiles(N_Vector cc, N_Vector cp, N_Vector id,
       xyfactor = SUN_RCONST(16.0) * xx * (ONE - xx) * yy * (ONE - yy);
       xyfactor *= xyfactor;
 
-      cxy  = IJ_Vptr(cc, ix, jy);
-      idxy = IJ_Vptr(id, ix, jy);
+      cxy  = IJ_Vptr(ccdata, ix, jy);
+      idxy = IJ_Vptr(iddata, ix, jy);
       for (is = 0; is < NUM_SPECIES; is++)
       {
         if (is < np)
@@ -624,7 +628,7 @@ static void SetInitialProfiles(N_Vector cc, N_Vector cp, N_Vector id,
   {
     for (ix = 0; ix < mxsub; ix++)
     {
-      cpxy = IJ_Vptr(cp, ix, jy);
+      cpxy = IJ_Vptr(cpdata, ix, jy);
       for (is = np; is < NUM_SPECIES; is++) { cpxy[is] = ZERO; }
     }
   }
@@ -674,7 +678,8 @@ static void PrintOutput(void* ida_mem, N_Vector cc, sunrealtype tt,
                         UserData webdata, MPI_Comm comm)
 {
   MPI_Status status;
-  sunrealtype *cdata, clast[2], hused;
+  sunrealtype clast[2], hused;
+  sunscalartype* cdata;
   long int nst;
   int i, kused, retval, thispe, npelast, ilast;
   ;
@@ -871,7 +876,8 @@ static int resweb(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector res,
 static int rescomm(N_Vector cc, N_Vector cp, void* user_data)
 {
   UserData webdata;
-  sunrealtype *cdata, *cext, buffer[2 * NUM_SPECIES * MYSUB];
+  sunscalartype* cdata;
+  sunrealtype *cext, buffer[2 * NUM_SPECIES * MYSUB];
   int thispe, ixsub, jysub, nsmxsub, nsmysub;
   MPI_Comm comm;
   MPI_Request request[4];
@@ -1101,7 +1107,8 @@ static void BRecvWait(MPI_Request request[], int ixsub, int jysub, int dsizex,
 static int reslocal(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector res,
                     void* user_data)
 {
-  sunrealtype *cdata, *ratesxy, *cpxy, *resxy, xx, yy, dcyli, dcyui, dcxli, dcxui;
+  sunscalartype *cdata, *ratesxy, *cpxy, *resxy;
+  sunrealtype xx, yy, dcyli, dcyui, dcxli, dcxui;
   int ix, jy, is, i, locc, ylocce, locce;
   UserData webdata;
 
@@ -1109,6 +1116,9 @@ static int reslocal(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector res,
 
   /* Get data pointers, subgrid data, array sizes, work array cext. */
   cdata = N_VGetArrayPointer(cc);
+  sunscalartype* ratesdata = N_VGetArrayPointer(rates);
+  sunscalartype* resdata = N_VGetArrayPointer(res);
+  sunscalartype* cpdata = N_VGetArrayPointer(cp);
 
   /* Copy local segment of cc vector into the working extended array cext. */
   locc  = 0;
@@ -1174,11 +1184,11 @@ static int reslocal(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector res,
       locce = ylocce + (ix + 1) * NUM_SPECIES;
       xx    = (ix + ixsub * mxsub) * dx;
 
-      ratesxy = IJ_Vptr(rates, ix, jy);
+      ratesxy = IJ_Vptr(ratesdata, ix, jy);
       WebRates(xx, yy, &(cext[locce]), ratesxy, webdata);
 
-      resxy = IJ_Vptr(res, ix, jy);
-      cpxy  = IJ_Vptr(cp, ix, jy);
+      resxy = IJ_Vptr(resdata, ix, jy);
+      cpxy  = IJ_Vptr(cpdata, ix, jy);
 
       for (is = 0; is < NUM_SPECIES; is++)
       {
@@ -1206,8 +1216,8 @@ static int reslocal(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector res,
  * At a given (x,y), evaluate the array of ns reaction terms R.
  */
 
-static void WebRates(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
-                     sunrealtype* ratesxy, UserData webdata)
+static void WebRates(sunrealtype xx, sunrealtype yy, sunscalartype* cxy,
+                     sunscalartype* ratesxy, UserData webdata)
 {
   int is;
   sunrealtype fac;
@@ -1229,10 +1239,11 @@ static void WebRates(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
  * dotprod: dot product routine for sunrealtype arrays, for use by WebRates.
  */
 
-static sunrealtype dotprod(int size, sunrealtype* x1, sunrealtype* x2)
+static sunrealtype dotprod(int size, sunscalartype* x1, sunrealtype* x2)
 {
   int i;
-  sunrealtype *xx1, *xx2, temp = ZERO;
+  sunscalartype* xx1;
+  sunrealtype *xx2, temp = ZERO;
 
   xx1 = x1;
   xx2 = x2;
@@ -1255,8 +1266,10 @@ static int Precondbd(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector rr,
   int retval, thispe;
   sunindextype ret;
   sunrealtype uround;
-  sunrealtype xx, yy, *cxy, *ewtxy, cctemp, **Pxy, *ratesxy, *Pxycol, *cpxy;
-  sunrealtype inc, sqru, fac, perturb_rates[NUM_SPECIES];
+  sunrealtype xx, yy, cctemp, **Pxy, *Pxycol;
+  sunscalartype *cxy, *ewtxy, *ratesxy, *cpxy;
+  sunrealtype inc, sqru, fac;
+  sunscalartype perturb_rates[NUM_SPECIES];
   int is, js, ix, jy;
   UserData webdata;
   void* ida_mem;
@@ -1274,6 +1287,10 @@ static int Precondbd(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector rr,
   check_retval(&retval, "IDAGetErrWeights", 1, thispe);
   retval = IDAGetCurrentStep(ida_mem, &hh);
   check_retval(&retval, "IDAGetCurrentStep", 1, thispe);
+  sunscalartype* ccdata = N_VGetArrayPointer(cc);
+  sunscalartype* cpdata = N_VGetArrayPointer(cp);
+  sunscalartype* ewtdata = N_VGetArrayPointer(ewt);
+  sunscalartype* ratesdata = N_VGetArrayPointer(rates);
 
   for (jy = 0; jy < mysub; jy++)
   {
@@ -1283,10 +1300,10 @@ static int Precondbd(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector rr,
     {
       xx      = (ix + ixsub * mxsub) * dx;
       Pxy     = (webdata->PP)[ix][jy];
-      cxy     = IJ_Vptr(cc, ix, jy);
-      cpxy    = IJ_Vptr(cp, ix, jy);
-      ewtxy   = IJ_Vptr(ewt, ix, jy);
-      ratesxy = IJ_Vptr(rates, ix, jy);
+      cxy     = IJ_Vptr(ccdata, ix, jy);
+      cpxy    = IJ_Vptr(cpdata, ix, jy);
+      ewtxy   = IJ_Vptr(ewtdata, ix, jy);
+      ratesxy = IJ_Vptr(ratesdata, ix, jy);
 
       for (js = 0; js < ns; js++)
       {
@@ -1332,13 +1349,15 @@ static int PSolvebd(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector rr,
                     N_Vector rvec, N_Vector zvec, sunrealtype cj,
                     sunrealtype delta, void* user_data)
 {
-  sunrealtype **Pxy, *zxy;
+  sunrealtype** Pxy;
+  sunscalartype* zxy;
   sunindextype *pivot, ix, jy;
   UserData webdata;
 
   webdata = (UserData)user_data;
 
   N_VScale(ONE, rvec, zvec);
+  sunscalartype* zdata = N_VGetArrayPointer(zvec);
 
   /* Loop through subgrid and apply preconditioner factors at each point. */
   for (ix = 0; ix < mxsub; ix++)
@@ -1348,7 +1367,7 @@ static int PSolvebd(sunrealtype tt, N_Vector cc, N_Vector cp, N_Vector rr,
       /* For grid point (ix,jy), do backsolve on local vector.
          zxy is the address of the local portion of zvec, and
          Pxy is the address of the corresponding block of PP.  */
-      zxy   = IJ_Vptr(zvec, ix, jy);
+      zxy   = IJ_Vptr(zdata, ix, jy);
       Pxy   = (webdata->PP)[ix][jy];
       pivot = (webdata->pivot)[ix][jy];
       SUNDlsMat_denseGETRS(Pxy, ns, pivot, zxy);

@@ -95,7 +95,7 @@
  * species index is = 0, x-index ix = i, and y-index jy = j.
  */
 
-#define IJ_Vptr(vv, i, j) (&NV_Ith_P(vv, (i) * NUM_SPECIES + (j) * NSMXSUB))
+#define IJ_Vptr(data, i, j) ((data) + (i) * NUM_SPECIES + (j) * NSMXSUB)
 
 /* Type: UserData.  Contains problem constants, preconditioner data, etc. */
 typedef struct
@@ -393,7 +393,10 @@ static void SetInitialProfiles(N_Vector uv, N_Vector uvp, N_Vector id,
                                N_Vector resid, UserData data)
 {
   int ixsub, jysub, mxsub, mysub, ix, jy;
-  sunrealtype *idxy, dx, dy, x, y, *uvxy, *uvxy1, L, npex, npey;
+  sunrealtype dx, dy, x, y, L, npex, npey;
+  sunscalartype *idxy, *uvxy, *uvxy1;
+  sunscalartype* uvdata = N_VGetArrayPointer(uv);
+  sunscalartype* iddata = N_VGetArrayPointer(id);
 
   ixsub = data->ixsub;
   jysub = data->jysub;
@@ -412,7 +415,7 @@ static void SetInitialProfiles(N_Vector uv, N_Vector uvp, N_Vector id,
     for (ix = 0; ix < mxsub; ix++)
     {
       x    = (ix + ixsub * mxsub) * dx;
-      uvxy = IJ_Vptr(uv, ix, jy);
+      uvxy = IJ_Vptr(uvdata, ix, jy);
 
       uvxy[0] = SUN_RCONST(1.0) - HALF * cos(PI * y / L);
       uvxy[1] = SUN_RCONST(3.5) - SUN_RCONST(2.5) * cos(PI * x / L);
@@ -425,11 +428,11 @@ static void SetInitialProfiles(N_Vector uv, N_Vector uvp, N_Vector id,
   {
     for (ix = 0; ix < mxsub; ix++)
     {
-      idxy    = IJ_Vptr(id, ix, 0);
+      idxy    = IJ_Vptr(iddata, ix, 0);
       idxy[0] = idxy[1] = ZERO;
 
-      uvxy    = IJ_Vptr(uv, ix, 0);
-      uvxy1   = IJ_Vptr(uv, ix, 1);
+      uvxy    = IJ_Vptr(uvdata, ix, 0);
+      uvxy1   = IJ_Vptr(uvdata, ix, 1);
       uvxy[0] = uvxy1[0];
       uvxy[1] = uvxy1[1];
     }
@@ -439,11 +442,11 @@ static void SetInitialProfiles(N_Vector uv, N_Vector uvp, N_Vector id,
   {
     for (jy = 0; jy < mysub; jy++)
     {
-      idxy    = IJ_Vptr(id, mxsub - 1, jy);
+      idxy    = IJ_Vptr(iddata, mxsub - 1, jy);
       idxy[0] = idxy[1] = ZERO;
 
-      uvxy    = IJ_Vptr(uv, mxsub - 1, jy);
-      uvxy1   = IJ_Vptr(uv, mxsub - 2, jy);
+      uvxy    = IJ_Vptr(uvdata, mxsub - 1, jy);
+      uvxy1   = IJ_Vptr(uvdata, mxsub - 2, jy);
       uvxy[0] = uvxy1[0];
       uvxy[1] = uvxy1[1];
     }
@@ -453,11 +456,11 @@ static void SetInitialProfiles(N_Vector uv, N_Vector uvp, N_Vector id,
   {
     for (jy = 0; jy < mysub; jy++)
     {
-      idxy    = IJ_Vptr(id, 0, jy);
+      idxy    = IJ_Vptr(iddata, 0, jy);
       idxy[0] = idxy[1] = ZERO;
 
-      uvxy    = IJ_Vptr(uv, 0, jy);
-      uvxy1   = IJ_Vptr(uv, 1, jy);
+      uvxy    = IJ_Vptr(uvdata, 0, jy);
+      uvxy1   = IJ_Vptr(uvdata, 1, jy);
       uvxy[0] = uvxy1[0];
       uvxy[1] = uvxy1[1];
     }
@@ -467,11 +470,11 @@ static void SetInitialProfiles(N_Vector uv, N_Vector uvp, N_Vector id,
   {
     for (ix = 0; ix < mxsub; ix++)
     {
-      idxy    = IJ_Vptr(id, ix, jysub);
+      idxy    = IJ_Vptr(iddata, ix, jysub);
       idxy[0] = idxy[1] = ZERO;
 
-      uvxy    = IJ_Vptr(uv, ix, mysub - 1);
-      uvxy1   = IJ_Vptr(uv, ix, mysub - 2);
+      uvxy    = IJ_Vptr(uvdata, ix, mysub - 1);
+      uvxy1   = IJ_Vptr(uvdata, ix, mysub - 2);
       uvxy[0] = uvxy1[0];
       uvxy[1] = uvxy1[1];
     }
@@ -528,7 +531,8 @@ static void PrintOutput(void* ida_mem, N_Vector uv, sunrealtype tt,
                         UserData data, MPI_Comm comm)
 {
   MPI_Status status;
-  sunrealtype *cdata, clast[2], hused;
+  sunrealtype clast[2], hused;
+  sunscalartype* cdata;
   long int nst;
   int i, kused, retval, thispe, npelast, ilast;
   ;
@@ -596,8 +600,9 @@ static void PrintOutput(void* ida_mem, N_Vector uv, sunrealtype tt,
 static void PrintSol(void* ida_mem, N_Vector uv, N_Vector uvp, UserData data,
                      MPI_Comm comm)
 {
+  sunscalartype* uvdata = N_VGetArrayPointer(uv);
   FILE* fout;
-  sunrealtype* uvxy;
+  sunscalartype* uvxy;
   int ix, jy, mxsub, mysub, thispe;
   char szFilename[128];
 
@@ -618,7 +623,7 @@ static void PrintSol(void* ida_mem, N_Vector uv, N_Vector uvp, UserData data,
   {
     for (ix = 0; ix < mxsub; ix++)
     {
-      uvxy = IJ_Vptr(uv, ix, jy);
+      uvxy = IJ_Vptr(uvdata, ix, jy);
 #if defined(SUNDIALS_EXTENDED_PRECISION)
       fprintf(fout, "%Lg\n%Lg\n", uvxy[0], uvxy[1]);
 #else
@@ -771,7 +776,8 @@ static int rescomm(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
                    N_Vector uvp, void* user_data)
 {
   UserData data;
-  sunrealtype *cdata, *gridext, buffer[2 * NUM_SPECIES * MYSUB];
+  sunscalartype* cdata;
+  sunrealtype *gridext, buffer[2 * NUM_SPECIES * MYSUB];
   int thispe, ixsub, jysub, nsmxsub, nsmysub;
   MPI_Comm comm;
   MPI_Request request[4];
@@ -1000,8 +1006,8 @@ static void BSend(MPI_Comm comm, int my_pe, int ixsub, int jysub, int dsizex,
 static int reslocal(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
                     N_Vector uvp, N_Vector rr, void* user_data)
 {
-  sunrealtype *uvdata, *uvpxy, *resxy, xx, yy, dcyli, dcyui, dcxli, dcxui, dx2,
-    dy2;
+  sunscalartype *uvdata, *uvpxy, *resxy;
+  sunrealtype xx, yy, dcyli, dcyui, dcxli, dcxui, dx2, dy2;
   int ixend, ixstart, jystart, jyend;
   int ix, jy, is, i, locc, ylocce, locce;
   sunrealtype rates[2];
@@ -1011,6 +1017,9 @@ static int reslocal(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
 
   /* Get data pointers, subgrid data, array sizes, work array cext. */
   uvdata = N_VGetArrayPointer(uv);
+
+  sunscalartype* rrdata = N_VGetArrayPointer(rr);
+  sunscalartype* uvpdata = N_VGetArrayPointer(uvp);
 
   dx2 = dx * dx;
   dy2 = dy * dy;
@@ -1094,8 +1103,8 @@ static int reslocal(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
 
       ReactRates(xx, yy, &(gridext[locce]), rates, data);
 
-      resxy = IJ_Vptr(rr, ix, jy);
-      uvpxy = IJ_Vptr(uvp, ix, jy);
+      resxy = IJ_Vptr(rrdata, ix, jy);
+      uvpxy = IJ_Vptr(uvpdata, ix, jy);
 
       for (is = 0; is < NUM_SPECIES; is++)
       {
@@ -1118,7 +1127,7 @@ static int reslocal(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
     for (ix = 0; ix < mxsub; ix++)
     {
       locce = nsmxsub2 + NUM_SPECIES * (ix + 1);
-      resxy = IJ_Vptr(rr, ix, 0);
+      resxy = IJ_Vptr(rrdata, ix, 0);
 
       for (is = 0; is < NUM_SPECIES; is++)
       {
@@ -1132,7 +1141,7 @@ static int reslocal(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
     for (jy = 0; jy < mysub; jy++)
     {
       locce = (jy + 1) * nsmxsub2 + nsmxsub2 - NUM_SPECIES;
-      resxy = IJ_Vptr(rr, mxsub - 1, jy);
+      resxy = IJ_Vptr(rrdata, mxsub - 1, jy);
 
       for (is = 0; is < NUM_SPECIES; is++)
       {
@@ -1146,7 +1155,7 @@ static int reslocal(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
     for (jy = 0; jy < mysub; jy++)
     {
       locce = (jy + 1) * nsmxsub2 + NUM_SPECIES;
-      resxy = IJ_Vptr(rr, 0, jy);
+      resxy = IJ_Vptr(rrdata, 0, jy);
 
       for (is = 0; is < NUM_SPECIES; is++)
       {
@@ -1160,7 +1169,7 @@ static int reslocal(sunindextype Nlocal, sunrealtype tt, N_Vector uv,
     for (ix = 0; ix < mxsub; ix++)
     {
       locce = nsmxsub2 * mysub + (ix + 1) * NUM_SPECIES;
-      resxy = IJ_Vptr(rr, ix, mysub - 1);
+      resxy = IJ_Vptr(rrdata, ix, mysub - 1);
 
       for (is = 0; is < NUM_SPECIES; is++)
       {

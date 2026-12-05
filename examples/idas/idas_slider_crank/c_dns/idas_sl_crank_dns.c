@@ -40,7 +40,7 @@
 #include <sunlinsol/sunlinsol_dense.h> /* access to dense SUNLinearSolver      */
 #include <sunmatrix/sunmatrix_dense.h> /* access to dense SUNMatrix            */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component i= 1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i-th vector component i= 1..NEQ */
 
 /* Problem Constants */
 
@@ -129,10 +129,11 @@ int main(void)
   data->F         = 1.0; /* external constant force */
 
   N_VConst(ONE, id);
-  NV_Ith_S(id, 9) = ZERO;
-  NV_Ith_S(id, 8) = ZERO;
-  NV_Ith_S(id, 7) = ZERO;
-  NV_Ith_S(id, 6) = ZERO;
+  sunscalartype* iddata = N_VGetArrayPointer(id);
+  iddata[9] = ZERO;
+  iddata[8] = ZERO;
+  iddata[7] = ZERO;
+  iddata[6] = ZERO;
 
   /* Consistent IC*/
   setIC(yy, yp, data);
@@ -232,15 +233,17 @@ static void setIC(N_Vector yy, N_Vector yp, UserData data)
   p = asin(-a);
   x = cos(p);
 
-  NV_Ith_S(yy, 0) = q;
-  NV_Ith_S(yy, 1) = x;
-  NV_Ith_S(yy, 2) = p;
+  sunscalartype* ydata = N_VGetArrayPointer(yy);
+  sunscalartype* ypdata = N_VGetArrayPointer(yp);
+  ydata[0] = q;
+  ydata[1] = x;
+  ydata[2] = p;
 
   force(yy, Q, data);
 
-  NV_Ith_S(yp, 3) = Q[0] / J1;
-  NV_Ith_S(yp, 4) = Q[1] / m2;
-  NV_Ith_S(yp, 5) = Q[2] / J2;
+  ypdata[3] = Q[0] / J1;
+  ypdata[4] = Q[1] / m2;
+  ypdata[5] = Q[2] / J2;
 }
 
 static void force(N_Vector yy, sunrealtype* Q, UserData data)
@@ -258,13 +261,14 @@ static void force(N_Vector yy, sunrealtype* Q, UserData data)
   l0 = data->l0;
   F  = data->F;
 
-  q = NV_Ith_S(yy, 0);
-  x = NV_Ith_S(yy, 1);
-  p = NV_Ith_S(yy, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(yy);
+  q = ydata[0];
+  x = ydata[1];
+  p = ydata[2];
 
-  qd = NV_Ith_S(yy, 3);
-  xd = NV_Ith_S(yy, 4);
-  pd = NV_Ith_S(yy, 5);
+  qd = ydata[3];
+  xd = ydata[4];
+  pd = ydata[5];
 
   s1  = sin(q);
   c1  = cos(q);

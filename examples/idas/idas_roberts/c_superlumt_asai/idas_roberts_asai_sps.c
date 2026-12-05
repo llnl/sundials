@@ -63,7 +63,7 @@
 
 /* Accessor macros */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component i= 1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i-th vector component i= 1..NEQ */
 
 /* Problem Constants */
 
@@ -623,6 +623,8 @@ static int rhsQ(sunrealtype t, N_Vector yy, N_Vector yp, N_Vector qdot,
 
 static int ewt(N_Vector y, N_Vector w, void* user_data)
 {
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* wdata = N_VGetArrayPointer(w);
   int i;
   sunrealtype yy, ww, rtol, atol[3];
 
@@ -633,10 +635,10 @@ static int ewt(N_Vector y, N_Vector w, void* user_data)
 
   for (i = 1; i <= 3; i++)
   {
-    yy = Ith(y, i);
+    yy = ydata[i - 1];
     ww = rtol * SUNRabs(yy) + atol[i - 1];
     if (ww <= 0.0) { return (-1); }
-    Ith(w, i) = 1.0 / ww;
+    wdata[i - 1] = 1.0 / ww;
   }
 
   return (0);

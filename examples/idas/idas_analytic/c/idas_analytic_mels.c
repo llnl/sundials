@@ -137,12 +137,13 @@ int main(int argc, char* argv[])
   tout = T0 + dTout;
   printf("        t          x1         x2\n");
   printf("   ----------------------------------\n");
+  sunscalartype* ydata = N_VGetArrayPointer(yy);
   while (Tf - t > 1.0e-15)
   {
     retval = IDASolve(ida_mem, tout, &t, yy, yp, IDA_NORMAL); /* call integrator */
     if (check_retval(&retval, "IDASolve", 1)) { return (1); }
     printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "\n", t,
-           NV_Ith_S(yy, 0), NV_Ith_S(yy, 1)); /* access/print solution */
+           ydata[0], ydata[1]); /* access/print solution */
     if (retval >= 0)
     { /* successful solve: update time */
       tout += dTout;
@@ -205,15 +206,18 @@ int fres(sunrealtype t, N_Vector yy, N_Vector yp, N_Vector rr, void* user_data)
 {
   sunrealtype* rdata = (sunrealtype*)user_data; /* cast user_data to sunrealtype */
   sunrealtype alpha = rdata[0]; /* set shortcut for stiffness parameter */
-  sunrealtype x1    = NV_Ith_S(yy, 0); /* access current solution values */
-  sunrealtype x2    = NV_Ith_S(yy, 1);
-  sunrealtype x1p   = NV_Ith_S(yp, 0); /* access current derivative values */
+  sunscalartype* ydata = N_VGetArrayPointer(yy);
+  sunscalartype* ypdata = N_VGetArrayPointer(yp);
+  sunscalartype* resdata = N_VGetArrayPointer(rr);
+  sunrealtype x1    = ydata[0]; /* access current solution values */
+  sunrealtype x2    = ydata[1];
+  sunrealtype x1p   = ypdata[0]; /* access current derivative values */
   sunrealtype ONE   = SUN_RCONST(1.0);
   sunrealtype TWO   = SUN_RCONST(2.0);
 
-  NV_Ith_S(rr, 0) = (ONE - alpha) / (t - TWO) * x1 - x1 + (alpha - ONE) * x2 +
+  resdata[0] = (ONE - alpha) / (t - TWO) * x1 - x1 + (alpha - ONE) * x2 +
                     TWO * exp(t) - x1p;
-  NV_Ith_S(rr, 1) = (t + TWO) * x1 - (t + TWO) * SUNRexp(t);
+  resdata[1] = (t + TWO) * x1 - (t + TWO) * SUNRexp(t);
 
   return (0);
 }
@@ -284,10 +288,12 @@ static int MatrixEmbeddedLSSolve(SUNLinearSolver LS, SUNMatrix A, N_Vector x,
   a11            = -cj - (alpha - ONE) / (tcur - TWO) - ONE;
   a12            = alpha - ONE;
   a21            = tcur + TWO;
-  b1             = NV_Ith_S(b, 0);
-  b2             = NV_Ith_S(b, 1);
-  NV_Ith_S(x, 0) = b2 / a21;
-  NV_Ith_S(x, 1) = -(a11 * b2 - a21 * b1) / (a12 * a21);
+  sunscalartype* bdata = N_VGetArrayPointer(b);
+  sunscalartype* xdata = N_VGetArrayPointer(x);
+  b1       = bdata[0];
+  b2       = bdata[1];
+  xdata[0] = b2 / a21;
+  xdata[1] = -(a11 * b2 - a21 * b1) / (a12 * a21);
 
   /* return with success */
   return (SUN_SUCCESS);
@@ -353,10 +359,12 @@ static int check_retval(void* returnvalue, const char* funcname, int opt)
 /* routine to fill analytical solution and its derivative */
 static void analytical_solution(sunrealtype t, N_Vector y, N_Vector yp)
 {
-  NV_Ith_S(y, 0)  = SUNRexp(t);
-  NV_Ith_S(y, 1)  = SUNRexp(t) / (t - SUN_RCONST(2.0));
-  NV_Ith_S(yp, 0) = SUNRexp(t);
-  NV_Ith_S(yp, 1) = SUNRexp(t) / (t - SUN_RCONST(2.0)) -
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* ypdata = N_VGetArrayPointer(yp);
+  ydata[0]  = SUNRexp(t);
+  ydata[1]  = SUNRexp(t) / (t - SUN_RCONST(2.0));
+  ypdata[0] = SUNRexp(t);
+  ypdata[1] = SUNRexp(t) / (t - SUN_RCONST(2.0)) -
                     SUNRexp(t) / (t - SUN_RCONST(2.0)) / (t - SUN_RCONST(2.0));
 }
 

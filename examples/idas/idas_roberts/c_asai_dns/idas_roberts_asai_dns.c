@@ -62,9 +62,8 @@
 
 /* Accessor macros */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component i= 1..NEQ */
-#define IJth(A, i, j) \
-  SM_ELEMENT_D(A, i - 1, j - 1) /* (i,j)-th matrix component i,j = 1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i-th vector component i= 1..NEQ */
+#define IJth(cols, i, j) ((cols)[(j) - 1][(i) - 1])
 
 /* Problem Constants */
 
@@ -572,6 +571,7 @@ static int Jac(sunrealtype t, sunrealtype cj, N_Vector yy, N_Vector yp,
                N_Vector resvec, SUNMatrix J, void* user_data, N_Vector tmp1,
                N_Vector tmp2, N_Vector tmp3)
 {
+  sunscalartype** cols = SUNDenseMatrix_Cols(J);
   sunrealtype y2, y3;
   UserData data;
   sunrealtype p1, p2, p3;
@@ -584,17 +584,17 @@ static int Jac(sunrealtype t, sunrealtype cj, N_Vector yy, N_Vector yp,
   p2   = data->p[1];
   p3   = data->p[2];
 
-  IJth(J, 1, 1) = p1 + cj;
-  IJth(J, 2, 1) = -p1;
-  IJth(J, 3, 1) = ONE;
+  IJth(cols, 1, 1) = p1 + cj;
+  IJth(cols, 2, 1) = -p1;
+  IJth(cols, 3, 1) = ONE;
 
-  IJth(J, 1, 2) = -p2 * y3;
-  IJth(J, 2, 2) = p2 * y3 + 2 * p3 * y2 + cj;
-  IJth(J, 3, 2) = ONE;
+  IJth(cols, 1, 2) = -p2 * y3;
+  IJth(cols, 2, 2) = p2 * y3 + 2 * p3 * y2 + cj;
+  IJth(cols, 3, 2) = ONE;
 
-  IJth(J, 1, 3) = -p2 * y2;
-  IJth(J, 2, 3) = p2 * y2;
-  IJth(J, 3, 3) = ONE;
+  IJth(cols, 1, 3) = -p2 * y2;
+  IJth(cols, 2, 3) = p2 * y2;
+  IJth(cols, 3, 3) = ONE;
 
   return (0);
 }
@@ -616,6 +616,8 @@ static int rhsQ(sunrealtype t, N_Vector yy, N_Vector yp, N_Vector qdot,
 
 static int ewt(N_Vector y, N_Vector w, void* user_data)
 {
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* wdata = N_VGetArrayPointer(w);
   int i;
   sunrealtype yy, ww, rtol, atol[3];
 
@@ -626,10 +628,10 @@ static int ewt(N_Vector y, N_Vector w, void* user_data)
 
   for (i = 1; i <= 3; i++)
   {
-    yy = Ith(y, i);
+    yy = ydata[i - 1];
     ww = rtol * SUNRabs(yy) + atol[i - 1];
     if (ww <= 0.0) { return (-1); }
-    Ith(w, i) = 1.0 / ww;
+    wdata[i - 1] = 1.0 / ww;
   }
 
   return (0);
@@ -685,6 +687,7 @@ static int JacB(sunrealtype tt, sunrealtype cj, N_Vector yy, N_Vector yp,
                 N_Vector yyB, N_Vector ypB, N_Vector rrB, SUNMatrix JB,
                 void* user_data, N_Vector tmp1B, N_Vector tmp2B, N_Vector tmp3B)
 {
+  sunscalartype** cols = SUNDenseMatrix_Cols(JB);
   sunrealtype y2, y3;
   UserData data;
   sunrealtype p1, p2, p3;
@@ -697,17 +700,17 @@ static int JacB(sunrealtype tt, sunrealtype cj, N_Vector yy, N_Vector yp,
   p2   = data->p[1];
   p3   = data->p[2];
 
-  IJth(JB, 1, 1) = -p1 + cj;
-  IJth(JB, 1, 2) = p1;
-  IJth(JB, 1, 3) = -ONE;
+  IJth(cols, 1, 1) = -p1 + cj;
+  IJth(cols, 1, 2) = p1;
+  IJth(cols, 1, 3) = -ONE;
 
-  IJth(JB, 2, 1) = p2 * y3;
-  IJth(JB, 2, 2) = -(p2 * y3 + SUN_RCONST(2.0) * p3 * y2) + cj;
-  IJth(JB, 2, 3) = -ONE;
+  IJth(cols, 2, 1) = p2 * y3;
+  IJth(cols, 2, 2) = -(p2 * y3 + SUN_RCONST(2.0) * p3 * y2) + cj;
+  IJth(cols, 2, 3) = -ONE;
 
-  IJth(JB, 3, 1) = p2 * y2;
-  IJth(JB, 3, 2) = -p2 * y2;
-  IJth(JB, 3, 3) = -ONE;
+  IJth(cols, 3, 1) = p2 * y2;
+  IJth(cols, 3, 2) = -p2 * y2;
+  IJth(cols, 3, 3) = -ONE;
 
   return (0);
 }
