@@ -30,6 +30,12 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Added serial/CUDA data-replacement functions that release owned storage before
+borrowing external arrays while retaining ownership of unchanged pointers.
+CUDA also provides an external-array copy function using the vector's memory
+helper and stream. Handwritten Python bindings now use these APIs instead of
+direct content access, with additional ownership and copy tests.
+
 Added accessors for underlying Ginkgo matrices and MAGMA/oneMKL execution and
 memory resources. Their solvers, examples, and tests now use accessors rather
 than reading SUNMatrix content structs.

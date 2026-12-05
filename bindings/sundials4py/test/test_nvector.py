@@ -420,7 +420,8 @@ def test_nvector_array_helpers_cuda_reject_numpy(sunctx):
 
 
 @pytest.mark.skipif("N_VNew_Cuda" not in globals(), reason="CUDA bindings are not enabled")
-def test_set_nvector_cuda_jax_array(sunctx):
+@pytest.mark.parametrize("storage", ["owned", "managed", "memhelper"])
+def test_set_nvector_cuda_jax_array(storage, sunctx):
     jax = pytest.importorskip("jax")
     if np.dtype(sunrealtype) == np.dtype(np.float64):
         jax.config.update("jax_enable_x64", True)
@@ -428,7 +429,13 @@ def test_set_nvector_cuda_jax_array(sunctx):
     import jax.numpy as jnp
 
     device = _jax_cuda_device_or_skip(jax)
-    nvec = _cuda_nvector_or_fail(lambda: N_VNew_Cuda(5, sunctx))
+    if storage == "managed":
+        nvec = _cuda_nvector_or_fail(lambda: N_VNewManaged_Cuda(5, sunctx))
+    elif storage == "memhelper":
+        helper = SUNMemoryHelper_Cuda(sunctx)
+        nvec = _cuda_nvector_or_fail(lambda: N_VNewWithMemHelp_Cuda(5, False, helper, sunctx))
+    else:
+        nvec = _cuda_nvector_or_fail(lambda: N_VNew_Cuda(5, sunctx))
     original_pointer = int(N_VGetDeviceArrayPointer(nvec))
     array = jax.device_put(jnp.arange(5, dtype=_jax_dtype(jnp)), device)
     array.block_until_ready()
@@ -488,6 +495,65 @@ def test_set_nvector_cuda_jax_ref(sunctx):
     del host_copy, nvec
     gc.collect()
     assert ref_weak() is None
+
+
+@pytest.mark.parametrize("vector_type", ["serial", "cuda", "cuda_memhelper"])
+def test_replace_nvector_jax_ref_releases_previous_owner(vector_type, sunctx):
+    if vector_type != "serial" and "N_VNew_Cuda" not in globals():
+        pytest.skip("CUDA bindings are not enabled")
+    jax = pytest.importorskip("jax")
+    if np.dtype(sunrealtype) == np.dtype(np.float64):
+        jax.config.update("jax_enable_x64", True)
+
+    import jax.numpy as jnp
+
+    if vector_type == "serial":
+        device = jax.devices("cpu")[0]
+        nvec = N_VNew_Serial(5, sunctx)
+    else:
+        device = _jax_cuda_device_or_skip(jax)
+        if vector_type == "cuda_memhelper":
+            helper = SUNMemoryHelper_Cuda(sunctx)
+            nvec = _cuda_nvector_or_fail(lambda: N_VNewWithMemHelp_Cuda(5, False, helper, sunctx))
+        else:
+            nvec = _cuda_nvector_or_fail(lambda: N_VNew_Cuda(5, sunctx))
+        host_pointer = N_VGetArrayPointer(nvec).ctypes.data
+
+    previous_owner = None
+    for value in (2.0, 3.0):
+        array = jax.device_put(jnp.full(5, value, dtype=_jax_dtype(jnp)), device)
+        array.block_until_ready()
+        ref = jax.ref.new_ref(array)
+        ref[...].block_until_ready()
+        current_owner = weakref.ref(ref)
+        pointer = ref.unsafe_buffer_pointer()
+        N_VSetJaxArray(ref, nvec)
+        # Reattaching the same pointer must not release its retained owner.
+        N_VSetJaxArray(ref, nvec)
+        del array, ref
+        gc.collect()
+        assert current_owner() is not None
+        if previous_owner is not None:
+            assert previous_owner() is None
+        if vector_type == "serial":
+            assert N_VGetArrayPointer(nvec).ctypes.data == pointer
+        else:
+            assert int(N_VGetDeviceArrayPointer(nvec)) == pointer
+            assert N_VGetArrayPointer(nvec).ctypes.data == host_pointer
+
+        N_VConst(value + 1.0, nvec)
+        if vector_type != "serial":
+            N_VGetJaxArray(nvec).block_until_ready()
+            N_VGetArrayPointer(nvec)[:] = value
+            assert_allclose(N_VGetArrayPointer(nvec), value)
+        else:
+            assert_allclose(N_VGetArrayPointer(nvec), value + 1.0)
+        assert_allclose(np.asarray(current_owner()[...]), value + 1.0)
+        previous_owner = current_owner
+
+    del nvec
+    gc.collect()
+    assert current_owner() is None
 
 
 # Test an operation that involves vector arrays
