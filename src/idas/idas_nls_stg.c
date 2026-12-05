@@ -193,9 +193,10 @@ int IDASetNonlinearSolverSensStg(void* ida_mem, SUNNonlinearSolver NLS)
   /* attach vectors to vector wrappers */
   for (is = 0; is < IDA_mem->ida_Ns; is++)
   {
-    NV_VEC_SW(IDA_mem->ypredictStg, is) = IDA_mem->ida_yySpredict[is];
-    NV_VEC_SW(IDA_mem->ycorStg, is)     = IDA_mem->ida_eeS[is];
-    NV_VEC_SW(IDA_mem->ewtStg, is)      = IDA_mem->ida_ewtS[is];
+    N_VSetSubvector_SensWrapper(IDA_mem->ypredictStg, is,
+                              IDA_mem->ida_yySpredict[is]);
+    N_VSetSubvector_SensWrapper(IDA_mem->ycorStg, is, IDA_mem->ida_eeS[is]);
+    N_VSetSubvector_SensWrapper(IDA_mem->ewtStg, is, IDA_mem->ida_ewtS[is]);
   }
 
   return (IDA_SUCCESS);
@@ -299,7 +300,8 @@ static int idaNlsLSolveSensStg(N_Vector deltaStg, void* ida_mem)
 
   for (is = 0; is < IDA_mem->ida_Ns; is++)
   {
-    retval = IDA_mem->ida_lsolve(IDA_mem, NV_VEC_SW(deltaStg, is),
+    retval = IDA_mem->ida_lsolve(IDA_mem,
+                                 N_VGetSubvector_SensWrapper(deltaStg, is),
                                  IDA_mem->ida_ewtS[is], IDA_mem->ida_yy,
                                  IDA_mem->ida_yp, IDA_mem->ida_delta);
 
@@ -324,15 +326,17 @@ static int idaNlsResidualSensStg(N_Vector ycorStg, N_Vector resStg, void* ida_me
 
   /* update yS and ypS based on the current correction */
   N_VLinearSumVectorArray(IDA_mem->ida_Ns, ONE, IDA_mem->ida_yySpredict, ONE,
-                          NV_VECS_SW(ycorStg), IDA_mem->ida_yyS);
+                          N_VGetSubvectors_SensWrapper(ycorStg), IDA_mem->ida_yyS);
   N_VLinearSumVectorArray(IDA_mem->ida_Ns, ONE, IDA_mem->ida_ypSpredict,
-                          IDA_mem->ida_cj, NV_VECS_SW(ycorStg), IDA_mem->ida_ypS);
+                          IDA_mem->ida_cj,
+                          N_VGetSubvectors_SensWrapper(ycorStg), IDA_mem->ida_ypS);
 
   /* evaluate sens residual */
   retval = IDA_mem->ida_resS(IDA_mem->ida_Ns, IDA_mem->ida_tn, IDA_mem->ida_yy,
                              IDA_mem->ida_yp, IDA_mem->ida_delta,
                              IDA_mem->ida_yyS, IDA_mem->ida_ypS,
-                             NV_VECS_SW(resStg), IDA_mem->ida_user_dataS,
+                             N_VGetSubvectors_SensWrapper(resStg),
+                             IDA_mem->ida_user_dataS,
                              IDA_mem->ida_tmpS1, IDA_mem->ida_tmpS2,
                              IDA_mem->ida_tmpS3);
 

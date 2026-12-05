@@ -30,6 +30,10 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Added sensitivity-wrapper subvector accessors and a pointer setter. CVODES
+and IDAS now attach and access wrapped vectors through these functions
+without changing vector ownership.
+
 Added borrowed execution-policy getters for CUDA/HIP vectors and a SYCL queue
 getter. CVODE fused GPU kernels and SYCL consumers now use these accessors
 instead of reading vector content structs.

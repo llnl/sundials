@@ -74,6 +74,18 @@ SUNDIALS_EXPORT N_Vector N_VClone_SensWrapper(N_Vector w);
 /* destructor */
 SUNDIALS_EXPORT void N_VDestroy_SensWrapper(N_Vector v);
 
+/* Borrowed access: no vectors are cloned and ownership is not transferred.
+ * v must be a valid SensWrapper; i must be in [0, nvecs).
+ * The returned array belongs to v and is valid until v is destroyed. */
+SUNDIALS_EXPORT N_Vector N_VGetSubvector_SensWrapper(N_Vector v, int i);
+SUNDIALS_EXPORT N_Vector* N_VGetSubvectors_SensWrapper(N_Vector v);
+
+/* Replace a stored pointer without cloning or destroying either vector or
+ * changing the wrapper's ownership flag. Requires a valid wrapper and index;
+ * use with non-owning wrappers to attach borrowed vectors. */
+SUNDIALS_EXPORT void N_VSetSubvector_SensWrapper(N_Vector v, int i,
+                                              N_Vector subvector);
+
 /* standard vector operations */
 SUNDIALS_EXPORT void N_VLinearSum_SensWrapper(sunscalartype a, N_Vector x,
                                               sunscalartype b, N_Vector y,

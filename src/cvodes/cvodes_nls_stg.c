@@ -214,9 +214,9 @@ int CVodeSetNonlinearSolverSensStg(void* cvode_mem, SUNNonlinearSolver NLS)
   /* attach vectors to vector wrappers */
   for (is = 0; is < cv_mem->cv_Ns; is++)
   {
-    NV_VEC_SW(cv_mem->zn0Stg, is)  = cv_mem->cv_znS[0][is];
-    NV_VEC_SW(cv_mem->ycorStg, is) = cv_mem->cv_acorS[is];
-    NV_VEC_SW(cv_mem->ewtStg, is)  = cv_mem->cv_ewtS[is];
+    N_VSetSubvector_SensWrapper(cv_mem->zn0Stg, is, cv_mem->cv_znS[0][is]);
+    N_VSetSubvector_SensWrapper(cv_mem->ycorStg, is, cv_mem->cv_acorS[is]);
+    N_VSetSubvector_SensWrapper(cv_mem->ewtStg, is, cv_mem->cv_ewtS[is]);
   }
 
   /* Reset the acnrmScur flag to SUNFALSE */
@@ -327,7 +327,7 @@ static int cvNlsLSolveSensStg(N_Vector deltaStg, void* cvode_mem)
   cv_mem = (CVodeMem)cvode_mem;
 
   /* extract sensitivity deltas from the vector wrapper */
-  deltaS = NV_VECS_SW(deltaStg);
+  deltaS = N_VGetSubvectors_SensWrapper(deltaStg);
 
   /* solve the sensitivity linear systems */
   for (is = 0; is < cv_mem->cv_Ns; is++)
@@ -359,10 +359,10 @@ static int cvNlsConvTestSensStg(SUNNonlinearSolver NLS, N_Vector ycorStg,
   cv_mem = (CVodeMem)cvode_mem;
 
   /* extract the current sensitivity corrections */
-  ycorS = NV_VECS_SW(ycorStg);
+  ycorS = N_VGetSubvectors_SensWrapper(ycorStg);
 
   /* extract the sensitivity error weights */
-  ewtS = NV_VECS_SW(ewtStg);
+  ewtS = N_VGetSubvectors_SensWrapper(ewtStg);
 
   /* compute the norm of the state and sensitivity corrections */
   if (cvNlsNormSensStg(deltaStg, ewtStg, &cv_mem->cv_delnrm, cvode_mem) !=
@@ -425,8 +425,8 @@ static SUNErrCode cvNlsNormSensStg(N_Vector deltaStg, N_Vector ewtStg,
   if (cvode_mem == NULL) { return SUN_ERR_ARG_CORRUPT; }
   cv_mem = (CVodeMem)cvode_mem;
 
-  deltaS  = NV_VECS_SW(deltaStg);
-  ewtS    = NV_VECS_SW(ewtStg);
+  deltaS  = N_VGetSubvectors_SensWrapper(deltaStg);
+  ewtS    = N_VGetSubvectors_SensWrapper(ewtStg);
   *delnrm = cvSensNorm(cv_mem, deltaS, ewtS);
 
   return SUN_SUCCESS;
@@ -470,8 +470,8 @@ static int cvNlsResidualSensStg(N_Vector ycorStg, N_Vector resStg, void* cvode_m
   cv_mem = (CVodeMem)cvode_mem;
 
   /* extract sensitivity and residual vectors from the vector wrapper */
-  ycorS = NV_VECS_SW(ycorStg);
-  resS  = NV_VECS_SW(resStg);
+  ycorS = N_VGetSubvectors_SensWrapper(ycorStg);
+  resS  = N_VGetSubvectors_SensWrapper(resStg);
 
   /* update sensitivities based on the current correction */
   retval = N_VLinearSumVectorArray(cv_mem->cv_Ns, ONE, cv_mem->cv_znS[0], ONE,
@@ -515,8 +515,8 @@ static int cvNlsFPFunctionSensStg(N_Vector ycorStg, N_Vector resStg,
   cv_mem = (CVodeMem)cvode_mem;
 
   /* extract sensitivity and residual vectors from the vector wrapper */
-  ycorS = NV_VECS_SW(ycorStg);
-  resS  = NV_VECS_SW(resStg);
+  ycorS = N_VGetSubvectors_SensWrapper(ycorStg);
+  resS  = N_VGetSubvectors_SensWrapper(resStg);
 
   /* update the sensitivities based on the current correction */
   retval = N_VLinearSumVectorArray(cv_mem->cv_Ns, ONE, cv_mem->cv_znS[0], ONE,

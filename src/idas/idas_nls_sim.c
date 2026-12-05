@@ -192,15 +192,16 @@ int IDASetNonlinearSolverSensSim(void* ida_mem, SUNNonlinearSolver NLS)
   }
 
   /* attach vectors to vector wrappers */
-  NV_VEC_SW(IDA_mem->ypredictSim, 0) = IDA_mem->ida_yypredict;
-  NV_VEC_SW(IDA_mem->ycorSim, 0)     = IDA_mem->ida_ee;
-  NV_VEC_SW(IDA_mem->ewtSim, 0)      = IDA_mem->ida_ewt;
+  N_VSetSubvector_SensWrapper(IDA_mem->ypredictSim, 0, IDA_mem->ida_yypredict);
+  N_VSetSubvector_SensWrapper(IDA_mem->ycorSim, 0, IDA_mem->ida_ee);
+  N_VSetSubvector_SensWrapper(IDA_mem->ewtSim, 0, IDA_mem->ida_ewt);
 
   for (is = 0; is < IDA_mem->ida_Ns; is++)
   {
-    NV_VEC_SW(IDA_mem->ypredictSim, is + 1) = IDA_mem->ida_yySpredict[is];
-    NV_VEC_SW(IDA_mem->ycorSim, is + 1)     = IDA_mem->ida_eeS[is];
-    NV_VEC_SW(IDA_mem->ewtSim, is + 1)      = IDA_mem->ida_ewtS[is];
+    N_VSetSubvector_SensWrapper(IDA_mem->ypredictSim, is + 1,
+                              IDA_mem->ida_yySpredict[is]);
+    N_VSetSubvector_SensWrapper(IDA_mem->ycorSim, is + 1, IDA_mem->ida_eeS[is]);
+    N_VSetSubvector_SensWrapper(IDA_mem->ewtSim, is + 1, IDA_mem->ida_ewtS[is]);
   }
 
   /* Set the nonlinear system RES function */
@@ -347,7 +348,7 @@ static int idaNlsLSolveSensSim(N_Vector deltaSim, void* ida_mem)
   IDA_mem = (IDAMem)ida_mem;
 
   /* extract state update vector from the vector wrapper */
-  delta = NV_VEC_SW(deltaSim, 0);
+  delta = N_VGetSubvector_SensWrapper(deltaSim, 0);
 
   /* solve the state linear system */
   retval = IDA_mem->ida_lsolve(IDA_mem, delta, IDA_mem->ida_ewt, IDA_mem->ida_yy,
@@ -357,7 +358,7 @@ static int idaNlsLSolveSensSim(N_Vector deltaSim, void* ida_mem)
   if (retval > 0) { return (IDA_LSOLVE_RECVR); }
 
   /* extract sensitivity deltas from the vector wrapper */
-  deltaS = NV_VECS_SW(deltaSim) + 1;
+  deltaS = N_VGetSubvectors_SensWrapper(deltaSim) + 1;
 
   /* solve the sensitivity linear systems */
   for (is = 0; is < IDA_mem->ida_Ns; is++)
@@ -388,8 +389,8 @@ static int idaNlsResidualSensSim(N_Vector ycorSim, N_Vector resSim, void* ida_me
   IDA_mem = (IDAMem)ida_mem;
 
   /* extract state and residual vectors from the vector wrapper */
-  ycor = NV_VEC_SW(ycorSim, 0);
-  res  = NV_VEC_SW(resSim, 0);
+  ycor = N_VGetSubvector_SensWrapper(ycorSim, 0);
+  res  = N_VGetSubvector_SensWrapper(resSim, 0);
 
   /* update yy and yp based on the current correction */
   N_VLinearSum(ONE, IDA_mem->ida_yypredict, ONE, ycor, IDA_mem->ida_yy);
@@ -410,8 +411,8 @@ static int idaNlsResidualSensSim(N_Vector ycorSim, N_Vector resSim, void* ida_me
   if (retval > 0) { return (IDA_RES_RECVR); }
 
   /* extract sensitivity and residual vectors from the vector wrapper */
-  ycorS = NV_VECS_SW(ycorSim) + 1;
-  resS  = NV_VECS_SW(resSim) + 1;
+  ycorS = N_VGetSubvectors_SensWrapper(ycorSim) + 1;
+  resS  = N_VGetSubvectors_SensWrapper(resSim) + 1;
 
   /* update yS and ypS based on the current correction */
   N_VLinearSumVectorArray(IDA_mem->ida_Ns, ONE, IDA_mem->ida_yySpredict, ONE,
