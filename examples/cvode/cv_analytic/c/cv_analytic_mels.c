@@ -136,12 +136,13 @@ int main(void)
   tout = T0 + dTout;
   printf("        t           u\n");
   printf("   ---------------------\n");
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   while (Tf - t > 1.0e-15)
   {
     retval = CVode(cvode_mem, tout, y, &t, CV_NORMAL); /* call integrator */
     if (check_retval(&retval, "CVode", 1)) { break; }
     printf("  %10.6" FSYM "  %10.6" FSYM "\n", t,
-           NV_Ith_S(y, 0)); /* access/print solution */
+           ydata[0]); /* access/print solution */
     if (retval >= 0)
     { /* successful solve: update time */
       tout += dTout;
@@ -204,11 +205,12 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 {
   sunrealtype* rdata = (sunrealtype*)user_data; /* cast user_data to sunrealtype */
   sunrealtype lambda = rdata[0]; /* set shortcut for stiffness parameter */
-  sunrealtype u      = NV_Ith_S(y, 0); /* access current solution value */
+  sunrealtype u      = N_VGetArrayPointer(y)[0]; /* access current solution value */
 
-  /* fill in the RHS function: "NV_Ith_S" accesses the 0th entry of ydot */
-  NV_Ith_S(ydot, 0) = lambda * u + SUN_RCONST(1.0) / (SUN_RCONST(1.0) + t * t) -
-                      lambda * atan(t);
+  /* Fill in the 0th entry of the RHS function. */
+  N_VGetArrayPointer(ydot)[0] = lambda * u +
+                              SUN_RCONST(1.0) / (SUN_RCONST(1.0) + t * t) -
+                              lambda * atan(t);
 
   return 0; /* return with success */
 }
@@ -267,7 +269,7 @@ static int MatrixEmbeddedLSSolve(SUNLinearSolver LS, SUNMatrix A, N_Vector x,
   lambda = rdata[0];
 
   /* perform linear solve: (1-gamma*lambda)*x = b */
-  NV_Ith_S(x, 0) = NV_Ith_S(b, 0) / (1 - gamma * lambda);
+  N_VGetArrayPointer(x)[0] = N_VGetArrayPointer(b)[0] / (1 - gamma * lambda);
 
   /* return with success */
   return (SUN_SUCCESS);
@@ -338,7 +340,7 @@ static int check_ans(N_Vector y, sunrealtype t, sunrealtype rtol, sunrealtype at
   /* compute solution error */
   ans = atan(t);
   ewt = SUN_RCONST(1.0) / (rtol * SUNRabs(ans) + atol);
-  err = ewt * SUNRabs(NV_Ith_S(y, 0) - ans);
+  err = ewt * SUNRabs(N_VGetArrayPointer(y)[0] - ans);
 
   /* is the solution within the tolerances? */
   passfail = (err < SUN_RCONST(1.0)) ? 0 : 1;

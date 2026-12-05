@@ -93,7 +93,7 @@
    to the underlying 1-dimensional storage.
    IJth(vdata,i,j) references the element in the vdata array for
    u at mesh point (i,j), where 1 <= i <= MX, 1 <= j <= MY.
-   The vdata array is obtained via the macro call vdata = NV_DATA_S(v),
+   The vdata array is obtained via vdata = N_VGetArrayPointer(v),
    where v is an N_Vector.
    The variables are ordered by the y index j, then by the x index i. */
 
@@ -257,14 +257,14 @@ int main(int argc, char* argv[])
 static int f(sunrealtype t, N_Vector u, N_Vector udot, void* user_data)
 {
   sunrealtype uij, udn, uup, ult, urt, hordc, horac, verdc, hdiff, hadv, vdiff;
-  sunrealtype *udata, *dudata;
+  sunscalartype *udata, *dudata;
   sunindextype i, j;
   UserData data;
 
   i = j = 0;
 
-  udata  = NV_DATA_OMP(u);
-  dudata = NV_DATA_OMP(udot);
+  udata  = N_VGetArrayPointer(u);
+  dudata = N_VGetArrayPointer(udot);
 
   /* Extract needed constants from data */
 
@@ -307,7 +307,8 @@ static int Jac(sunrealtype t, N_Vector u, N_Vector fu, SUNMatrix J,
                void* user_data, N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
 {
   sunindextype i, j, k;
-  sunrealtype *kthCol, hordc, horac, verdc;
+  sunscalartype* kthCol;
+  sunrealtype hordc, horac, verdc;
   UserData data;
 
   /*
@@ -338,11 +339,11 @@ static int Jac(sunrealtype t, N_Vector u, N_Vector fu, SUNMatrix J,
 
       /* set the kth column of J */
 
-      SM_COLUMN_ELEMENT_B(kthCol, k, k) = -TWO * (verdc + hordc);
-      if (i != 1) { SM_COLUMN_ELEMENT_B(kthCol, k - MY, k) = hordc + horac; }
-      if (i != MX) { SM_COLUMN_ELEMENT_B(kthCol, k + MY, k) = hordc - horac; }
-      if (j != 1) { SM_COLUMN_ELEMENT_B(kthCol, k - 1, k) = verdc; }
-      if (j != MY) { SM_COLUMN_ELEMENT_B(kthCol, k + 1, k) = verdc; }
+      kthCol[0] = -TWO * (verdc + hordc);
+      if (i != 1) { kthCol[-MY] = hordc + horac; }
+      if (i != MX) { kthCol[MY] = hordc - horac; }
+      if (j != 1) { kthCol[-1] = verdc; }
+      if (j != MY) { kthCol[1] = verdc; }
     }
   }
 
@@ -361,7 +362,7 @@ static void SetIC(N_Vector u, UserData data)
 {
   sunindextype i, j;
   sunrealtype x, y, dx, dy;
-  sunrealtype* udata;
+  sunscalartype* udata;
 
   i = j = 0;
 
@@ -372,7 +373,7 @@ static void SetIC(N_Vector u, UserData data)
 
   /* Set pointer to data array in vector u. */
 
-  udata = NV_DATA_OMP(u);
+  udata = N_VGetArrayPointer(u);
 
   /* Load initial profile into u vector */
 #pragma omp parallel for default(shared) private(j, i, y, x)

@@ -69,7 +69,7 @@
 /* These macros are defined in order to write code with which exactly matched
    the mathematical problem description given above. */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component, i=1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i=1..NEQ */
 
 /* Problem Constants */
 

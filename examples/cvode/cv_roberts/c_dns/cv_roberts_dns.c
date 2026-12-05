@@ -55,17 +55,17 @@
 
    Ith(v,i) references the ith component of the vector v, where i is in
    the range [1..NEQ] and NEQ is defined below. The Ith macro is defined
-   using the N_VIth macro in nvector.h. N_VIth numbers the components of
+   using N_VGetArrayPointer. The returned array numbers the components of
    a vector starting from 0.
 
    IJth(A,i,j) references the (i,j)th element of the dense matrix A, where
    i and j are in the range [1..NEQ]. The IJth macro is defined using the
-   SM_ELEMENT_D macro. SM_ELEMENT_D numbers rows and columns of
+   SUNDenseMatrix_Column accessor. The array numbers rows and columns of
    a dense matrix starting from 0. */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component i=1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i=1..NEQ */
 #define IJth(A, i, j) \
-  SM_ELEMENT_D(A, i - 1, j - 1) /* (i,j)-th matrix component i,j=1..NEQ */
+  (SUNDenseMatrix_Column(A, (j) - 1)[(i) - 1]) /* i,j=1..NEQ */
 
 /* Problem Constants */
 
@@ -397,9 +397,10 @@ static int check_ans(N_Vector y, sunrealtype t, sunrealtype rtol, N_Vector atol)
   ewt = N_VClone(y);
 
   /* set the reference solution data */
-  NV_Ith_S(ref, 0) = SUN_RCONST(5.2083495894337328e-08);
-  NV_Ith_S(ref, 1) = SUN_RCONST(2.0833399429795671e-13);
-  NV_Ith_S(ref, 2) = SUN_RCONST(9.9999994791629776e-01);
+  sunscalartype* refdata = N_VGetArrayPointer(ref);
+  refdata[0] = SUN_RCONST(5.2083495894337328e-08);
+  refdata[1] = SUN_RCONST(2.0833399429795671e-13);
+  refdata[2] = SUN_RCONST(9.9999994791629776e-01);
 
   /* compute the error weight vector, loosen atol */
   N_VAbs(ref, ewt);

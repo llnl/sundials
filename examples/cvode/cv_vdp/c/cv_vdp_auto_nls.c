@@ -75,10 +75,11 @@ static int Jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   const sunrealtype y0 = ydata[0];
   const sunrealtype y1 = ydata[1];
 
-  SM_ELEMENT_D(J, 0, 0) = SUN_RCONST(0.0);
-  SM_ELEMENT_D(J, 0, 1) = SUN_RCONST(1.0);
-  SM_ELEMENT_D(J, 1, 0) = -SUN_RCONST(2.0) * mu * y0 * y1 - SUN_RCONST(1.0);
-  SM_ELEMENT_D(J, 1, 1) = mu * (SUN_RCONST(1.0) - y0 * y0);
+  sunscalartype** cols = SUNDenseMatrix_Cols(J);
+  cols[0][0] = SUN_RCONST(0.0);
+  cols[1][0] = SUN_RCONST(1.0);
+  cols[0][1] = -SUN_RCONST(2.0) * mu * y0 * y1 - SUN_RCONST(1.0);
+  cols[1][1] = mu * (SUN_RCONST(1.0) - y0 * y0);
 
   return 0;
 }

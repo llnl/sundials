@@ -105,17 +105,19 @@ int main(void)
   if (check_retval((void*)y, "N_VNew_Serial", 0)) { return (1); }
 
   /* Initialize y */
-  NV_Ith_S(y, 0) = Y1;
-  NV_Ith_S(y, 1) = Y2;
-  NV_Ith_S(y, 2) = Y3;
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  ydata[0] = Y1;
+  ydata[1] = Y2;
+  ydata[2] = Y3;
 
   /* Set the vector absolute tolerance */
   abstol = N_VNew_Serial(NEQ, sunctx);
   if (check_retval((void*)abstol, "N_VNew_Serial", 0)) { return (1); }
 
-  NV_Ith_S(abstol, 0) = ATOL1;
-  NV_Ith_S(abstol, 1) = ATOL2;
-  NV_Ith_S(abstol, 2) = ATOL3;
+  sunscalartype* atoldata = N_VGetArrayPointer(abstol);
+  atoldata[0] = ATOL1;
+  atoldata[1] = ATOL2;
+  atoldata[2] = ATOL3;
 
   /* Call CVodeCreate to create the solver memory and specify the
    * Backward Differentiation Formula */
@@ -158,7 +160,7 @@ int main(void)
   while (1)
   {
     retval = CVode(cvode_mem, tout, y, &t, CV_NORMAL);
-    PrintOutput(t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+    PrintOutput(t, ydata[0], ydata[1], ydata[2]);
     iout++;
     tout *= TMULT;
     if (iout == NOUT) { break; }
@@ -170,9 +172,9 @@ int main(void)
   printf("Intercept negative solution components\n\n");
   check_negative = SUNTRUE;
   /* Reinitialize solver */
-  NV_Ith_S(y, 0) = Y1;
-  NV_Ith_S(y, 1) = Y2;
-  NV_Ith_S(y, 2) = Y3;
+  ydata[0] = Y1;
+  ydata[1] = Y2;
+  ydata[2] = Y3;
   retval         = CVodeReInit(cvode_mem, T0, y);
   /* In loop, call CVode in CV_NORMAL mode */
   iout = 0;
@@ -180,7 +182,7 @@ int main(void)
   while (1)
   {
     CVode(cvode_mem, tout, y, &t, CV_NORMAL);
-    PrintOutput(t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+    PrintOutput(t, ydata[0], ydata[1], ydata[2]);
     iout++;
     tout *= TMULT;
     if (iout == NOUT) { break; }
@@ -216,15 +218,17 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 
   check_negative = (sunbooleantype*)user_data;
 
-  y1 = NV_Ith_S(y, 0);
-  y2 = NV_Ith_S(y, 1);
-  y3 = NV_Ith_S(y, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* dydata = N_VGetArrayPointer(ydot);
+  y1 = ydata[0];
+  y2 = ydata[1];
+  y3 = ydata[2];
 
   if (*check_negative && (y1 < 0 || y2 < 0 || y3 < 0)) { return (1); }
 
-  yd1 = NV_Ith_S(ydot, 0) = SUN_RCONST(-0.04) * y1 + SUN_RCONST(1.0e4) * y2 * y3;
-  yd3 = NV_Ith_S(ydot, 2) = SUN_RCONST(3.0e7) * y2 * y2;
-  NV_Ith_S(ydot, 1)       = -yd1 - yd3;
+  yd1 = dydata[0] = SUN_RCONST(-0.04) * y1 + SUN_RCONST(1.0e4) * y2 * y3;
+  yd3 = dydata[2] = SUN_RCONST(3.0e7) * y2 * y2;
+  dydata[1] = -yd1 - yd3;
 
   return (0);
 }

@@ -77,12 +77,12 @@
 
    IJth(A,i,j) references the (i,j)th element of the dense matrix A, where
    i and j are in the range [1..NEQ]. The IJth macro is defined using the
-   SM_ELEMENT_D macro. SM_ELEMENT_D numbers rows and columns of
+   SUNDenseMatrix_Column accessor. The array numbers rows and columns of
    a dense matrix starting from 0. */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component i=1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i=1..NEQ */
 #define IJth(A, i, j) \
-  SM_ELEMENT_D(A, i - 1, j - 1) /* (i,j)-th matrix component i,j=1..NEQ */
+  (SUNDenseMatrix_Column(A, (j) - 1)[(i) - 1]) /* i,j=1..NEQ */
 
 /* Problem Constants */
 

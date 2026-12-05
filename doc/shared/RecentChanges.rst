@@ -30,6 +30,10 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Migrated CVODE and CVODES examples from vector/matrix content macros to
+accessor functions, preferring generic N_Vector routines where available.
+Content macro definitions and public structs remain pending separate removal.
+
 Migrated unit-test and benchmark vector/matrix content accesses to accessor
 functions, preferring generic N_Vector routines where available. The Trilinos
 vector getter now returns an empty RCP for an empty vector clone.
