@@ -30,6 +30,10 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Added borrowed execution-policy getters for CUDA/HIP vectors and a SYCL queue
+getter. CVODE fused GPU kernels and SYCL consumers now use these accessors
+instead of reading vector content structs.
+
 Added `N_VGetNumThreads_OpenMP` and `N_VGetNumThreads_Pthreads` to query
 vector thread counts without accessing content macros or structs.
 

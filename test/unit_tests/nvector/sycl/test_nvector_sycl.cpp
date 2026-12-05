@@ -229,6 +229,14 @@ int main(int argc, char* argv[])
         Test_Abort(1);
       }
 
+      /* The queue is borrowed and shared by clones. */
+      if (N_VGetQueue_Sycl(X) != &myQueue ||
+          N_VGetQueue_Sycl(Y) != &myQueue || N_VGetQueue_Sycl(Z) != &myQueue)
+      {
+        printf("FAIL: N_VGetQueue_Sycl returned an incorrect queue\n");
+        fails++;
+      }
+
       /* Fill vectors with uniform random data in [-1,1] */
       sunrealtype* ydata = N_VGetArrayPointer(Y);
       sunrealtype* zdata = N_VGetArrayPointer(Z);
@@ -497,6 +505,6 @@ double max_time(N_Vector X, double time)
 void sync_device(N_Vector x)
 {
   /* sync with host and device */
-  ((N_VectorContent_Sycl)(x->content))->queue->wait();
+  N_VGetQueue_Sycl(x)->wait();
   return;
 }

@@ -563,6 +563,11 @@ sunbooleantype N_VIsManagedMemory_Hip(N_Vector x)
   return NVEC_HIP_PRIVATE(x)->use_managed_mem;
 }
 
+SUNHipExecPolicy* N_VGetKernelExecPolicy_Hip(N_Vector x)
+{
+  return NVEC_HIP_CONTENT(x)->stream_exec_policy;
+}
+
 SUNErrCode N_VSetKernelExecPolicy_Hip(N_Vector x,
                                       SUNHipExecPolicy* stream_exec_policy,
                                       SUNHipExecPolicy* reduce_exec_policy)

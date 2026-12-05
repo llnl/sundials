@@ -74,6 +74,8 @@ SUNDIALS_EXPORT N_Vector N_VMakeManaged_Sycl(sunindextype length,
                                              ::sycl::queue* Q, SUNContext sunctx);
 
 SUNDIALS_EXPORT sunbooleantype N_VIsManagedMemory_Sycl(N_Vector x);
+/* Borrowed queue; ownership remains with the caller that supplied it. */
+SUNDIALS_EXPORT ::sycl::queue* N_VGetQueue_Sycl(N_Vector x);
 SUNDIALS_EXPORT
 SUNErrCode N_VSetKernelExecPolicy_Sycl(N_Vector x,
                                        SUNSyclExecPolicy* stream_exec_policy,

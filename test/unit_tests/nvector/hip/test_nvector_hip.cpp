@@ -211,6 +211,24 @@ int main(int argc, char* argv[])
         Test_Abort(1);
       }
 
+      /* Check borrowed policies for all memory and policy variants. */
+      SUNHipExecPolicy* xpolicy = N_VGetKernelExecPolicy_Hip(X);
+      SUNHipExecPolicy* ypolicy = N_VGetKernelExecPolicy_Hip(Y);
+      if (!xpolicy || !ypolicy ||
+          xpolicy != N_VGetKernelExecPolicy_Hip(X) || xpolicy == ypolicy ||
+          xpolicy == stream_exec_policy ||
+          xpolicy->blockSize(length) != ypolicy->blockSize(length) ||
+          xpolicy->gridSize(length) != ypolicy->gridSize(length) ||
+          *xpolicy->stream() != *ypolicy->stream() ||
+          (stream_exec_policy &&
+           (xpolicy->blockSize(length) != stream_exec_policy->blockSize(length) ||
+            xpolicy->gridSize(length) != stream_exec_policy->gridSize(length) ||
+            *xpolicy->stream() != *stream_exec_policy->stream())))
+      {
+        printf("FAIL: N_VGetKernelExecPolicy_Hip returned an incorrect policy\n");
+        fails++;
+      }
+
       /* Fill vectors with uniform random data in [-1,1] */
       sunrealtype* ydata = N_VGetArrayPointer(Y);
       sunrealtype* zdata = N_VGetArrayPointer(Z);

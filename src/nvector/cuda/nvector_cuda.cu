@@ -592,6 +592,26 @@ sunbooleantype N_VIsManagedMemory_Cuda(N_Vector x)
   return NVEC_CUDA_PRIVATE(x)->use_managed_mem;
 }
 
+SUNCudaExecPolicy* N_VGetKernelExecPolicy_Cuda(N_Vector x)
+{
+  SUNFunctionBegin(x ? x->sunctx : NULL);
+  SUNErrCode err = SUN_SUCCESS;
+  if (!x || !x->ops || !x->ops->nvgetvectorid || !x->content)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VGetVectorID(x) != SUNDIALS_NVEC_CUDA)
+  {
+    err = SUN_ERR_ARG_WRONGTYPE;
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return NULL;
+  }
+  return NVEC_CUDA_CONTENT(x)->stream_exec_policy;
+}
+
 SUNErrCode N_VSetKernelExecPolicy_Cuda(N_Vector x,
                                        SUNCudaExecPolicy* stream_exec_policy,
                                        SUNCudaExecPolicy* reduce_exec_policy)
