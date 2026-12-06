@@ -36,6 +36,7 @@ static int FinalizeClearCache(void);
  * --------------------------------------------------------------------*/
 int main(int argc, char* argv[])
 {
+  SUNContext ctx;
   N_Vector X;          /* test vector       */
   sunindextype veclen; /* vector length     */
 
@@ -98,7 +99,9 @@ int main(int argc, char* argv[])
   printf("  timing on/off         %d  \n", print_timing);
 
   /* Create vectors */
-  X = N_VNew_OpenMPDEV(veclen);
+  flag = SUNContext_Create(SUN_COMM_NULL, &ctx);
+  if (flag) { return flag; }
+  X = N_VNew_OpenMPDEV(veclen, ctx);
 
   /* run tests */
   if (print_timing) { printf("\n\n standard operations:\n"); }
@@ -154,6 +157,9 @@ int main(int argc, char* argv[])
 
   FinalizeClearCache();
 
+  flag = SUNContext_Free(&ctx);
+  if (flag) { return flag; }
+
   printf("\nFinished Tests\n");
 
   return (flag);
@@ -169,7 +175,7 @@ void N_VRand(N_Vector Xvec, sunindextype Xlen, sunrealtype lower,
 {
   sunrealtype* Xdata;
 
-  Xdata = N_VGetHostArrayPointer_OpenMPDEV(Xvec);
+  Xdata = N_VGetArrayPointer(Xvec);
   rand_realtype(Xdata, Xlen, lower, upper);
   N_VCopyToDevice_OpenMPDEV(Xvec);
 }
@@ -179,7 +185,7 @@ void N_VRandZeroOne(N_Vector Xvec, sunindextype Xlen)
 {
   sunrealtype* Xdata;
 
-  Xdata = N_VGetHostArrayPointer_OpenMPDEV(Xvec);
+  Xdata = N_VGetArrayPointer(Xvec);
   rand_realtype_zero_one(Xdata, Xlen);
   N_VCopyToDevice_OpenMPDEV(Xvec);
 }
@@ -189,7 +195,7 @@ void N_VRandConstraints(N_Vector Xvec, sunindextype Xlen)
 {
   sunrealtype* Xdata;
 
-  Xdata = N_VGetHostArrayPointer_OpenMPDEV(Xvec);
+  Xdata = N_VGetArrayPointer(Xvec);
   rand_realtype_constraints(Xdata, Xlen);
   N_VCopyToDevice_OpenMPDEV(Xvec);
 }
