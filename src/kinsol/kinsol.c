@@ -479,14 +479,19 @@ int KINSol(void* kinmem, N_Vector u, int strategy_in, N_Vector u_scale,
       return ret;
     }
 
-    /* Initialize orthogonalization workspace */
-    ret = KINInitOrth(kin_mem);
-    if (ret)
+    /* Initialize orthogonalization workspace. KINInitAA limits the depth to
+       one less than the maximum number of iterations, so with a single
+       iteration the depth is now zero and there is nothing to orthogonalize. */
+    if (kin_mem->kin_m_aa > 0)
     {
-      KINProcessError(kin_mem, ret, __LINE__, __func__, __FILE__,
-                      "Initializing the orthogonalization method failed");
-      SUNDIALS_MARK_FUNCTION_END(KIN_PROFILER);
-      return ret;
+      ret = KINInitOrth(kin_mem);
+      if (ret)
+      {
+        KINProcessError(kin_mem, ret, __LINE__, __func__, __FILE__,
+                        "Initializing the orthogonalization method failed");
+        SUNDIALS_MARK_FUNCTION_END(KIN_PROFILER);
+        return ret;
+      }
     }
   }
 
