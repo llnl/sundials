@@ -900,13 +900,13 @@ program driver
   end if
 
   ! Each processor outputs subdomain information
-  write (outname, '(16Hheat2d_subdomain,f4.3,4H.txt)') myid/1000.0
+  write (outname, '("heat2d_subdomain",f4.3,".txt")') myid/1000.0
   open (100, file=outname)
   write (100, '(6(i9,1x))') nx, ny, is, ie, js, je
   close (100)
 
   ! Open output streams for results, access data array
-  write (outname, '(6Hheat2d,f4.3,4H.txt)') myid/1000.0
+  write (outname, '("heat2d",f4.3,".txt")') myid/1000.0
   open (101, file=outname)
 
   ! Output initial condition to disk
@@ -1025,11 +1025,11 @@ program driver
 
   ! Clean up and return with successful completion
   call FIDAFree(ida_mem)           ! free integrator memory
-  call FN_VDestroy_Parallel(sunvec_y)          ! free vector memory
-  call FN_VDestroy_Parallel(sunvec_f)
-  call FN_VDestroy_Parallel(sunvec_id)
-  call FN_VDestroy_Parallel(sunvec_res)
-  call FN_VDestroy_Parallel(sunvec_c)
+  call FN_VDestroy(sunvec_y)          ! free vector memory
+  call FN_VDestroy(sunvec_f)
+  call FN_VDestroy(sunvec_id)
+  call FN_VDestroy(sunvec_res)
+  call FN_VDestroy(sunvec_c)
   retval = FSUNLinSolFree(sun_LS)     ! free linear solver
   call FreeHeat2DData(ierr)           ! free user data
   call MPI_Barrier(comm, ierr)

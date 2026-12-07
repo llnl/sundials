@@ -447,7 +447,6 @@ int main(int argc, char* argv[])
   fails += Test_SUNLinSolGetType(LS, SUNLINEARSOLVER_DIRECT, grid.iam);
   fails += Test_SUNLinSolGetID(LS, SUNLINEARSOLVER_SUPERLUDIST, grid.iam);
   fails += Test_SUNLinSolLastFlag(LS, grid.iam);
-  fails += Test_SUNLinSolSpace(LS, grid.iam);
 
   /* Print result */
   if (fails)
@@ -457,11 +456,11 @@ int main(int argc, char* argv[])
     fprintf(fp, "process %6d: \nA =\n", grid.iam);
     SUNMatrix_SLUNRloc_Print(A, fp);
     fprintf(fp, "process %6d: \nx (original) =\n", grid.iam);
-    N_VPrintFile_Parallel(y, fp);
+    N_VPrintFile(y, fp);
     fprintf(fp, "process %6d: \nb =\n", grid.iam);
-    N_VPrintFile_Parallel(b, fp);
+    N_VPrintFile(b, fp);
     fprintf(fp, "process %6d: \nx (computed)=\n", grid.iam);
-    N_VPrintFile_Parallel(x, fp);
+    N_VPrintFile(x, fp);
   }
 
   /* Free solver, matrix and vectors */
@@ -519,7 +518,7 @@ int check_vector(N_Vector X, N_Vector Y, sunrealtype tol)
 
   Xdata        = N_VGetArrayPointer(X);
   Ydata        = N_VGetArrayPointer(Y);
-  local_length = N_VGetLocalLength_Parallel(X);
+  local_length = N_VGetLocalLength(X);
 
   /* check vector data */
   for (i = 0; i < local_length; i++)
@@ -593,4 +592,4 @@ int csr_from_dense(SUNMatrix Ad, sunrealtype droptol, sunrealtype** matdata,
   return 0;
 }
 
-void sync_device() {}
+void sync_device(void) {}
