@@ -109,8 +109,6 @@ team.
      - Not interfaced
    * - NVECTOR_PETSC
      - Not interfaced
-   * - NVECTOR_PTHREADS
-     - ``fnvector_pthreads_mod``
    * - NVECTOR_RAJA
      - Not interfaced
    * - NVECTOR_SERIAL

@@ -99,8 +99,7 @@ of ``N_Vector``. This allows writing the SUNDIALS solvers in a manner
 independent of the actual ``N_Vector`` implementation (which can be
 user-supplied), as well as allowing more than one ``N_Vector`` module to be
 linked into an executable file. SUNDIALS (and thus CVODES) is supplied with
-serial, MPI-parallel, and both OpenMP and Pthreads thread-parallel ``N_Vector``
-implementations.
+serial, MPI-parallel, and OpenMP thread-parallel ``N_Vector`` implementations.
 
 There were several motivations for choosing the C language for CVODE, and later
 for CVODES. First, a general movement away from Fortran and toward C in

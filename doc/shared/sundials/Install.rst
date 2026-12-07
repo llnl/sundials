@@ -1041,14 +1041,12 @@ CUDA Toolkit and compatible NVIDIA drivers are available from the `NVIDIA
 developer website <https://developer.nvidia.com/cuda-downloads>`__. SUNDIALS has
 been tested with the CUDA toolkit versions 10, 11, and 12.
 
-When CUDA support is enabled, the :ref:`CUDA NVector <NVectors.CUDA>`, the
-:ref:`cuSPARSE SUNMatrix <SUNMatrix.cuSparse>`, and the :ref:`cuSPARSE batched
-QR SUNLinearSolver <SUNLinSol.cuSolverSp>` will be built (see sections
-:numref:`Installation.LibrariesAndHeaders.Vector.CUDA`,
-:numref:`Installation.LibrariesAndHeaders.Matrix.cuSPARSE`, and
-:numref:`Installation.LibrariesAndHeaders.LinearSolver.cuSPARSE`, respectively,
-for the corresponding header files and libraries). For more information on using
-SUNDIALS with GPUs, see :ref:`SUNDIALS.GPU`.
+When CUDA support is enabled, the :ref:`CUDA NVector <NVectors.CUDA>` and the
+:ref:`cuSPARSE SUNMatrix <SUNMatrix.cuSparse>` will be built (see sections
+:numref:`Installation.LibrariesAndHeaders.Vector.CUDA` and
+:numref:`Installation.LibrariesAndHeaders.Matrix.cuSPARSE` for the corresponding
+header files and libraries). For more information on using SUNDIALS with GPUs,
+see :ref:`SUNDIALS.GPU`.
 
 To enable CUDA support, set :cmakeop:`SUNDIALS_ENABLE_CUDA` to ``ON``. If CUDA is
 installed in a nonstandard location, you may need to set
@@ -1931,11 +1929,6 @@ The `OpenMP <https://www.openmp.org/>`__ 4.0 specification added support for
 offloading computations to devices (i.e., GPUs). SUNDIALS requires OpenMP 4.5
 for GPU offloading support.
 
-When OpenMP offloading support is enabled, the :ref:`OpenMPDEV NVector
-<NVectors.OpenMPDEV>` will be built (see section
-:numref:`Installation.LibrariesAndHeaders.Vector.OpenMPDEV` for the
-corresponding header file and library).
-
 To enable OpenMP device offloading support, set the
 :cmakeop:`SUNDIALS_ENABLE_OPENMP_DEVICE` to ``ON``. For example, the following command
 will configure SUNDIALS with OpenMP device offloading support:
@@ -2054,13 +2047,9 @@ Building with PThreads
 POSIX Threads (PThreads) is an API for shared memory programming defined by the
 Institute of Electrical and Electronics Engineers (IEEE) standard POSIX.1c.
 
-When PThreads support is enabled, the :ref:`PThreads NVector
-<NVectors.PThreads>` will be built (see section
-:numref:`Installation.LibrariesAndHeaders.Vector.PThreads` for the corresponding
-header file and library).
-
-To enable PThreads support, set :cmakeop:`SUNDIALS_ENABLE_PTHREAD` to ``ON``. For
-example, the following command will configure SUNDIALS with PThreads support:
+To enable PThreads support for a Pthreads-enabled SuperLU_MT installation, set
+:cmakeop:`SUNDIALS_ENABLE_PTHREAD` to ``ON``. For example, the following command
+will configure SUNDIALS with PThreads support:
 
 .. code-block:: bash
 
@@ -2297,8 +2286,8 @@ configure SUNDIALS with SuperLU_MT support using PThreads:
 
 .. warning::
 
-   Do not mix thread types when using SUNDIALS packages. For example, if using the
-   OpenMP or PThreads NVector then the SuperLU_MT installation should use the same
+   Do not mix thread types when using SUNDIALS packages. For example, if using
+   the OpenMP NVector then the SuperLU_MT installation should use the same
    threading type.
 
 .. cmakeoption:: SUNDIALS_ENABLE_SUPERLUMT
@@ -3349,45 +3338,6 @@ link to the library given below.
    | CMake target | ``SUNDIALS::nvecopenmp``                     |
    +--------------+----------------------------------------------+
 
-.. _Installation.LibrariesAndHeaders.Vector.OpenMPDEV:
-
-OpenMPDEV
-"""""""""
-
-To use the :ref:`OpenMP device offload NVector <NVectors.OpenMPDEV>`, include
-the header file and link to the library given below.
-
-.. table:: The OpenMP device offload NVector library, header file, and CMake
-           target
-   :align: center
-
-   +--------------+----------------------------------------------+
-   | Libraries    | ``libsundials_nvecopenmpdev.LIB``            |
-   +--------------+----------------------------------------------+
-   | Headers      | ``nvector/nvector_openmpdev.h``              |
-   +--------------+----------------------------------------------+
-   | CMake target | ``SUNDIALS::nvecopenmpdev``                  |
-   +--------------+----------------------------------------------+
-
-.. _Installation.LibrariesAndHeaders.Vector.PThreads:
-
-PThreads
-""""""""
-
-To use the :ref:`POSIX Threads NVector <NVectors.PThreads>`, include the header
-file and link to the library given below.
-
-.. table:: The POSIX Threads NVector library, header file, and CMake target
-   :align: center
-
-   +--------------+----------------------------------------------+
-   | Libraries    | ``libsundials_nvecpthreads.LIB``             |
-   +--------------+----------------------------------------------+
-   | Headers      | ``nvector/nvector_pthreads.h``               |
-   +--------------+----------------------------------------------+
-   | CMake target | ``SUNDIALS::nvecpthreads``                   |
-   +--------------+----------------------------------------------+
-
 .. _Installation.LibrariesAndHeaders.Vector.ParHyp:
 
 *hypre* (ParHyp)
@@ -3761,26 +3711,6 @@ link to the library below when using those packages.
    | Headers      | ``sunlinsol/sunlinsol_band.h``               |
    +--------------+----------------------------------------------+
    | CMake target | ``SUNDIALS::sunlinsolband``                  |
-   +--------------+----------------------------------------------+
-
-.. _Installation.LibrariesAndHeaders.LinearSolver.cuSPARSE:
-
-cuSPARSE Batched QR
-"""""""""""""""""""
-
-To use the :ref:`cuSPARSE batched QR SUNLinearSolver <SUNLinSol.cuSolverSp>`,
-include the header file and link to the library given below.
-
-.. table:: The cuSPARSE batched QR SUNLinearSolver library, header file, and
-           CMake target
-   :align: center
-
-   +--------------+----------------------------------------------+
-   | Libraries    | ``libsundials_sunlinsolcusolversp.LIB``      |
-   +--------------+----------------------------------------------+
-   | Headers      | ``sunlinsol/sunlinsol_cusolversp_batchqr.h`` |
-   +--------------+----------------------------------------------+
-   | CMake target | ``SUNDIALS::sunlinsolcusolversp``            |
    +--------------+----------------------------------------------+
 
 .. _Installation.LibrariesAndHeaders.LinearSolver.Dense:

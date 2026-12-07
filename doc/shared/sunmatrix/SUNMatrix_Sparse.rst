@@ -452,8 +452,8 @@ following additional user-callable routines:
 .. note:: Within the ``SUNMatMatvec_Sparse`` routine, internal
           consistency checks are performed to ensure that the matrix
           is called with consistent ``N_Vector`` implementations.
-          These are currently limited to: NVECTOR_SERIAL,
-          NVECTOR_OPENMP, NVECTOR_PTHREADS, and NVECTOR_CUDA when using
+           These are currently limited to: NVECTOR_SERIAL,
+           NVECTOR_OPENMP, and NVECTOR_CUDA when using
           managed memory. As additional compatible vector implementations
           are added to SUNDIALS, these will be included within this
           compatibility check.

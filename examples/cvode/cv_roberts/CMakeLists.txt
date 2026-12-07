@@ -33,10 +33,6 @@ if(SUNDIALS_ENABLE_CXX_EXAMPLES AND SUNDIALS_ENABLE_SUNLINSOL_ONEMKLDENSE)
   add_subdirectory(cpp_onemkl)
 endif()
 
-if(SUNDIALS_ENABLE_CUDA_EXAMPLES AND SUNDIALS_INDEX_SIZE MATCHES "32")
-  add_subdirectory(cuda_cusolversp)
-endif()
-
 if(SUNDIALS_ENABLE_FORTRAN_EXAMPLES AND SUNDIALS_INDEX_SIZE MATCHES "64")
   add_subdirectory(fortran_dns)
   add_subdirectory(fortran_dns_constraints)

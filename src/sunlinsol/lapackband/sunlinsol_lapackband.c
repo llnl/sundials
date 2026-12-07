@@ -94,8 +94,7 @@ SUNLinearSolver SUNLinSol_LapackBand(N_Vector y, SUNMatrix A, SUNContext sunctx)
   if (SUNBandMatrix_Rows(A) != SUNBandMatrix_Columns(A)) { return (NULL); }
 
   if ((N_VGetVectorID(y) != SUNDIALS_NVEC_SERIAL) &&
-      (N_VGetVectorID(y) != SUNDIALS_NVEC_OPENMP) &&
-      (N_VGetVectorID(y) != SUNDIALS_NVEC_PTHREADS))
+      (N_VGetVectorID(y) != SUNDIALS_NVEC_OPENMP))
   {
     return (NULL);
   }

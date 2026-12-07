@@ -114,7 +114,7 @@ convergence.
 
 CVODES also provides two preconditioner modules, for use with any of the Krylov
 iterative linear solvers. The first one, CVBANDPRE, is intended to be used with
-``NVECTOR_SERIAL``, ``NVECTOR_OPENMP`` or ``NVECTOR_PTHREADS`` and provides a
+``NVECTOR_SERIAL`` or ``NVECTOR_OPENMP`` and provides a
 banded difference-quotient Jacobian-based preconditioner, with corresponding
 setup and solve routines. The second preconditioner module, CVBBDPRE, works in
 conjunction with ``NVECTOR_PARALLEL`` and generates a preconditioner that is a

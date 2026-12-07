@@ -23,10 +23,6 @@
 #include "nvector/nvector_mpiplusx.h" /* MPI+X N_Vector            */
 #if defined(USE_RAJA_NVEC)
 #include "nvector/nvector_raja.h" /* RAJA N_Vector             */
-#elif defined(USE_OMPDEV_NVEC)
-#include <omp.h>
-
-#include "nvector/nvector_openmpdev.h" /* OpenMPDEV N_Vector        */
 #elif defined(USE_HIP_NVEC)
 #include "nvector/nvector_hip.h" /* HIP N_Vector              */
 #elif defined(USE_CUDA_NVEC) || defined(USE_CUDAUVM_NVEC)
@@ -41,8 +37,6 @@
 #if defined(USE_CUDA_NVEC) || defined(USE_CUDAUVM_NVEC) || \
   defined(USE_RAJA_NVEC)
 #define USE_CUDA
-#define USE_GPU
-#elif defined(USE_OMPDEV_NVEC)
 #define USE_GPU
 #elif defined(USE_HIP_NVEC)
 #define USE_HIP
@@ -70,12 +64,6 @@ using XYZ_KERNEL_SERIAL_POLICY = RAJA::KernelPolicy<RAJA::statement::For<
 using EXEC_POLICY                = RAJA::cuda_exec<256, false>;
 constexpr auto LocalNvector      = N_VNew_Raja;
 constexpr auto CopyVecFromDevice = N_VCopyFromDevice_Raja;
-
-#elif USE_OMPDEV_NVEC
-#define NVECTOR_ID_STRING "OpenMPDEV"
-using EXEC_POLICY                = RAJA::omp_target_parallel_for_exec<256>;
-constexpr auto LocalNvector      = N_VNew_OpenMPDEV;
-constexpr auto CopyVecFromDevice = N_VCopyFromDevice_OpenMPDEV;
 
 #elif USE_CUDAUVM_NVEC
 #define NVECTOR_ID_STRING "CUDA-managed"
@@ -190,10 +178,6 @@ static int EnableFusedVectorOps(N_Vector y)
 #elif defined(USE_RAJA_NVEC)
   retval = N_VEnableFusedOps_Raja(N_VGetLocalVector_MPIPlusX(y), 1);
   if (check_retval(&retval, "N_VEnableFusedOps_Raja", 1, myid)) return (-1);
-#elif defined(USE_OMPDEV_NVEC)
-  retval = N_VEnableFusedOps_OpenMPDEV(N_VGetLocalVector_MPIPlusX(y), 1);
-  if (check_retval(&retval, "N_VEnableFusedOps_OpenMPDEV", 1, myid))
-    return (-1);
 #else
   retval = N_VEnableFusedOps_Serial(N_VGetLocalVector_MPIPlusX(y), 1);
   if (check_retval(&retval, "N_VEnableFusedOps_Serial", 1, myid))

@@ -100,9 +100,6 @@ include the following:
    # Enable/disable OpenMP support
    SUNDIALS_OPENMP = ON or OFF
 
-   # Enable/disable OpenMP device offloading support
-   SUNDIALS_OPENMPDEV = ON or OFF
-
    # Enable/disable CUDA support
    SUNDIALS_CUDA = ON or OFF
 

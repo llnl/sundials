@@ -100,7 +100,6 @@ memory management or memory pooling.
    :ref:`SYCL <NVectors.SYCL>`                                 X\ :sup:`3`  X\ :sup:`3`  X            X                 X
    :ref:`RAJA <NVectors.RAJA>`                                 X            X            X            X                 X
    :ref:`KOKKOS <NVectors.Kokkos>`                             X            X            X            X                 X
-   :ref:`OPENMPDEV <NVectors.OPENMPDEV>`                       X            X\ :sup:`2`  X\ :sup:`2`  X
    ==========================================================  ===========  ===========  ===========  ================  ===========
 
 .. tabularcolumns:: |\Y{0.25}|\Y{0.15}|\Y{0.15}|\Y{0.15}|\Y{0.15}|\Y{0.15}|
@@ -126,7 +125,6 @@ memory management or memory pooling.
    ==========================================================  ===========  ===========  ===========  ================  ===========
    SUNLinearSolver                                             CUDA         ROCm/HIP     oneAPI       Unmanaged Memory  UVM
    ==========================================================  ===========  ===========  ===========  ================  ===========
-   :ref:`CUSOLVERSP <SUNLinSol.cuSolverSp>`                    X                                      X                 X
    :ref:`ONEMKLDENSE <SUNLinSol.OneMklDense>`                  X\ :sup:`3`  X\ :sup:`3`  X            X                 X
    :ref:`MAGMADENSE <SUNLinSol.MagmaDense>`                    X                                      X                 X
    :ref:`GINKGO <SUNLinSol.Ginkgo>`                            X            X                         X                 X

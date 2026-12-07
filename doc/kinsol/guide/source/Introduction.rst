@@ -74,8 +74,8 @@ vector module design is shared across the SUNDIALS suite. This :c:type:`N_Vector
 abstract vector operations with the actual routines attached by a particular implementation (such as serial or parallel)
 of ``N_Vector``. This abstraction allows writing the SUNDIALS solvers in a manner independent of the actual
 ``N_Vector`` implementation (which can be user-supplied), as well as allowing more than one ``N_Vector`` module linked
-into an executable file. SUNDIALS (and thus KINSOL) is supplied with serial, MPI-parallel, OpenMP
-and Pthreads thread-parallel ``N_Vector`` implementations, as well as multiple ``N_Vector``
+into an executable file. SUNDIALS (and thus KINSOL) is supplied with serial, MPI-parallel, and OpenMP
+thread-parallel ``N_Vector`` implementations, as well as multiple ``N_Vector``
 implementations designed to leverage GPU architectures (see Chapter :numref:`NVectors` for
 further details).
 
