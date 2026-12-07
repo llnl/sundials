@@ -43,6 +43,8 @@ using namespace sundials::hip::impl;
  */
 
 // Functions attached to the N_Vector
+extern "C" {
+
 static void nvAbs_Hip(N_Vector x, N_Vector z);
 static void nvAddConst_Hip(N_Vector x, sunrealtype b, N_Vector z);
 static SUNErrCode nvBufPack_Hip(N_Vector x, void* buf);
@@ -124,6 +126,8 @@ static sunrealtype nvWrmsNormMask_Hip(N_Vector x, N_Vector w, N_Vector id);
 static SUNErrCode nvWrmsNormVectorArray_Hip(int nvec, N_Vector* X, N_Vector* W,
                                             sunrealtype* nrm);
 static sunrealtype nvWrmsNorm_Hip(N_Vector x, N_Vector w);
+
+} // extern "C"
 
 // Allocate vector data
 static int AllocateData(N_Vector v);
