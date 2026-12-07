@@ -39,7 +39,7 @@ extern "C" {
  * I. Content structure
  * ---------------------------------------------------------------------------*/
 
-struct _SUNNonlinearSolverContent_PetscSNES
+struct SUNNonlinearSolverContent_PetscSNES_
 {
   int sysfn_last_err; /* last error returned by the system function Sys */
   PetscErrorCode petsc_last_err; /* last error return by PETSc */
@@ -53,7 +53,7 @@ struct _SUNNonlinearSolverContent_PetscSNES
   SUNNonlinSolSysFn Sys; /* nonlinear system function         */
 };
 
-typedef struct _SUNNonlinearSolverContent_PetscSNES* SUNNonlinearSolverContent_PetscSNES;
+typedef struct SUNNonlinearSolverContent_PetscSNES_* SUNNonlinearSolverContent_PetscSNES;
 
 /* -----------------------------------------------------------------------------
  * II: Exported functions
@@ -64,34 +64,6 @@ typedef struct _SUNNonlinearSolverContent_PetscSNES* SUNNonlinearSolverContent_P
 SUNDIALS_EXPORT
 SUNNonlinearSolver SUNNonlinSol_PetscSNES(N_Vector y, SNES snes,
                                           SUNContext sunctx);
-
-/* SUNNonlinearSolver API functions */
-
-SUNDIALS_EXPORT
-SUNNonlinearSolver_Type SUNNonlinSolGetType_PetscSNES(SUNNonlinearSolver NLS);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNNonlinSolInitialize_PetscSNES(SUNNonlinearSolver NLS);
-
-SUNDIALS_EXPORT
-int SUNNonlinSolSolve_PetscSNES(SUNNonlinearSolver NLS, N_Vector y0, N_Vector y,
-                                N_Vector w, sunrealtype tol,
-                                sunbooleantype callLSetup, void* mem);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNNonlinSolSetSysFn_PetscSNES(SUNNonlinearSolver NLS,
-                                          SUNNonlinSolSysFn SysFn);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNNonlinSolGetNumIters_PetscSNES(SUNNonlinearSolver NLS,
-                                             long int* nni);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNNonlinSolGetNumConvFails_PetscSNES(SUNNonlinearSolver NLS,
-                                                 long int* nconvfails);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNNonlinSolFree_PetscSNES(SUNNonlinearSolver NLS);
 
 /* Implementation specific functions */
 
