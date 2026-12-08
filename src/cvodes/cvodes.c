@@ -515,41 +515,39 @@ void* CVodeCreate(int lmm, SUNContext sunctx)
   cv_mem->cv_uround = SUN_UNIT_ROUNDOFF;
 
   /* Set default values for integrator optional inputs */
-  cv_mem->cv_f                = NULL;
-  cv_mem->cv_user_data        = NULL;
-  cv_mem->cv_itol             = CV_NN;
-  cv_mem->cv_atolmin0         = SUNTRUE;
-  cv_mem->cv_user_efun        = SUNFALSE;
-  cv_mem->cv_efun             = NULL;
-  cv_mem->cv_e_data           = NULL;
-  cv_mem->cv_monitorfun       = NULL;
-  cv_mem->cv_monitor_interval = 0;
-  cv_mem->cv_qmax             = maxord;
-  cv_mem->cv_mxstep           = MXSTEP_DEFAULT;
-  cv_mem->cv_mxhnil           = MXHNIL_DEFAULT;
-  cv_mem->cv_sldeton          = SUNFALSE;
-  cv_mem->cv_hin              = ZERO;
-  cv_mem->cv_hmin             = HMIN_DEFAULT;
-  cv_mem->cv_hmax_inv         = HMAX_INV_DEFAULT;
-  cv_mem->cv_eta_min_fx       = ETA_MIN_FX_DEFAULT;
-  cv_mem->cv_eta_max_fx       = ETA_MAX_FX_DEFAULT;
-  cv_mem->cv_eta_max_fs       = ETA_MAX_FS_DEFAULT;
-  cv_mem->cv_eta_max_es       = ETA_MAX_ES_DEFAULT;
-  cv_mem->cv_eta_max_gs       = ETA_MAX_GS_DEFAULT;
-  cv_mem->cv_eta_min          = ETA_MIN_DEFAULT;
-  cv_mem->cv_eta_min_ef       = ETA_MIN_EF_DEFAULT;
-  cv_mem->cv_eta_max_ef       = ETA_MAX_EF_DEFAULT;
-  cv_mem->cv_eta_cf           = ETA_CF_DEFAULT;
-  cv_mem->cv_small_nst        = SMALL_NST_DEFAULT;
-  cv_mem->cv_small_nef        = SMALL_NEF_DEFAULT;
-  cv_mem->cv_tstopset         = SUNFALSE;
-  cv_mem->cv_tstopinterp      = SUNFALSE;
-  cv_mem->cv_maxnef           = MXNEF;
-  cv_mem->cv_maxncf           = MXNCF;
-  cv_mem->cv_nlscoef          = CORTES;
-  cv_mem->cv_msbp             = MSBP_DEFAULT;
-  cv_mem->cv_dgmax_lsetup     = DGMAX_LSETUP_DEFAULT;
-  cv_mem->convfail            = CV_NO_FAILURES;
+  cv_mem->cv_f            = NULL;
+  cv_mem->cv_user_data    = NULL;
+  cv_mem->cv_itol         = CV_NN;
+  cv_mem->cv_atolmin0     = SUNTRUE;
+  cv_mem->cv_user_efun    = SUNFALSE;
+  cv_mem->cv_efun         = NULL;
+  cv_mem->cv_e_data       = NULL;
+  cv_mem->cv_qmax         = maxord;
+  cv_mem->cv_mxstep       = MXSTEP_DEFAULT;
+  cv_mem->cv_mxhnil       = MXHNIL_DEFAULT;
+  cv_mem->cv_sldeton      = SUNFALSE;
+  cv_mem->cv_hin          = ZERO;
+  cv_mem->cv_hmin         = HMIN_DEFAULT;
+  cv_mem->cv_hmax_inv     = HMAX_INV_DEFAULT;
+  cv_mem->cv_eta_min_fx   = ETA_MIN_FX_DEFAULT;
+  cv_mem->cv_eta_max_fx   = ETA_MAX_FX_DEFAULT;
+  cv_mem->cv_eta_max_fs   = ETA_MAX_FS_DEFAULT;
+  cv_mem->cv_eta_max_es   = ETA_MAX_ES_DEFAULT;
+  cv_mem->cv_eta_max_gs   = ETA_MAX_GS_DEFAULT;
+  cv_mem->cv_eta_min      = ETA_MIN_DEFAULT;
+  cv_mem->cv_eta_min_ef   = ETA_MIN_EF_DEFAULT;
+  cv_mem->cv_eta_max_ef   = ETA_MAX_EF_DEFAULT;
+  cv_mem->cv_eta_cf       = ETA_CF_DEFAULT;
+  cv_mem->cv_small_nst    = SMALL_NST_DEFAULT;
+  cv_mem->cv_small_nef    = SMALL_NEF_DEFAULT;
+  cv_mem->cv_tstopset     = SUNFALSE;
+  cv_mem->cv_tstopinterp  = SUNFALSE;
+  cv_mem->cv_maxnef       = MXNEF;
+  cv_mem->cv_maxncf       = MXNCF;
+  cv_mem->cv_nlscoef      = CORTES;
+  cv_mem->cv_msbp         = MSBP_DEFAULT;
+  cv_mem->cv_dgmax_lsetup = DGMAX_LSETUP_DEFAULT;
+  cv_mem->convfail        = CV_NO_FAILURES;
 
   /* Initialize inequality constraint variables */
   cv_mem->cv_constraints         = NULL;
@@ -627,11 +625,6 @@ void* CVodeCreate(int lmm, SUNContext sunctx)
   cv_mem->cv_qmax_allocQ = maxord;
   cv_mem->cv_qmax_allocS = maxord;
 
-  /* Initialize lrw and liw */
-
-  cv_mem->cv_lrw = 65 + 2 * L_MAX + NUM_TESTS;
-  cv_mem->cv_liw = 52;
-
   /* No mallocs have been done yet */
 
   cv_mem->cv_VabstolMallocDone     = SUNFALSE;
@@ -695,7 +688,6 @@ int CVodeInit(void* cvode_mem, CVRhsFn f, sunrealtype t0, N_Vector y0)
 {
   CVodeMem cv_mem;
   sunbooleantype nvectorOK, allocOK;
-  sunindextype lrw1, liw1;
   int i, k, retval;
   SUNNonlinearSolver NLS;
 
@@ -738,17 +730,6 @@ int CVodeInit(void* cvode_mem, CVRhsFn f, sunrealtype t0, N_Vector y0)
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }
-
-  /* Set space requirements for one N_Vector */
-
-  if (y0->ops->nvspace != NULL) { N_VSpace(y0, &lrw1, &liw1); }
-  else
-  {
-    lrw1 = 0;
-    liw1 = 0;
-  }
-  cv_mem->cv_lrw1 = lrw1;
-  cv_mem->cv_liw1 = liw1;
 
   /* Allocate the vectors (using y0 as a template) */
 
@@ -1115,9 +1096,7 @@ int CVodeSVtolerances(void* cvode_mem, sunrealtype reltol, N_Vector abstol)
 
   if (!(cv_mem->cv_VabstolMallocDone))
   {
-    cv_mem->cv_Vabstol = N_VClone(cv_mem->cv_ewt);
-    cv_mem->cv_lrw += cv_mem->cv_lrw1;
-    cv_mem->cv_liw += cv_mem->cv_liw1;
+    cv_mem->cv_Vabstol           = N_VClone(cv_mem->cv_ewt);
     cv_mem->cv_VabstolMallocDone = SUNTRUE;
   }
 
@@ -1178,7 +1157,6 @@ int CVodeQuadInit(void* cvode_mem, CVQuadRhsFn fQ, N_Vector yQ0)
 {
   CVodeMem cv_mem;
   sunbooleantype allocOK;
-  sunindextype lrw1Q, liw1Q;
 
   /* Check cvode_mem */
   if (cvode_mem == NULL)
@@ -1187,11 +1165,6 @@ int CVodeQuadInit(void* cvode_mem, CVQuadRhsFn fQ, N_Vector yQ0)
     return (CV_MEM_NULL);
   }
   cv_mem = (CVodeMem)cvode_mem;
-
-  /* Set space requirements for one N_Vector */
-  N_VSpace(yQ0, &lrw1Q, &liw1Q);
-  cv_mem->cv_lrw1Q = lrw1Q;
-  cv_mem->cv_liw1Q = liw1Q;
 
   /* Allocate the vectors (using yQ0 as a template) */
   allocOK = cvQuadAllocVectors(cv_mem, yQ0);
@@ -1393,9 +1366,7 @@ int CVodeQuadSVtolerances(void* cvode_mem, sunrealtype reltolQ, N_Vector abstolQ
 
   if (!(cv_mem->cv_VabstolQMallocDone))
   {
-    cv_mem->cv_VabstolQ = N_VClone(cv_mem->cv_tempvQ);
-    cv_mem->cv_lrw += cv_mem->cv_lrw1Q;
-    cv_mem->cv_liw += cv_mem->cv_liw1Q;
+    cv_mem->cv_VabstolQ           = N_VClone(cv_mem->cv_tempvQ);
     cv_mem->cv_VabstolQMallocDone = SUNTRUE;
   }
 
@@ -2145,7 +2116,6 @@ int CVodeSensSStolerances(void* cvode_mem, sunrealtype reltolS,
       (sunrealtype*)malloc(cv_mem->cv_Ns * sizeof(sunrealtype));
     cv_mem->cv_atolSmin0 =
       (sunbooleantype*)malloc(cv_mem->cv_Ns * sizeof(sunbooleantype));
-    cv_mem->cv_lrw += cv_mem->cv_Ns;
     cv_mem->cv_SabstolSMallocDone = SUNTRUE;
   }
 
@@ -2226,8 +2196,6 @@ int CVodeSensSVtolerances(void* cvode_mem, sunrealtype reltolS, N_Vector* abstol
     cv_mem->cv_VabstolS = N_VCloneVectorArray(cv_mem->cv_Ns, cv_mem->cv_tempv);
     cv_mem->cv_atolSmin0 =
       (sunbooleantype*)malloc(cv_mem->cv_Ns * sizeof(sunbooleantype));
-    cv_mem->cv_lrw += cv_mem->cv_Ns * cv_mem->cv_lrw1;
-    cv_mem->cv_liw += cv_mem->cv_Ns * cv_mem->cv_liw1;
     cv_mem->cv_VabstolSMallocDone = SUNTRUE;
   }
 
@@ -2510,7 +2478,6 @@ int CVodeQuadSensSStolerances(void* cvode_mem, sunrealtype reltolQS,
       (sunrealtype*)malloc(cv_mem->cv_Ns * sizeof(sunrealtype));
     cv_mem->cv_atolQSmin0 =
       (sunbooleantype*)malloc(cv_mem->cv_Ns * sizeof(sunbooleantype));
-    cv_mem->cv_lrw += cv_mem->cv_Ns;
     cv_mem->cv_SabstolQSMallocDone = SUNTRUE;
   }
 
@@ -2601,8 +2568,6 @@ int CVodeQuadSensSVtolerances(void* cvode_mem, sunrealtype reltolQS,
     cv_mem->cv_VabstolQS = N_VCloneVectorArray(cv_mem->cv_Ns, cv_mem->cv_tempvQ);
     cv_mem->cv_atolQSmin0 =
       (sunbooleantype*)malloc(cv_mem->cv_Ns * sizeof(sunbooleantype));
-    cv_mem->cv_lrw += cv_mem->cv_Ns * cv_mem->cv_lrw1Q;
-    cv_mem->cv_liw += cv_mem->cv_Ns * cv_mem->cv_liw1Q;
     cv_mem->cv_VabstolQSMallocDone = SUNTRUE;
   }
 
@@ -2726,9 +2691,6 @@ int CVodeRootInit(void* cvode_mem, int nrtfn, CVRootFn g)
     cv_mem->cv_rootdir = NULL;
     free(cv_mem->cv_gactive);
     cv_mem->cv_gactive = NULL;
-
-    cv_mem->cv_lrw -= 3 * (cv_mem->cv_nrtfn);
-    cv_mem->cv_liw -= 3 * (cv_mem->cv_nrtfn);
   }
 
   /* If CVodeRootInit() was called with nrtfn == 0, then set cv_nrtfn to
@@ -2763,9 +2725,6 @@ int CVodeRootInit(void* cvode_mem, int nrtfn, CVRootFn g)
         cv_mem->cv_rootdir = NULL;
         free(cv_mem->cv_gactive);
         cv_mem->cv_gactive = NULL;
-
-        cv_mem->cv_lrw -= 3 * nrt;
-        cv_mem->cv_liw -= 3 * nrt;
 
         cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
                        MSGCV_NULL_G);
@@ -2880,9 +2839,6 @@ int CVodeRootInit(void* cvode_mem, int nrtfn, CVRootFn g)
 
   /* Set default values for gactive (all active) */
   for (i = 0; i < nrt; i++) { cv_mem->cv_gactive[i] = SUNTRUE; }
-
-  cv_mem->cv_lrw += 3 * nrt;
-  cv_mem->cv_liw += 3 * nrt;
 
   return (CV_SUCCESS);
 }
@@ -4468,7 +4424,7 @@ void CVodeFree(void** cvode_mem)
   free(cv_mem->cv_Zvecs);
   cv_mem->cv_Zvecs = NULL;
 
-  if (cv_mem->proj_mem) { cvProjFree(&(cv_mem->proj_mem)); }
+  cvProjFree(&(cv_mem->proj_mem));
 
 #if defined(SUNDIALS_ENABLE_PYTHON)
   cvode_user_supplied_fn_table_destroy(cv_mem->python);
@@ -4513,6 +4469,7 @@ void CVodeQuadFree(void* cvode_mem)
 void CVodeSensFree(void* cvode_mem)
 {
   CVodeMem cv_mem;
+  SUNErrCode retval;
 
   if (cvode_mem == NULL) { return; }
   cv_mem = (CVodeMem)cvode_mem;
@@ -4561,29 +4518,46 @@ void CVodeSensFree(void* cvode_mem)
   /* if CVODES created a NLS object then free it */
   if (cv_mem->ownNLSsim)
   {
-    SUNNonlinSolFree(cv_mem->NLSsim);
-    cv_mem->ownNLSsim = SUNFALSE;
-    cv_mem->NLSsim    = NULL;
+    retval = SUNNonlinSolFree(cv_mem->NLSsim);
+    if (retval != SUN_SUCCESS)
+    {
+      cvProcessError(cv_mem, CV_NLS_FAIL, __LINE__, __func__, __FILE__,
+                     "Freeing nonlinear solver failed");
+      return;
+    }
   }
+  cv_mem->ownNLSsim = SUNFALSE;
+  cv_mem->NLSsim    = NULL;
+
   if (cv_mem->ownNLSstg)
   {
-    SUNNonlinSolFree(cv_mem->NLSstg);
-    cv_mem->ownNLSstg = SUNFALSE;
-    cv_mem->NLSstg    = NULL;
+    retval = SUNNonlinSolFree(cv_mem->NLSstg);
+    if (retval != SUN_SUCCESS)
+    {
+      cvProcessError(cv_mem, CV_NLS_FAIL, __LINE__, __func__, __FILE__,
+                     "Freeing nonlinear solver failed");
+      return;
+    }
   }
+  cv_mem->ownNLSstg = SUNFALSE;
+  cv_mem->NLSstg    = NULL;
+
   if (cv_mem->ownNLSstg1)
   {
-    SUNNonlinSolFree(cv_mem->NLSstg1);
-    cv_mem->ownNLSstg1 = SUNFALSE;
-    cv_mem->NLSstg1    = NULL;
+    retval = SUNNonlinSolFree(cv_mem->NLSstg1);
+    if (retval != SUN_SUCCESS)
+    {
+      cvProcessError(cv_mem, CV_NLS_FAIL, __LINE__, __func__, __FILE__,
+                     "Freeing nonlinear solver failed");
+      return;
+    }
   }
+  cv_mem->ownNLSstg1 = SUNFALSE;
+  cv_mem->NLSstg1    = NULL;
 
   /* free min atol array if necessary */
-  if (cv_mem->cv_atolSmin0)
-  {
-    free(cv_mem->cv_atolSmin0);
-    cv_mem->cv_atolSmin0 = NULL;
-  }
+  free(cv_mem->cv_atolSmin0);
+  cv_mem->cv_atolSmin0 = NULL;
 }
 
 /*
@@ -4609,11 +4583,8 @@ void CVodeQuadSensFree(void* cvode_mem)
   }
 
   /* free min atol array if necessary */
-  if (cv_mem->cv_atolQSmin0)
-  {
-    free(cv_mem->cv_atolQSmin0);
-    cv_mem->cv_atolQSmin0 = NULL;
-  }
+  free(cv_mem->cv_atolQSmin0);
+  cv_mem->cv_atolQSmin0 = NULL;
 }
 
 /*
@@ -4655,9 +4626,6 @@ static sunbooleantype cvCheckNvector(N_Vector tmpl)
  * zn[0], ..., zn[maxord].
  * If all memory allocations are successful, cvAllocVectors returns SUNTRUE.
  * Otherwise all allocated memory is freed and cvAllocVectors returns SUNFALSE.
- * This routine also sets the optional outputs lrw and liw, which are
- * (respectively) the lengths of the real and integer work spaces
- * allocated here.
  */
 
 static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
@@ -4673,6 +4641,7 @@ static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
   if (cv_mem->cv_acor == NULL)
   {
     N_VDestroy(cv_mem->cv_ewt);
+    cv_mem->cv_ewt = NULL;
     return (SUNFALSE);
   }
 
@@ -4680,7 +4649,9 @@ static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
   if (cv_mem->cv_tempv == NULL)
   {
     N_VDestroy(cv_mem->cv_ewt);
+    cv_mem->cv_ewt = NULL;
     N_VDestroy(cv_mem->cv_acor);
+    cv_mem->cv_acor = NULL;
     return (SUNFALSE);
   }
 
@@ -4688,8 +4659,11 @@ static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
   if (cv_mem->cv_ftemp == NULL)
   {
     N_VDestroy(cv_mem->cv_tempv);
+    cv_mem->cv_tempv = NULL;
     N_VDestroy(cv_mem->cv_ewt);
+    cv_mem->cv_ewt = NULL;
     N_VDestroy(cv_mem->cv_acor);
+    cv_mem->cv_acor = NULL;
     return (SUNFALSE);
   }
 
@@ -4697,9 +4671,13 @@ static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
   if (cv_mem->cv_vtemp1 == NULL)
   {
     N_VDestroy(cv_mem->cv_ftemp);
+    cv_mem->cv_ftemp = NULL;
     N_VDestroy(cv_mem->cv_tempv);
+    cv_mem->cv_tempv = NULL;
     N_VDestroy(cv_mem->cv_ewt);
+    cv_mem->cv_ewt = NULL;
     N_VDestroy(cv_mem->cv_acor);
+    cv_mem->cv_acor = NULL;
     return (SUNFALSE);
   }
 
@@ -4707,10 +4685,15 @@ static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
   if (cv_mem->cv_vtemp2 == NULL)
   {
     N_VDestroy(cv_mem->cv_vtemp1);
+    cv_mem->cv_vtemp1 = NULL;
     N_VDestroy(cv_mem->cv_ftemp);
+    cv_mem->cv_ftemp = NULL;
     N_VDestroy(cv_mem->cv_tempv);
+    cv_mem->cv_tempv = NULL;
     N_VDestroy(cv_mem->cv_ewt);
+    cv_mem->cv_ewt = NULL;
     N_VDestroy(cv_mem->cv_acor);
+    cv_mem->cv_acor = NULL;
     return (SUNFALSE);
   }
 
@@ -4718,11 +4701,17 @@ static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
   if (cv_mem->cv_vtemp3 == NULL)
   {
     N_VDestroy(cv_mem->cv_vtemp2);
+    cv_mem->cv_vtemp2 = NULL;
     N_VDestroy(cv_mem->cv_vtemp1);
+    cv_mem->cv_vtemp1 = NULL;
     N_VDestroy(cv_mem->cv_ftemp);
+    cv_mem->cv_ftemp = NULL;
     N_VDestroy(cv_mem->cv_tempv);
+    cv_mem->cv_tempv = NULL;
     N_VDestroy(cv_mem->cv_ewt);
+    cv_mem->cv_ewt = NULL;
     N_VDestroy(cv_mem->cv_acor);
+    cv_mem->cv_acor = NULL;
     return (SUNFALSE);
   }
 
@@ -4734,20 +4723,27 @@ static sunbooleantype cvAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
     if (cv_mem->cv_zn[j] == NULL)
     {
       N_VDestroy(cv_mem->cv_ewt);
+      cv_mem->cv_ewt = NULL;
       N_VDestroy(cv_mem->cv_acor);
+      cv_mem->cv_acor = NULL;
       N_VDestroy(cv_mem->cv_tempv);
+      cv_mem->cv_tempv = NULL;
       N_VDestroy(cv_mem->cv_ftemp);
+      cv_mem->cv_ftemp = NULL;
       N_VDestroy(cv_mem->cv_vtemp1);
+      cv_mem->cv_vtemp1 = NULL;
       N_VDestroy(cv_mem->cv_vtemp2);
+      cv_mem->cv_vtemp2 = NULL;
       N_VDestroy(cv_mem->cv_vtemp3);
-      for (i = 0; i < j; i++) { N_VDestroy(cv_mem->cv_zn[i]); }
+      cv_mem->cv_vtemp3 = NULL;
+      for (i = 0; i < j; i++)
+      {
+        N_VDestroy(cv_mem->cv_zn[i]);
+        cv_mem->cv_zn[i] = NULL;
+      }
       return (SUNFALSE);
     }
   }
-
-  /* Update solver workspace lengths  */
-  cv_mem->cv_lrw += (cv_mem->cv_qmax + 8) * cv_mem->cv_lrw1;
-  cv_mem->cv_liw += (cv_mem->cv_qmax + 8) * cv_mem->cv_liw1;
 
   /* Store the value of qmax used here */
   cv_mem->cv_qmax_alloc = cv_mem->cv_qmax;
@@ -4768,30 +4764,33 @@ static void cvFreeVectors(CVodeMem cv_mem)
   maxord = cv_mem->cv_qmax_alloc;
 
   N_VDestroy(cv_mem->cv_ewt);
+  cv_mem->cv_ewt = NULL;
   N_VDestroy(cv_mem->cv_acor);
+  cv_mem->cv_acor = NULL;
   N_VDestroy(cv_mem->cv_tempv);
+  cv_mem->cv_tempv = NULL;
   N_VDestroy(cv_mem->cv_ftemp);
+  cv_mem->cv_ftemp = NULL;
   N_VDestroy(cv_mem->cv_vtemp1);
+  cv_mem->cv_vtemp1 = NULL;
   N_VDestroy(cv_mem->cv_vtemp2);
+  cv_mem->cv_vtemp2 = NULL;
   N_VDestroy(cv_mem->cv_vtemp3);
-  for (j = 0; j <= maxord; j++) { N_VDestroy(cv_mem->cv_zn[j]); }
-
-  cv_mem->cv_lrw -= (maxord + 8) * cv_mem->cv_lrw1;
-  cv_mem->cv_liw -= (maxord + 8) * cv_mem->cv_liw1;
+  cv_mem->cv_vtemp3 = NULL;
+  for (j = 0; j <= maxord; j++)
+  {
+    N_VDestroy(cv_mem->cv_zn[j]);
+    cv_mem->cv_zn[j] = NULL;
+  }
 
   if (cv_mem->cv_VabstolMallocDone)
   {
     N_VDestroy(cv_mem->cv_Vabstol);
-    cv_mem->cv_lrw -= cv_mem->cv_lrw1;
-    cv_mem->cv_liw -= cv_mem->cv_liw1;
+    cv_mem->cv_Vabstol = NULL;
   }
 
-  if (cv_mem->cv_constraints)
-  {
-    N_VDestroy(cv_mem->cv_constraints);
-    cv_mem->cv_lrw -= cv_mem->cv_lrw1;
-    cv_mem->cv_liw -= cv_mem->cv_liw1;
-  }
+  N_VDestroy(cv_mem->cv_constraints);
+  cv_mem->cv_constraints = NULL;
 }
 
 /*
@@ -4859,10 +4858,6 @@ static sunbooleantype cvQuadAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
   /* Store the value of qmax used here */
   cv_mem->cv_qmax_allocQ = cv_mem->cv_qmax;
 
-  /* Update solver workspace lengths */
-  cv_mem->cv_lrw += (cv_mem->cv_qmax + 5) * cv_mem->cv_lrw1Q;
-  cv_mem->cv_liw += (cv_mem->cv_qmax + 5) * cv_mem->cv_liw1Q;
-
   return (SUNTRUE);
 }
 
@@ -4885,15 +4880,7 @@ static void cvQuadFreeVectors(CVodeMem cv_mem)
 
   for (j = 0; j <= maxord; j++) { N_VDestroy(cv_mem->cv_znQ[j]); }
 
-  cv_mem->cv_lrw -= (maxord + 5) * cv_mem->cv_lrw1Q;
-  cv_mem->cv_liw -= (maxord + 5) * cv_mem->cv_liw1Q;
-
-  if (cv_mem->cv_VabstolQMallocDone)
-  {
-    N_VDestroy(cv_mem->cv_VabstolQ);
-    cv_mem->cv_lrw -= cv_mem->cv_lrw1Q;
-    cv_mem->cv_liw -= cv_mem->cv_liw1Q;
-  }
+  if (cv_mem->cv_VabstolQMallocDone) { N_VDestroy(cv_mem->cv_VabstolQ); }
 
   cv_mem->cv_VabstolQMallocDone = SUNFALSE;
 }
@@ -5005,12 +4992,6 @@ static sunbooleantype cvSensAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
     return (SUNFALSE);
   }
 
-  /* Update solver workspace lengths */
-  cv_mem->cv_lrw += (cv_mem->cv_qmax + 6) * cv_mem->cv_Ns * cv_mem->cv_lrw1 +
-                    cv_mem->cv_Ns;
-  cv_mem->cv_liw += (cv_mem->cv_qmax + 6) * cv_mem->cv_Ns * cv_mem->cv_liw1 +
-                    cv_mem->cv_Ns;
-
   /* Store the value of qmax used here */
   cv_mem->cv_qmax_allocS = cv_mem->cv_qmax;
 
@@ -5045,22 +5026,14 @@ static void cvSensFreeVectors(CVodeMem cv_mem)
   free(cv_mem->cv_plist);
   cv_mem->cv_plist = NULL;
 
-  cv_mem->cv_lrw -= (maxord + 6) * cv_mem->cv_Ns * cv_mem->cv_lrw1 +
-                    cv_mem->cv_Ns;
-  cv_mem->cv_liw -= (maxord + 6) * cv_mem->cv_Ns * cv_mem->cv_liw1 +
-                    cv_mem->cv_Ns;
-
   if (cv_mem->cv_VabstolSMallocDone)
   {
     N_VDestroyVectorArray(cv_mem->cv_VabstolS, cv_mem->cv_Ns);
-    cv_mem->cv_lrw -= cv_mem->cv_Ns * cv_mem->cv_lrw1;
-    cv_mem->cv_liw -= cv_mem->cv_Ns * cv_mem->cv_liw1;
   }
   if (cv_mem->cv_SabstolSMallocDone)
   {
     free(cv_mem->cv_SabstolS);
     cv_mem->cv_SabstolS = NULL;
-    cv_mem->cv_lrw -= cv_mem->cv_Ns;
   }
   cv_mem->cv_VabstolSMallocDone = SUNFALSE;
   cv_mem->cv_SabstolSMallocDone = SUNFALSE;
@@ -5138,10 +5111,6 @@ static sunbooleantype cvQuadSensAllocVectors(CVodeMem cv_mem, N_Vector tmpl)
     }
   }
 
-  /* Update solver workspace lengths */
-  cv_mem->cv_lrw += (cv_mem->cv_qmax + 5) * cv_mem->cv_Ns * cv_mem->cv_lrw1Q;
-  cv_mem->cv_liw += (cv_mem->cv_qmax + 5) * cv_mem->cv_Ns * cv_mem->cv_liw1Q;
-
   /* Store the value of qmax used here */
   cv_mem->cv_qmax_allocQS = cv_mem->cv_qmax;
 
@@ -5172,20 +5141,14 @@ static void cvQuadSensFreeVectors(CVodeMem cv_mem)
     N_VDestroyVectorArray(cv_mem->cv_znQS[j], cv_mem->cv_Ns);
   }
 
-  cv_mem->cv_lrw -= (maxord + 5) * cv_mem->cv_Ns * cv_mem->cv_lrw1Q;
-  cv_mem->cv_liw -= (maxord + 5) * cv_mem->cv_Ns * cv_mem->cv_liw1Q;
-
   if (cv_mem->cv_VabstolQSMallocDone)
   {
     N_VDestroyVectorArray(cv_mem->cv_VabstolQS, cv_mem->cv_Ns);
-    cv_mem->cv_lrw -= cv_mem->cv_Ns * cv_mem->cv_lrw1Q;
-    cv_mem->cv_liw -= cv_mem->cv_Ns * cv_mem->cv_liw1Q;
   }
   if (cv_mem->cv_SabstolQSMallocDone)
   {
     free(cv_mem->cv_SabstolQS);
     cv_mem->cv_SabstolQS = NULL;
-    cv_mem->cv_lrw -= cv_mem->cv_Ns;
   }
   cv_mem->cv_VabstolQSMallocDone = SUNFALSE;
   cv_mem->cv_SabstolQSMallocDone = SUNFALSE;
@@ -7896,15 +7859,6 @@ static void cvCompleteStep(CVodeMem cv_mem)
     cv_mem->cv_saved_tq5 = cv_mem->cv_tq[5];
     cv_mem->cv_indx_acor = cv_mem->cv_qmax;
   }
-
-#ifdef SUNDIALS_ENABLE_MONITORING
-  /* If user access function was provided, call it now */
-  if (cv_mem->cv_monitorfun != NULL &&
-      !(cv_mem->cv_nst % cv_mem->cv_monitor_interval))
-  {
-    cv_mem->cv_monitorfun((void*)cv_mem, cv_mem->cv_user_data);
-  }
-#endif
 
   SUNLogDebug(CV_LOGGER, "return", "nst = %d, nscon = %d", cv_mem->cv_nst,
               cv_mem->cv_nscon);

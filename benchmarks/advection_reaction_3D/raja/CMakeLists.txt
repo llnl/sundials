@@ -51,9 +51,8 @@ if(SUNDIALS_ENABLE_ARKODE
   set_target_properties(advection_reaction_3D_raja PROPERTIES LINKER_LANGUAGE
                                                               CXX)
 
-  target_include_directories(
-    advection_reaction_3D_raja PRIVATE ${PROJECT_SOURCE_DIR}/utilities
-                                       ${MPI_CXX_INCLUDE_DIRS})
+  target_include_directories(advection_reaction_3D_raja
+                             PRIVATE ${MPI_CXX_INCLUDE_DIRS})
 
   target_link_libraries(
     advection_reaction_3D_raja
@@ -116,9 +115,8 @@ if(SUNDIALS_ENABLE_ARKODE
     set_target_properties(advection_reaction_3D_raja_mpicuda
                           PROPERTIES LINKER_LANGUAGE CXX)
 
-    target_include_directories(
-      advection_reaction_3D_raja_mpicuda PRIVATE ${PROJECT_SOURCE_DIR}/utilities
-                                                 ${MPI_CXX_INCLUDE_DIRS})
+    target_include_directories(advection_reaction_3D_raja_mpicuda
+                               PRIVATE ${MPI_CXX_INCLUDE_DIRS})
 
     target_link_libraries(
       advection_reaction_3D_raja_mpicuda
@@ -170,9 +168,8 @@ if(SUNDIALS_ENABLE_ARKODE
       check_retval.h
       backends.hpp)
 
-    target_include_directories(
-      advection_reaction_3D_raja_mpihip PRIVATE ${PROJECT_SOURCE_DIR}/utilities
-                                                ${MPI_CXX_INCLUDE_DIRS})
+    target_include_directories(advection_reaction_3D_raja_mpihip
+                               PRIVATE ${MPI_CXX_INCLUDE_DIRS})
 
     target_link_libraries(
       advection_reaction_3D_raja_mpihip

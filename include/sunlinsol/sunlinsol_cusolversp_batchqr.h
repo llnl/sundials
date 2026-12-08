@@ -38,7 +38,7 @@ extern "C" {
  * ----------------------------------------------------------------------------
  */
 
-struct _SUNLinearSolverContent_cuSolverSp_batchQR
+struct SUNLinearSolverContent_cuSolverSp_batchQR_
 {
   int last_flag; /* last return flag                                     */
   sunbooleantype first_factorize; /* is this the first factorization?                     */
@@ -50,7 +50,7 @@ struct _SUNLinearSolverContent_cuSolverSp_batchQR
   const char* desc; /* description of this linear solver                    */
 };
 
-typedef struct _SUNLinearSolverContent_cuSolverSp_batchQR*
+typedef struct SUNLinearSolverContent_cuSolverSp_batchQR_*
   SUNLinearSolverContent_cuSolverSp_batchQR;
 
 /*
@@ -61,32 +61,6 @@ typedef struct _SUNLinearSolverContent_cuSolverSp_batchQR*
 
 SUNDIALS_EXPORT SUNLinearSolver SUNLinSol_cuSolverSp_batchQR(
   N_Vector y, SUNMatrix A, cusolverSpHandle_t cusol_handle, SUNContext sunctx);
-
-/*
- * ----------------------------------------------------------------------------
- *  cuSolverSp implementations of SUNLinearSolver operations
- * ----------------------------------------------------------------------------
- */
-
-SUNDIALS_EXPORT SUNLinearSolver_Type
-SUNLinSolGetType_cuSolverSp_batchQR(SUNLinearSolver S);
-
-SUNDIALS_EXPORT SUNLinearSolver_ID
-SUNLinSolGetID_cuSolverSp_batchQR(SUNLinearSolver S);
-
-SUNDIALS_EXPORT SUNErrCode SUNLinSolInitialize_cuSolverSp_batchQR(SUNLinearSolver S);
-
-SUNDIALS_EXPORT int SUNLinSolSetup_cuSolverSp_batchQR(SUNLinearSolver S,
-                                                      SUNMatrix A);
-
-SUNDIALS_EXPORT int SUNLinSolSolve_cuSolverSp_batchQR(SUNLinearSolver S,
-                                                      SUNMatrix A, N_Vector x,
-                                                      N_Vector b,
-                                                      sunrealtype tol);
-
-SUNDIALS_EXPORT sunindextype SUNLinSolLastFlag_cuSolverSp_batchQR(SUNLinearSolver S);
-
-SUNDIALS_EXPORT SUNErrCode SUNLinSolFree_cuSolverSp_batchQR(SUNLinearSolver S);
 
 /*
  * ----------------------------------------------------------------------------

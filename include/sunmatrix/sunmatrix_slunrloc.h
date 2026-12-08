@@ -45,7 +45,7 @@ extern "C" {
  *          CSR format.
  * ---------------------------------------------------------------------------*/
 
-struct _SUNMatrixContent_SLUNRloc
+struct SUNMatrixContent_SLUNRloc_
 {
   sunbooleantype own_data;
   gridinfo_t* grid;
@@ -55,7 +55,7 @@ struct _SUNMatrixContent_SLUNRloc
   SuperMatrix* ACS_super;
 };
 
-typedef struct _SUNMatrixContent_SLUNRloc* SUNMatrixContent_SLUNRloc;
+typedef struct SUNMatrixContent_SLUNRloc_* SUNMatrixContent_SLUNRloc;
 
 /* ----------------------------------------------------------------------------
  * PART 2: Functions exported by SUNMatrix_SLUNRloc:
@@ -88,9 +88,6 @@ SUNDIALS_EXPORT SUNErrCode SUNMatScaleAddI_SLUNRloc(sunrealtype c, SUNMatrix A);
 SUNDIALS_EXPORT SUNErrCode SUNMatMatvecSetup_SLUNRloc(SUNMatrix A);
 SUNDIALS_EXPORT SUNErrCode SUNMatMatvec_SLUNRloc(SUNMatrix A, N_Vector x,
                                                  N_Vector y);
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNMatSpace_SLUNRloc(SUNMatrix A, long int* lenrw, long int* leniw);
 
 #ifdef __cplusplus
 }
