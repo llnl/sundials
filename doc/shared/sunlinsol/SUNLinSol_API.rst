@@ -869,7 +869,8 @@ Additionally, a ``SUNLinearSolver`` implementation *may* do the following:
    SUNLINEARSOLVER_ONEMKLDENSE         Dense or block-dense direct linear solver (OneMKL)   13
    SUNLINEARSOLVER_GINKGO              Ginkgo linear solver                                 14
    SUNLINEARSOLVER_GINKGOBATCH         Ginkgo batched linear solver                         15
-   SUNLINEARSOLVER_CUSTOM              User-provided custom linear solver                   16
+   SUNLINEARSOLVER_KOKKOSDENSE         Kokkos dense linear solver                         16
+   SUNLINEARSOLVER_CUSTOM              User-provided custom linear solver                   17
    ==================================  ===================================================  ========
 
 .. _SUNLinSol.Intended:

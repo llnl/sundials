@@ -23,7 +23,7 @@ The SUNLinSol_LapackBand Module
 The SUNLinSol_LapackBand implementation of the ``SUNLinearSolver`` class
 is designed to be used with the corresponding SUNMATRIX_BAND matrix type,
 and one of the serial or shared-memory ``N_Vector`` implementations
-(NVECTOR_SERIAL or NVECTOR_OPENMP).  The
+(NVECTOR_SERIAL or NVECTOR_OPENMP).
 
 .. _SUNLinSol_LapackBand.Usage:
 
