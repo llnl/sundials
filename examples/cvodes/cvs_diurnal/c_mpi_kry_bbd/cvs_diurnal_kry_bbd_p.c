@@ -344,7 +344,7 @@ int main(int argc, char* argv[])
   } /* End of jpre loop */
 
   /* Free memory */
-  N_VDestroy_Parallel(u);
+  N_VDestroy(u);
   free(data);
   CVodeFree(&cvode_mem);
   SUNLinSolFree(LS);
@@ -398,7 +398,7 @@ static void SetInitialProfiles(N_Vector u, UserData data)
 
   /* Set pointer to data array in vector u */
 
-  uarray = N_VGetArrayPointer_Parallel(u);
+  uarray = N_VGetArrayPointer(u);
 
   /* Get mesh spacings, and subgrid indices for this PE */
 
@@ -461,7 +461,7 @@ static void PrintOutput(void* cvode_mem, int my_pe, MPI_Comm comm, N_Vector u,
   MPI_Status status;
 
   npelast = NPEX * NPEY - 1;
-  uarray  = N_VGetArrayPointer_Parallel(u);
+  uarray  = N_VGetArrayPointer(u);
 
   /* Send c1,c2 at top right mesh point to PE 0 */
   if (my_pe == npelast)
@@ -513,15 +513,10 @@ static void PrintOutput(void* cvode_mem, int my_pe, MPI_Comm comm, N_Vector u,
 
 static void PrintFinalStats(void* cvode_mem)
 {
-  long int lenrw, leniw;
-  long int lenrwLS, leniwLS;
-  long int lenrwBBDP, leniwBBDP;
   long int nst, nfe, nsetups, nni, ncfn, netf;
   long int nli, npe, nps, ncfl, nfeLS, ngevalsBBDP;
   int retval;
 
-  retval = CVodeGetWorkSpace(cvode_mem, &lenrw, &leniw);
-  check_retval(&retval, "CVodeGetWorkSpace", 1, 0);
   retval = CVodeGetNumSteps(cvode_mem, &nst);
   check_retval(&retval, "CVodeGetNumSteps", 1, 0);
   retval = CVodeGetNumRhsEvals(cvode_mem, &nfe);
@@ -535,8 +530,6 @@ static void PrintFinalStats(void* cvode_mem)
   retval = CVodeGetNumNonlinSolvConvFails(cvode_mem, &ncfn);
   check_retval(&retval, "CVodeGetNumNonlinSolvConvFails", 1, 0);
 
-  retval = CVodeGetLinWorkSpace(cvode_mem, &lenrwLS, &leniwLS);
-  check_retval(&retval, "CVodeGetLinWorkSpace", 1, 0);
   retval = CVodeGetNumLinIters(cvode_mem, &nli);
   check_retval(&retval, "CVodeGetNumLinIters", 1, 0);
   retval = CVodeGetNumPrecEvals(cvode_mem, &npe);
@@ -549,8 +542,6 @@ static void PrintFinalStats(void* cvode_mem)
   check_retval(&retval, "CVodeGetNumLinRhsEvals", 1, 0);
 
   printf("\nFinal Statistics: \n\n");
-  printf("lenrw   = %5ld     leniw   = %5ld\n", lenrw, leniw);
-  printf("lenrwls = %5ld     leniwls = %5ld\n", lenrwLS, leniwLS);
   printf("nst     = %5ld\n", nst);
   printf("nfe     = %5ld     nfels   = %5ld\n", nfe, nfeLS);
   printf("nni     = %5ld     nli     = %5ld\n", nni, nli);
@@ -558,13 +549,9 @@ static void PrintFinalStats(void* cvode_mem)
   printf("npe     = %5ld     nps     = %5ld\n", npe, nps);
   printf("ncfn    = %5ld     ncfl    = %5ld\n\n", ncfn, ncfl);
 
-  retval = CVBBDPrecGetWorkSpace(cvode_mem, &lenrwBBDP, &leniwBBDP);
-  check_retval(&retval, "CVBBDPrecGetWorkSpace", 1, 0);
   retval = CVBBDPrecGetNumGfnEvals(cvode_mem, &ngevalsBBDP);
   check_retval(&retval, "CVBBDPrecGetNumGfnEvals", 1, 0);
-  printf("In CVBBDPRE: real/integer local work space sizes = %ld, %ld\n",
-         lenrwBBDP, leniwBBDP);
-  printf("             no. flocal evals. = %ld\n", ngevalsBBDP);
+  printf("In CVBBDPRE: no. flocal evals. = %ld\n", ngevalsBBDP);
 }
 
 /* Routine to send boundary data to neighboring PEs */
@@ -742,7 +729,7 @@ static void fucomm(sunrealtype t, N_Vector u, void* user_data)
   MPI_Request request[4];
 
   data   = (UserData)user_data;
-  uarray = N_VGetArrayPointer_Parallel(u);
+  uarray = N_VGetArrayPointer(u);
 
   /* Get comm, my_pe, subgrid indices, data sizes, extended array uext */
 
@@ -809,8 +796,8 @@ static int flocal(sunindextype Nlocal, sunrealtype t, N_Vector u, N_Vector udot,
   UserData data;
   sunrealtype *uarray, *duarray;
 
-  uarray  = N_VGetArrayPointer_Parallel(u);
-  duarray = N_VGetArrayPointer_Parallel(udot);
+  uarray  = N_VGetArrayPointer(u);
+  duarray = N_VGetArrayPointer(udot);
 
   /* Get subgrid indices, array sizes, extended work array uext */
 

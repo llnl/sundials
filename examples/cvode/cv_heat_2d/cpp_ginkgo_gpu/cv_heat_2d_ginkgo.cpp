@@ -55,7 +55,7 @@
 #if defined(USE_CUDA)
 #include <nvector/nvector_cuda.h>
 #define N_VNew_GPU                   N_VNew_Cuda
-#define N_VGetDeviceArrayPointer_GPU N_VGetDeviceArrayPointer_Cuda
+#define N_VGetDeviceArrayPointer_GPU N_VGetDeviceArrayPointer
 #define N_VCopyFromDevice_GPU        N_VCopyFromDevice_Cuda
 #define GPU_DEVICE_SYNCHRONIZE       cudaDeviceSynchronize
 #define GPU_GET_LAST_ERROR           cudaGetLastError
@@ -64,7 +64,7 @@
 #elif defined(USE_HIP)
 #include <nvector/nvector_hip.h>
 #define N_VNew_GPU                   N_VNew_Hip
-#define N_VGetDeviceArrayPointer_GPU N_VGetDeviceArrayPointer_Hip
+#define N_VGetDeviceArrayPointer_GPU N_VGetDeviceArrayPointer
 #define N_VCopyFromDevice_GPU        N_VCopyFromDevice_Hip
 #define GPU_DEVICE_SYNCHRONIZE       hipDeviceSynchronize
 #define GPU_GET_LAST_ERROR           hipGetLastError
