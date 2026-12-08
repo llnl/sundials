@@ -43,7 +43,7 @@ extern "C" {
  * MAGMA dense implementation of SUNLinearSolver
  * ----------------------------------------------- */
 
-struct _SUNLinearSolverContent_MagmaDense
+struct SUNLinearSolverContent_MagmaDense_
 {
   int last_flag;
   sunbooleantype async;
@@ -57,27 +57,13 @@ struct _SUNLinearSolverContent_MagmaDense
   magma_queue_t q;
 };
 
-typedef struct _SUNLinearSolverContent_MagmaDense* SUNLinearSolverContent_MagmaDense;
+typedef struct SUNLinearSolverContent_MagmaDense_* SUNLinearSolverContent_MagmaDense;
 
 SUNDIALS_EXPORT SUNLinearSolver SUNLinSol_MagmaDense(N_Vector y, SUNMatrix A,
                                                      SUNContext sunctx);
 
 SUNDIALS_EXPORT int SUNLinSol_MagmaDense_SetAsync(SUNLinearSolver S,
                                                   sunbooleantype onoff);
-
-SUNDIALS_EXPORT SUNLinearSolver_Type SUNLinSolGetType_MagmaDense(SUNLinearSolver S);
-SUNDIALS_EXPORT SUNLinearSolver_ID SUNLinSolGetID_MagmaDense(SUNLinearSolver S);
-SUNDIALS_EXPORT SUNErrCode SUNLinSolInitialize_MagmaDense(SUNLinearSolver S);
-SUNDIALS_EXPORT int SUNLinSolSetup_MagmaDense(SUNLinearSolver S, SUNMatrix A);
-SUNDIALS_EXPORT int SUNLinSolSolve_MagmaDense(SUNLinearSolver S, SUNMatrix A,
-                                              N_Vector x, N_Vector b,
-                                              sunrealtype tol);
-SUNDIALS_EXPORT sunindextype SUNLinSolLastFlag_MagmaDense(SUNLinearSolver S);
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNLinSolSpace_MagmaDense(SUNLinearSolver S, long int* lenrwLS,
-                                     long int* leniwLS);
-SUNDIALS_EXPORT SUNErrCode SUNLinSolFree_MagmaDense(SUNLinearSolver S);
 
 #ifdef __cplusplus
 }

@@ -28,7 +28,7 @@
 
 /* private functions */
 static int InitializeClearCache(int cachesize);
-static int FinalizeClearCache();
+static int FinalizeClearCache(void);
 
 /* ----------------------------------------------------------------------
  * Main NVector Testing Routine
@@ -180,21 +180,21 @@ int main(int argc, char* argv[])
 void N_VRand(N_Vector Xvec, sunindextype Xlen, sunrealtype lower,
              sunrealtype upper)
 {
-  rand_realtype(N_VGetHostArrayPointer_Raja(Xvec), Xlen, lower, upper);
+  rand_realtype(N_VGetArrayPointer(Xvec), Xlen, lower, upper);
   N_VCopyToDevice_Raja(Xvec);
 }
 
 /* series of 0 and 1 */
 void N_VRandZeroOne(N_Vector Xvec, sunindextype Xlen)
 {
-  rand_realtype_zero_one(N_VGetHostArrayPointer_Raja(Xvec), Xlen);
+  rand_realtype_zero_one(N_VGetArrayPointer(Xvec), Xlen);
   N_VCopyToDevice_Raja(Xvec);
 }
 
 /* random values for constraint array */
 void N_VRandConstraints(N_Vector Xvec, sunindextype Xlen)
 {
-  rand_realtype_constraints(N_VGetHostArrayPointer_Raja(Xvec), Xlen);
+  rand_realtype_constraints(N_VGetArrayPointer(Xvec), Xlen);
   N_VCopyToDevice_Raja(Xvec);
 }
 
@@ -229,6 +229,6 @@ void sync_device(N_Vector x)
 
 static int InitializeClearCache(int cachesize) { return (0); }
 
-static int FinalizeClearCache() { return (0); }
+static int FinalizeClearCache(void) { return (0); }
 
-void ClearCache() { return; }
+void ClearCache(void) { return; }
