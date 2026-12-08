@@ -209,21 +209,21 @@ int main(int argc, char* argv[])
 void N_VRand(N_Vector Xvec, sunindextype Xlen, sunrealtype lower,
              sunrealtype upper)
 {
-  rand_realtype(N_VGetHostArrayPointer_Sycl(Xvec), Xlen, lower, upper);
+  rand_realtype(N_VGetArrayPointer(Xvec), Xlen, lower, upper);
   N_VCopyToDevice_Sycl(Xvec);
 }
 
 // series of 0 and 1
 void N_VRandZeroOne(N_Vector Xvec, sunindextype Xlen)
 {
-  rand_realtype_zero_one(N_VGetHostArrayPointer_Sycl(Xvec), Xlen);
+  rand_realtype_zero_one(N_VGetArrayPointer(Xvec), Xlen);
   N_VCopyToDevice_Sycl(Xvec);
 }
 
 // random values for constraint array
 void N_VRandConstraints(N_Vector Xvec, sunindextype Xlen)
 {
-  rand_realtype_constraints(N_VGetHostArrayPointer_Sycl(Xvec), Xlen);
+  rand_realtype_constraints(N_VGetArrayPointer(Xvec), Xlen);
   N_VCopyToDevice_Sycl(Xvec);
 }
 
