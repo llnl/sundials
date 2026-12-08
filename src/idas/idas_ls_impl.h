@@ -58,7 +58,8 @@ typedef struct IDALsMemRec
   N_Vector rcur;      /* rcur = F(tn, ycur, ypcur)                     */
 
   /* Sparse difference-quotient Jacobian workspace */
-  sunindextype* sparseDQgroups;
+  sunindextype* sparseDQgroupptr;  /* start of each group in groupcols */
+  sunindextype* sparseDQgroupcols; /* column indices, listed by group  */
   sunindextype sparseDQngroups;
   sunindextype sparseDQM;
   sunindextype sparseDQN;

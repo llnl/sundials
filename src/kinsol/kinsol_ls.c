@@ -29,6 +29,7 @@
 
 #include "kinsol_impl.h"
 #include "kinsol_ls_impl.h"
+#include "sundials_sparse_dq.h"
 
 /* constants */
 #define ZERO SUN_RCONST(0.0)
@@ -152,8 +153,9 @@ int KINSetLinearSolver(void* kinmem, SUNLinearSolver LS, SUNMatrix A)
   memset(kinls_mem, 0, sizeof(struct KINLsMemRec));
 
   /* set SUNLinearSolver pointer */
-  kinls_mem->LS             = LS;
-  kinls_mem->sparseDQgroups = NULL;
+  kinls_mem->LS                = LS;
+  kinls_mem->sparseDQgroupptr  = NULL;
+  kinls_mem->sparseDQgroupcols = NULL;
 
   /* Set defaults for Jacobian-related fields */
   if (A != NULL)
@@ -927,11 +929,11 @@ int kinLsSparseDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
                      N_Vector tmp1, N_Vector tmp2)
 {
   N_Vector futemp, utemp;
-  sunbooleantype conflict;
   sunrealtype inc, inc_inv;
   sunrealtype *data, *fu_data, *futemp_data, *u_data, *utemp_data, *uscale_data;
-  sunindextype *colptrs, *rowvals, *groups, *rowmarks;
-  sunindextype group, groupsize, i, j, k, M, N, nnz, ngroups;
+  sunindextype *colptrs, *rowvals, *groupptr, *groupcols;
+  sunindextype group, j, k, p, M, N, nnz, ngroups;
+  SUNErrCode err;
   KINLsMem kinls_mem;
   int retval = 0;
 
@@ -961,30 +963,11 @@ int kinLsSparseDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
     return (KINLS_ILL_INPUT);
   }
 
-  if ((colptrs[0] != 0) || (colptrs[N] > nnz))
+  if (sunSparseCheckCSCPattern(M, N, nnz, colptrs, rowvals) != SUN_SUCCESS)
   {
     KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
                     "Sparse SUNMatrix has an invalid sparsity pattern");
     return (KINLS_ILL_INPUT);
-  }
-
-  for (j = 0; j < N; j++)
-  {
-    if (colptrs[j] > colptrs[j + 1])
-    {
-      KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                      "Sparse SUNMatrix has an invalid sparsity pattern");
-      return (KINLS_ILL_INPUT);
-    }
-    for (k = colptrs[j]; k < colptrs[j + 1]; k++)
-    {
-      if (rowvals[k] < 0 || rowvals[k] >= M)
-      {
-        KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                        "Sparse SUNMatrix has an invalid row index");
-        return (KINLS_ILL_INPUT);
-      }
-    }
   }
 
   /* Rename work vectors for use as temporary values of F and u */
@@ -1004,128 +987,58 @@ int kinLsSparseDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
      would be wasted work. Any grouping cached from a previous pattern is
      discarded in the Initialize routine, and the cached (M, N, nnz) triple
      is a further guard against the matrix being resized underneath us. */
-  if ((kinls_mem->sparseDQgroups == NULL) || (kinls_mem->sparseDQM != M) ||
+  if ((kinls_mem->sparseDQgroupptr == NULL) || (kinls_mem->sparseDQM != M) ||
       (kinls_mem->sparseDQN != N) || (kinls_mem->sparseDQnnz != colptrs[N]))
   {
-    free(kinls_mem->sparseDQgroups);
-    kinls_mem->sparseDQgroups  = NULL;
+    sunSparseDQFreeColumnGroups(&kinls_mem->sparseDQgroupptr,
+                                &kinls_mem->sparseDQgroupcols);
     kinls_mem->sparseDQngroups = 0;
     kinls_mem->sparseDQM       = 0;
     kinls_mem->sparseDQN       = 0;
     kinls_mem->sparseDQnnz     = 0;
 
-    /* Allocate workspace for column groups */
-    groups = (sunindextype*)malloc(N * sizeof(sunindextype));
-    if (groups == NULL)
+    /* Partition the columns into structurally orthogonal groups. The pattern
+       was validated above, so any failure other than an allocation failure
+       indicates corrupted input. */
+    err = sunSparseDQColumnGroups(M, N, colptrs, rowvals, &ngroups, &groupptr,
+                                  &groupcols);
+    if (err == SUN_ERR_MALLOC_FAIL)
     {
       KINProcessError(kin_mem, KINLS_MEM_FAIL, __LINE__, __func__, __FILE__,
                       MSG_LS_MEM_FAIL);
       return (KINLS_MEM_FAIL);
     }
-
-    rowmarks = (sunindextype*)malloc(M * sizeof(sunindextype));
-    if (rowmarks == NULL)
+    if (err != SUN_SUCCESS)
     {
-      free(groups);
-      KINProcessError(kin_mem, KINLS_MEM_FAIL, __LINE__, __func__, __FILE__,
-                      MSG_LS_MEM_FAIL);
-      return (KINLS_MEM_FAIL);
+      KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "Sparse SUNMatrix has an invalid sparsity pattern");
+      return (KINLS_ILL_INPUT);
     }
 
-    /* Initialize the coloring state:
-         groups[j] == -1  column j is nonempty and not yet assigned
-         groups[j] == -2  column j is structurally empty; it is never
-                          perturbed and never joins a group
-         groups[j] >=  0  index of the group that column j belongs to
-       rowmarks[i] records the most recent group to claim row i, and starts
-       at -1 so that it cannot spuriously match group 0. */
-    for (j = 0; j < N; j++)
-    {
-      groups[j] = (colptrs[j] < colptrs[j + 1]) ? -1 : -2;
-    }
-    for (i = 0; i < M; i++) { rowmarks[i] = -1; }
-
-    /* Greedily partition the columns into structurally orthogonal groups.
-       Each pass builds one group by sweeping the columns in their natural
-       order, adding any still-unassigned column that does not collide with
-       a column already placed in this group.
-
-       The collision test reuses a single M-length array instead of a fresh
-       marker array per group: groups are numbered consecutively from zero
-       and rowmarks[i] is only ever overwritten with the current group index,
-       so "rowmarks[rowvals[k]] == ngroups" holds exactly when row rowvals[k]
-       was already claimed by a column in THIS group. Marks left behind by
-       earlier groups compare unequal and are ignored, so no clearing pass is
-       needed between groups.
-
-       Sweeping in natural column order is simple but not optimal; ordering
-       the columns by decreasing nonzero count (the classic DSM heuristic)
-       typically yields fewer groups. Note also that each pass rescans all N
-       columns, so construction costs O(ngroups*(N + nnz)). */
-    ngroups = 0;
-    for (;;)
-    {
-      groupsize = 0;
-      for (j = 0; j < N; j++)
-      {
-        if (groups[j] != -1) { continue; }
-
-        conflict = SUNFALSE;
-        for (k = colptrs[j]; k < colptrs[j + 1]; k++)
-        {
-          if (rowmarks[rowvals[k]] == ngroups)
-          {
-            conflict = SUNTRUE;
-            break;
-          }
-        }
-        if (conflict) { continue; }
-
-        groups[j] = ngroups;
-        groupsize++;
-        for (k = colptrs[j]; k < colptrs[j + 1]; k++)
-        {
-          rowmarks[rowvals[k]] = ngroups;
-        }
-      }
-
-      /* A pass that places no column means every nonempty column has been
-         assigned, so the partition is complete. */
-      if (groupsize == 0) { break; }
-      ngroups++;
-    }
-
-    /* The row marks are scratch space for the coloring only; release them
-       now and cache just the partition itself. */
-    free(rowmarks);
-
-    kinls_mem->sparseDQgroups  = groups;
-    kinls_mem->sparseDQngroups = ngroups;
-    kinls_mem->sparseDQM       = M;
-    kinls_mem->sparseDQN       = N;
-    kinls_mem->sparseDQnnz     = colptrs[N];
+    kinls_mem->sparseDQgroupptr  = groupptr;
+    kinls_mem->sparseDQgroupcols = groupcols;
+    kinls_mem->sparseDQngroups   = ngroups;
+    kinls_mem->sparseDQM         = M;
+    kinls_mem->sparseDQN         = N;
+    kinls_mem->sparseDQnnz       = colptrs[N];
   }
   else
   {
-    groups  = kinls_mem->sparseDQgroups;
-    ngroups = kinls_mem->sparseDQngroups;
+    groupptr  = kinls_mem->sparseDQgroupptr;
+    groupcols = kinls_mem->sparseDQgroupcols;
+    ngroups   = kinls_mem->sparseDQngroups;
   }
 
   /* Initialize utemp. */
   N_VScale(ONE, u, utemp);
 
-  /* Loop over the column groups, performing one evaluation per group. The
-     linear scan over all N columns to collect each group's members makes
-     this O(ngroups*N) overall; a group-to-columns index built during the
-     coloring would reduce it to O(N), but ngroups is small for the
-     locally-coupled systems this routine targets. */
-  /* Loop over column groups */
+  /* Loop over the column groups, performing one evaluation per group */
   for (group = 0; group < ngroups; group++)
   {
     /* Increment all u[j] for j in this group. */
-    for (j = 0; j < N; j++)
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
     {
-      if (groups[j] != group) { continue; }
+      j = groupcols[p];
 
       inc = kin_mem->kin_sqrt_relfunc *
             SUNMAX(SUNRabs(u_data[j]), ONE / SUNRabs(uscale_data[j]));
@@ -1145,9 +1058,9 @@ int kinLsSparseDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
        inc is recomputed rather than cached: it depends only on u_data[j] and
        uscale_data[j], neither of which has changed, and KINSOL's DQ routine
        has no third work vector in which to store it. */
-    for (j = 0; j < N; j++)
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
     {
-      if (groups[j] != group) { continue; }
+      j = groupcols[p];
 
       utemp_data[j] = u_data[j];
       inc           = kin_mem->kin_sqrt_relfunc *
@@ -1260,8 +1173,8 @@ int kinLsInitialize(KINMem kin_mem)
      supply a template matrix with a different pattern; comparing dimensions
      and nonzero counts cannot reliably detect that. The grouping is dropped
      here and rebuilt lazily on the next sparse DQ Jacobian evaluation. */
-  free(kinls_mem->sparseDQgroups);
-  kinls_mem->sparseDQgroups  = NULL;
+  sunSparseDQFreeColumnGroups(&kinls_mem->sparseDQgroupptr,
+                              &kinls_mem->sparseDQgroupcols);
   kinls_mem->sparseDQngroups = 0;
   kinls_mem->sparseDQM       = 0;
   kinls_mem->sparseDQN       = 0;
@@ -1624,7 +1537,8 @@ int kinLsFree(KINMem kin_mem)
   kinls_mem->J = NULL;
 
   /* Free sparse DQ Jacobian workspace */
-  free(kinls_mem->sparseDQgroups);
+  sunSparseDQFreeColumnGroups(&kinls_mem->sparseDQgroupptr,
+                              &kinls_mem->sparseDQgroupcols);
 
   /* Free preconditioner memory (if applicable) */
   if (kinls_mem->pfree) { kinls_mem->pfree(kin_mem); }

@@ -129,12 +129,12 @@ int main(void)
   retval = kinLsDQJac(u, fu, Jac, kin_mem, tmp1, tmp2);
   if (check_retval(&retval, "kinLsDQJac", 1)) return 1;
 
-  groups = kinls_mem->sparseDQgroups;
+  groups = kinls_mem->sparseDQgroupptr;
 
   retval = kinLsDQJac(u, fu, Jac, kin_mem, tmp1, tmp2);
   if (check_retval(&retval, "kinLsDQJac", 1)) return 1;
 
-  if (groups != kinls_mem->sparseDQgroups)
+  if (groups != kinls_mem->sparseDQgroupptr)
   {
     fprintf(stderr, "Sparse DQ Jacobian grouping workspace was not reused\n");
     fails++;

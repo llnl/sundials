@@ -141,12 +141,12 @@ int main(void)
   retval = idaLsDQJac(ZERO, cj, y, yp, rr, Jac, ida_mem, tmp1, tmp2, tmp3);
   if (check_retval(&retval, "idaLsDQJac", 1)) return 1;
 
-  groups = idals_mem->sparseDQgroups;
+  groups = idals_mem->sparseDQgroupptr;
 
   retval = idaLsDQJac(ZERO, cj, y, yp, rr, Jac, ida_mem, tmp1, tmp2, tmp3);
   if (check_retval(&retval, "idaLsDQJac", 1)) return 1;
 
-  if (groups != idals_mem->sparseDQgroups)
+  if (groups != idals_mem->sparseDQgroupptr)
   {
     fprintf(stderr, "Sparse DQ Jacobian grouping workspace was not reused\n");
     fails++;

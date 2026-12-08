@@ -27,6 +27,7 @@
 
 #include "arkode_impl.h"
 #include "arkode_ls_impl.h"
+#include "sundials_sparse_dq.h"
 
 /* constants */
 #define MIN_INC_MULT SUN_RCONST(1000.0)
@@ -170,7 +171,8 @@ int ARKodeSetLinearSolver(void* arkode_mem, SUNLinearSolver LS, SUNMatrix A)
   arkls_mem->LS = LS;
 
   /* Sparse DQ Jacobian workspace is allocated on first use */
-  arkls_mem->sparseDQgroups = NULL;
+  arkls_mem->sparseDQgroupptr  = NULL;
+  arkls_mem->sparseDQgroupcols = NULL;
 
   /* Linear solver type information */
   arkls_mem->iterative   = iterative;
@@ -2745,12 +2747,12 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
                      N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
 {
   N_Vector ftemp, ytemp;
-  sunbooleantype conflict;
   sunrealtype fnorm, minInc, inc, inc_inv, srur, conj;
   sunrealtype *data, *ewt_data, *fy_data, *ftemp_data, *y_data, *ytemp_data;
   sunrealtype *inc_data, *cns_data;
-  sunindextype *colptrs, *rowvals, *groups, *rowmarks;
-  sunindextype group, groupsize, i, j, k, N, M, nnz, ngroups;
+  sunindextype *colptrs, *rowvals, *groupptr, *groupcols;
+  sunindextype group, j, k, p, N, M, nnz, ngroups;
+  SUNErrCode err;
   int retval = 0;
 
   /* Sparse DQ currently operates on CSC matrices only */
@@ -2776,30 +2778,11 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
     return (ARKLS_ILL_INPUT);
   }
 
-  if ((colptrs[0] != 0) || (colptrs[N] > nnz))
+  if (sunSparseCheckCSCPattern(M, N, nnz, colptrs, rowvals) != SUN_SUCCESS)
   {
     arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__, __FILE__,
                     "Sparse SUNMatrix has an invalid sparsity pattern");
     return (ARKLS_ILL_INPUT);
-  }
-
-  for (j = 0; j < N; j++)
-  {
-    if (colptrs[j] > colptrs[j + 1])
-    {
-      arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                      "Sparse SUNMatrix has an invalid sparsity pattern");
-      return (ARKLS_ILL_INPUT);
-    }
-    for (k = colptrs[j]; k < colptrs[j + 1]; k++)
-    {
-      if (rowvals[k] < 0 || rowvals[k] >= M)
-      {
-        arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                        "Sparse SUNMatrix has an invalid row index");
-        return (ARKLS_ILL_INPUT);
-      }
-    }
   }
 
   /* Rename work vectors for readability */
@@ -2834,111 +2817,46 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
      would be wasted work. Any grouping cached from a previous pattern is
      discarded in the Initialize routine, and the cached (M, N, nnz) triple
      is a further guard against the matrix being resized underneath us. */
-  if ((arkls_mem->sparseDQgroups == NULL) || (arkls_mem->sparseDQM != M) ||
+  if ((arkls_mem->sparseDQgroupptr == NULL) || (arkls_mem->sparseDQM != M) ||
       (arkls_mem->sparseDQN != N) || (arkls_mem->sparseDQnnz != colptrs[N]))
   {
-    free(arkls_mem->sparseDQgroups);
-    arkls_mem->sparseDQgroups  = NULL;
+    sunSparseDQFreeColumnGroups(&arkls_mem->sparseDQgroupptr,
+                                &arkls_mem->sparseDQgroupcols);
     arkls_mem->sparseDQngroups = 0;
     arkls_mem->sparseDQM       = 0;
     arkls_mem->sparseDQN       = 0;
     arkls_mem->sparseDQnnz     = 0;
 
-    /* Allocate workspace for column groups */
-    groups = (sunindextype*)malloc(N * sizeof(sunindextype));
-    if (groups == NULL)
+    /* Partition the columns into structurally orthogonal groups. The pattern
+       was validated above, so any failure other than an allocation failure
+       indicates corrupted input. */
+    err = sunSparseDQColumnGroups(M, N, colptrs, rowvals, &ngroups, &groupptr,
+                                  &groupcols);
+    if (err == SUN_ERR_MALLOC_FAIL)
     {
       arkProcessError(ark_mem, ARKLS_MEM_FAIL, __LINE__, __func__, __FILE__,
                       MSG_LS_MEM_FAIL);
       return (ARKLS_MEM_FAIL);
     }
-
-    rowmarks = (sunindextype*)malloc(M * sizeof(sunindextype));
-    if (rowmarks == NULL)
+    if (err != SUN_SUCCESS)
     {
-      free(groups);
-      arkProcessError(ark_mem, ARKLS_MEM_FAIL, __LINE__, __func__, __FILE__,
-                      MSG_LS_MEM_FAIL);
-      return (ARKLS_MEM_FAIL);
+      arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "Sparse SUNMatrix has an invalid sparsity pattern");
+      return (ARKLS_ILL_INPUT);
     }
 
-    /* Initialize the coloring state:
-         groups[j] == -1  column j is nonempty and not yet assigned
-         groups[j] == -2  column j is structurally empty; it is never
-                          perturbed and never joins a group
-         groups[j] >=  0  index of the group that column j belongs to
-       rowmarks[i] records the most recent group to claim row i, and starts
-       at -1 so that it cannot spuriously match group 0. */
-    for (j = 0; j < N; j++)
-    {
-      groups[j] = (colptrs[j] < colptrs[j + 1]) ? -1 : -2;
-    }
-    for (i = 0; i < M; i++) { rowmarks[i] = -1; }
-
-    /* Greedily partition the columns into structurally orthogonal groups.
-       Each pass builds one group by sweeping the columns in their natural
-       order, adding any still-unassigned column that does not collide with
-       a column already placed in this group.
-
-       The collision test reuses a single M-length array instead of a fresh
-       marker array per group: groups are numbered consecutively from zero
-       and rowmarks[i] is only ever overwritten with the current group index,
-       so "rowmarks[rowvals[k]] == ngroups" holds exactly when row rowvals[k]
-       was already claimed by a column in THIS group. Marks left behind by
-       earlier groups compare unequal and are ignored, so no clearing pass is
-       needed between groups.
-
-       Sweeping in natural column order is simple but not optimal; ordering
-       the columns by decreasing nonzero count (the classic DSM heuristic)
-       typically yields fewer groups. Note also that each pass rescans all N
-       columns, so construction costs O(ngroups*(N + nnz)). */
-    ngroups = 0;
-    for (;;)
-    {
-      groupsize = 0;
-      for (j = 0; j < N; j++)
-      {
-        if (groups[j] != -1) { continue; }
-
-        conflict = SUNFALSE;
-        for (k = colptrs[j]; k < colptrs[j + 1]; k++)
-        {
-          if (rowmarks[rowvals[k]] == ngroups)
-          {
-            conflict = SUNTRUE;
-            break;
-          }
-        }
-        if (conflict) { continue; }
-
-        groups[j] = ngroups;
-        groupsize++;
-        for (k = colptrs[j]; k < colptrs[j + 1]; k++)
-        {
-          rowmarks[rowvals[k]] = ngroups;
-        }
-      }
-
-      /* A pass that places no column means every nonempty column has been
-         assigned, so the partition is complete. */
-      if (groupsize == 0) { break; }
-      ngroups++;
-    }
-
-    /* The row marks are scratch space for the coloring only; release them
-       now and cache just the partition itself. */
-    free(rowmarks);
-
-    arkls_mem->sparseDQgroups  = groups;
-    arkls_mem->sparseDQngroups = ngroups;
-    arkls_mem->sparseDQM       = M;
-    arkls_mem->sparseDQN       = N;
-    arkls_mem->sparseDQnnz     = colptrs[N];
+    arkls_mem->sparseDQgroupptr  = groupptr;
+    arkls_mem->sparseDQgroupcols = groupcols;
+    arkls_mem->sparseDQngroups   = ngroups;
+    arkls_mem->sparseDQM         = M;
+    arkls_mem->sparseDQN         = N;
+    arkls_mem->sparseDQnnz       = colptrs[N];
   }
   else
   {
-    groups  = arkls_mem->sparseDQgroups;
-    ngroups = arkls_mem->sparseDQngroups;
+    groupptr  = arkls_mem->sparseDQgroupptr;
+    groupcols = arkls_mem->sparseDQgroupcols;
+    ngroups   = arkls_mem->sparseDQngroups;
   }
 
   /* Load ytemp with y = predicted y vector */
@@ -2951,18 +2869,13 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
              ? (MIN_INC_MULT * SUNRabs(ark_mem->h) * ark_mem->uround * N * fnorm)
              : ONE;
 
-  /* Loop over the column groups, performing one evaluation per group. The
-     linear scan over all N columns to collect each group's members makes
-     this O(ngroups*N) overall; a group-to-columns index built during the
-     coloring would reduce it to O(N), but ngroups is small for the
-     locally-coupled systems this routine targets. */
-  /* Loop over column groups */
+  /* Loop over the column groups, performing one evaluation per group */
   for (group = 0; group < ngroups; group++)
   {
     /* Increment all y_j in group */
-    for (j = 0; j < N; j++)
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
     {
-      if (groups[j] != group) { continue; }
+      j = groupcols[p];
 
       inc = SUNMAX(srur * SUNRabs(y_data[j]), minInc / ewt_data[j]);
 
@@ -2997,9 +2910,9 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
     /* Restore ytemp, then form and load difference quotients. Within this
        group every row touched by column j was claimed by column j alone, so
        ftemp_data[row] - fy_data[row] isolates column j's contribution. */
-    for (j = 0; j < N; j++)
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
     {
-      if (groups[j] != group) { continue; }
+      j = groupcols[p];
 
       ytemp_data[j] = y_data[j];
       inc_inv       = ONE / inc_data[j];
@@ -3207,8 +3120,8 @@ int arkLsInitialize(ARKodeMem ark_mem)
      supply a template matrix with a different pattern; comparing dimensions
      and nonzero counts cannot reliably detect that. The grouping is dropped
      here and rebuilt lazily on the next sparse DQ Jacobian evaluation. */
-  free(arkls_mem->sparseDQgroups);
-  arkls_mem->sparseDQgroups  = NULL;
+  sunSparseDQFreeColumnGroups(&arkls_mem->sparseDQgroupptr,
+                              &arkls_mem->sparseDQgroupcols);
   arkls_mem->sparseDQngroups = 0;
   arkls_mem->sparseDQM       = 0;
   arkls_mem->sparseDQN       = 0;
@@ -3779,8 +3692,8 @@ int arkLsFree(ARKodeMem ark_mem)
   arkls_mem->savedJ = NULL;
 
   /* Free sparse DQ Jacobian workspace */
-  free(arkls_mem->sparseDQgroups);
-  arkls_mem->sparseDQgroups = NULL;
+  sunSparseDQFreeColumnGroups(&arkls_mem->sparseDQgroupptr,
+                              &arkls_mem->sparseDQgroupcols);
 
   /* Nullify other N_Vector pointers */
   arkls_mem->ycur = NULL;

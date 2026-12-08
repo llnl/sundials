@@ -76,7 +76,8 @@ typedef struct ARKLsMemRec
   N_Vector fcur;      /* ptr to current fcur = fI(tcur, ycur)          */
 
   /* Sparse difference-quotient Jacobian workspace */
-  sunindextype* sparseDQgroups;
+  sunindextype* sparseDQgroupptr;  /* start of each group in groupcols */
+  sunindextype* sparseDQgroupcols; /* column indices, listed by group  */
   sunindextype sparseDQngroups;
   sunindextype sparseDQM;
   sunindextype sparseDQN;

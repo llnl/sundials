@@ -128,12 +128,12 @@ int main(void)
   retval = cvLsDQJac(ZERO, y, fy, Jac, cvode_mem, tmp1, tmp2, tmp3);
   if (check_retval(&retval, "cvLsDQJac", 1)) return 1;
 
-  groups = cvls_mem->sparseDQgroups;
+  groups = cvls_mem->sparseDQgroupptr;
 
   retval = cvLsDQJac(ZERO, y, fy, Jac, cvode_mem, tmp1, tmp2, tmp3);
   if (check_retval(&retval, "cvLsDQJac", 1)) return 1;
 
-  if (groups != cvls_mem->sparseDQgroups)
+  if (groups != cvls_mem->sparseDQgroupptr)
   {
     fprintf(stderr, "Sparse DQ Jacobian grouping workspace was not reused\n");
     fails++;

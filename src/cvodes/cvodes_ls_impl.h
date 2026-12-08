@@ -84,7 +84,8 @@ typedef struct CVLsMemRec
   N_Vector fcur;      /* fcur = f(tn, ycur)                           */
 
   /* Sparse difference-quotient Jacobian workspace */
-  sunindextype* sparseDQgroups;
+  sunindextype* sparseDQgroupptr;  /* start of each group in groupcols */
+  sunindextype* sparseDQgroupcols; /* column indices, listed by group  */
   sunindextype sparseDQngroups;
   sunindextype sparseDQM;
   sunindextype sparseDQN;

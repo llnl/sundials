@@ -124,12 +124,12 @@ int main(void)
   retval = arkLsDQJac(ZERO, y, fy, Jac, arkode_mem, tmp1, tmp2, tmp3);
   if (check_retval(&retval, "arkLsDQJac", 1)) return 1;
 
-  groups = arkls_mem->sparseDQgroups;
+  groups = arkls_mem->sparseDQgroupptr;
 
   retval = arkLsDQJac(ZERO, y, fy, Jac, arkode_mem, tmp1, tmp2, tmp3);
   if (check_retval(&retval, "arkLsDQJac", 1)) return 1;
 
-  if (groups != arkls_mem->sparseDQgroups)
+  if (groups != arkls_mem->sparseDQgroupptr)
   {
     fprintf(stderr, "Sparse DQ Jacobian grouping workspace was not reused\n");
     fails++;
