@@ -21,10 +21,10 @@ Using fixed-point nonlinear solver
  3.017488092132379e-21
  2.133686292096463e-21
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.0624953510358378
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.0624953510358378
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -2.686639029354135e-10
 -1.530900880454943e-07
@@ -44,10 +44,10 @@ Using fixed-point nonlinear solver
  5.604741027674329e-11
  3.170518256670005e-08
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.00536125535824728
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.00536125535824728
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -2.304768784531034e-11
 -1.313305775923046e-08
@@ -67,10 +67,10 @@ Using fixed-point nonlinear solver
 -8.456894525506143e-11
 -4.783943380187586e-08
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.0976489830826801
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.0976489830826801
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -4.197873296630075e-10
 -2.392032554407015e-07
@@ -90,13 +90,13 @@ Using fixed-point nonlinear solver
 -6.079225725737897e-10
 -3.438927556084795e-07
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.270379821731715
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 8.46024380124365e-06
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.270379821731715
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 8.46024380124365e-06
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -1.170814250003433e-09
 -6.623118817936522e-07
@@ -116,13 +116,13 @@ Using fixed-point nonlinear solver
 -5.412418549168191e-10
 -3.061723539091402e-07
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.249981359790246
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 7.82341435607711e-06
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 0.249981359790246
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 7.82341435607711e-06
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -1.082483828691383e-09
 -6.123445994774415e-07
@@ -161,16 +161,16 @@ Using fixed-point nonlinear solver
 -8.552437378785170e-08
 -4.837987467509529e-05
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 1599.23699729815
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 5.4558241046667
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.0473849536502345
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 1599.23699729815
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 5.4558241046667
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.0473849536502345
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -6.918669448927269e-06
 -3.910381737549030e-03
@@ -190,16 +190,16 @@ Using fixed-point nonlinear solver
  1.433049459650099e-06
  8.098665302624968e-04
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 146.564735991423
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 0.652349285136667
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.00537840998476487
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 146.564735991423
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 0.652349285136667
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.00537840998476487
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -6.347192991644632e-07
 -3.578163818091668e-04
@@ -219,16 +219,16 @@ Using fixed-point nonlinear solver
 -2.249359770082439e-06
 -1.269225451748377e-03
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 2484.60864889179
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 7.82301001053356
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.06876265539645
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 2484.60864889179
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 7.82301001053356
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.06876265539645
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -1.077178844729842e-05
 -6.078586426449280e-03
@@ -248,16 +248,16 @@ Using fixed-point nonlinear solver
 -1.547301441766636e-05
 -8.718544972478993e-03
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 6789.24742552347
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 19.7773444954183
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.150833469874865
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 6789.24742552347
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 19.7773444954183
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.150833469874865
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -2.957535290794405e-05
 -1.663993559541260e-02
@@ -277,16 +277,16 @@ Using fixed-point nonlinear solver
 -1.377481138427869e-05
 -7.789531542606122e-03
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 6290.02591791933
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 18.1655697724305
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.142687671971427
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 6290.02591791933
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 18.1655697724305
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.142687671971427
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -2.737207661728975e-05
 -1.541371262025184e-02
@@ -325,16 +325,16 @@ Using fixed-point nonlinear solver
 -1.354096908447543e-05
 -7.591438736512915e-03
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 7728.62514885582
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 29.1923843863051
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.146135117719499
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 7728.62514885582
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 29.1923843863051
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.146135117719499
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -3.373558581234618e-05
 -1.881103269637144e-02
@@ -354,16 +354,16 @@ Using fixed-point nonlinear solver
  6.987303787071032e-06
  3.895892448488967e-03
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 1963.16522718945
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 5.90824006304539
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.0407263061977083
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 1963.16522718945
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 5.90824006304539
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.0407263061977083
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -8.532303957445021e-06
 -4.771040531298631e-03
@@ -383,16 +383,16 @@ Using fixed-point nonlinear solver
 -2.245436238916366e-05
 -1.254806352149463e-02
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 10123.4460562538
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 41.9008318662137
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.198196714664452
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 10123.4460562538
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 41.9008318662137
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.198196714664452
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -4.434311391472451e-05
 -2.465280412687066e-02
@@ -412,16 +412,16 @@ Using fixed-point nonlinear solver
 -5.801121559022809e-05
 -3.216281118076871e-02
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 19319.2954515257
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 106.048759303954
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.555525222252011
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 19319.2954515257
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 106.048759303954
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.555525222252011
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -8.543310732502167e-05
 -4.712668882275373e-02
@@ -441,16 +441,16 @@ Using fixed-point nonlinear solver
 -5.402421185088862e-05
 -3.008198267850852e-02
 [INFO][rank 0][arkStep_Nls][begin-nonlinear-solve] tol = 0.1
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 18358.6918065964
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 98.2849004828555
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][begin-iterations-list] 
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.503616559215976
-[INFO][rank 0][SUNNonlinSolSolve_FixedPoint][end-iterations-list] status = success
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-solver] solver = Fixed-Point
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 1, update-norm = 18358.6918065964
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 2, update-norm = 98.2849004828555
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = continue
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][begin-iterations-list] 
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][nonlinear-iterate] cur-iter = 3, update-norm = 0.503616559215976
+[INFO][rank 0][sunNonlinSolSolve_FixedPoint][end-iterations-list] status = success
 [DEBUG][rank 0][arkStep_Nls][correction] zcor(:) =
 -8.095661511428845e-05
 -4.477624130212568e-02
