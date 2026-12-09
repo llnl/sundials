@@ -22,8 +22,8 @@
  * -----------------------------------------------------------------
  */
 
-#ifndef _SUNDIALS_THRUST_REDUCTIONS_HPP
-#define _SUNDIALS_THRUST_REDUCTIONS_HPP
+#ifndef SUNDIALS_SUNDIALS_THRUST_REDUCTIONS_HPP
+#define SUNDIALS_SUNDIALS_THRUST_REDUCTIONS_HPP
 
 #include <sundials/sundials_types.h>
 #include <thrust/execution_policy.h>

@@ -37,7 +37,7 @@
  *   - N_Vector arguments to arithmetic vector operations need not
  *     be distinct. For example, the following call:
  *
- *       N_VLinearSum_Pthreads(a,x,b,y,y);
+ *       N_VLinearSum(a,x,b,y,y);
  *
  *     (which stores the result of the operation a*x+b*y in y)
  *     is legal.
@@ -60,7 +60,7 @@ extern "C" {
  * -----------------------------------------------------------------
  */
 
-struct _N_VectorContent_Pthreads
+struct N_VectorContent_Pthreads_
 {
   sunindextype length;     /* vector length           */
   sunbooleantype own_data; /* data ownership flag     */
@@ -68,7 +68,7 @@ struct _N_VectorContent_Pthreads
   int num_threads;         /* number of POSIX threads */
 };
 
-typedef struct _N_VectorContent_Pthreads* N_VectorContent_Pthreads;
+typedef struct N_VectorContent_Pthreads_* N_VectorContent_Pthreads;
 
 /* Structure to hold parallelization information for each thread when
    calling "companion" functions to compute vector operations. The
@@ -76,7 +76,7 @@ typedef struct _N_VectorContent_Pthreads* N_VectorContent_Pthreads;
    sunrealtype variables are the same for each thread, and the mutex
    variable is used to lock variables in reductions. */
 
-struct _Pthreads_Data
+struct Pthreads_Data_
 {
   sunindextype start;            /* starting index for loop  */
   sunindextype end;              /* ending index for loop    */
@@ -102,7 +102,7 @@ struct _Pthreads_Data
   N_Vector** ZZ2; /* array of vector arrays in fused op */
 };
 
-typedef struct _Pthreads_Data Pthreads_Data;
+typedef struct Pthreads_Data_ Pthreads_Data;
 
 /*
  * -----------------------------------------------------------------
@@ -140,151 +140,6 @@ N_Vector N_VNewEmpty_Pthreads(sunindextype vec_length, int n_threads,
 SUNDIALS_EXPORT
 N_Vector N_VMake_Pthreads(sunindextype vec_length, int n_threads,
                           sunrealtype* v_data, SUNContext sunctx);
-
-SUNDIALS_EXPORT
-sunindextype N_VGetLength_Pthreads(N_Vector v);
-
-SUNDIALS_EXPORT
-void N_VPrint_Pthreads(N_Vector v);
-
-SUNDIALS_EXPORT
-void N_VPrintFile_Pthreads(N_Vector v, FILE* outfile);
-
-SUNDIALS_EXPORT
-N_Vector_ID N_VGetVectorID_Pthreads(N_Vector v);
-
-SUNDIALS_EXPORT
-N_Vector N_VCloneEmpty_Pthreads(N_Vector w);
-
-SUNDIALS_EXPORT
-N_Vector N_VClone_Pthreads(N_Vector w);
-
-SUNDIALS_EXPORT
-void N_VDestroy_Pthreads(N_Vector v);
-
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-void N_VSpace_Pthreads(N_Vector v, sunindextype* lrw, sunindextype* liw);
-
-SUNDIALS_EXPORT
-sunrealtype* N_VGetArrayPointer_Pthreads(N_Vector v);
-
-SUNDIALS_EXPORT
-void N_VSetArrayPointer_Pthreads(sunrealtype* v_data, N_Vector v);
-
-/* standard vector operations */
-SUNDIALS_EXPORT
-void N_VLinearSum_Pthreads(sunrealtype a, N_Vector x, sunrealtype b, N_Vector y,
-                           N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VConst_Pthreads(sunrealtype c, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VProd_Pthreads(N_Vector x, N_Vector y, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VDiv_Pthreads(N_Vector x, N_Vector y, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VScale_Pthreads(sunrealtype c, N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VAbs_Pthreads(N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VInv_Pthreads(N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-void N_VAddConst_Pthreads(N_Vector x, sunrealtype b, N_Vector z);
-
-SUNDIALS_EXPORT
-sunrealtype N_VDotProd_Pthreads(N_Vector x, N_Vector y);
-
-SUNDIALS_EXPORT
-sunrealtype N_VMaxNorm_Pthreads(N_Vector x);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWrmsNorm_Pthreads(N_Vector x, N_Vector w);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWrmsNormMask_Pthreads(N_Vector x, N_Vector w, N_Vector id);
-
-SUNDIALS_EXPORT
-sunrealtype N_VMin_Pthreads(N_Vector x);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWL2Norm_Pthreads(N_Vector x, N_Vector w);
-
-SUNDIALS_EXPORT
-sunrealtype N_VL1Norm_Pthreads(N_Vector x);
-
-SUNDIALS_EXPORT
-void N_VCompare_Pthreads(sunrealtype c, N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-sunbooleantype N_VInvTest_Pthreads(N_Vector x, N_Vector z);
-
-SUNDIALS_EXPORT
-sunbooleantype N_VConstrMask_Pthreads(N_Vector c, N_Vector x, N_Vector m);
-
-SUNDIALS_EXPORT
-sunrealtype N_VMinQuotient_Pthreads(N_Vector num, N_Vector denom);
-
-/* fused vector operations */
-SUNDIALS_EXPORT
-SUNErrCode N_VLinearCombination_Pthreads(int nvec, sunrealtype* c, N_Vector* X,
-                                         N_Vector z);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VScaleAddMulti_Pthreads(int nvec, sunrealtype* a, N_Vector x,
-                                     N_Vector* Y, N_Vector* Z);
-SUNDIALS_EXPORT
-SUNErrCode N_VDotProdMulti_Pthreads(int nvec, N_Vector x, N_Vector* Y,
-                                    sunrealtype* dotprods);
-
-/* vector array operations */
-SUNDIALS_EXPORT
-SUNErrCode N_VLinearSumVectorArray_Pthreads(int nvec, sunrealtype a,
-                                            N_Vector* X, sunrealtype b,
-                                            N_Vector* Y, N_Vector* Z);
-SUNDIALS_EXPORT
-SUNErrCode N_VScaleVectorArray_Pthreads(int nvec, sunrealtype* c, N_Vector* X,
-                                        N_Vector* Z);
-SUNDIALS_EXPORT
-SUNErrCode N_VConstVectorArray_Pthreads(int nvec, sunrealtype c, N_Vector* Z);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VWrmsNormVectorArray_Pthreads(int nvec, N_Vector* X, N_Vector* W,
-                                           sunrealtype* nrm);
-SUNDIALS_EXPORT
-SUNErrCode N_VWrmsNormMaskVectorArray_Pthreads(int nvec, N_Vector* X, N_Vector* W,
-                                               N_Vector id, sunrealtype* nrm);
-SUNDIALS_EXPORT
-SUNErrCode N_VScaleAddMultiVectorArray_Pthreads(int nvec, int nsum,
-                                                sunrealtype* a, N_Vector* X,
-                                                N_Vector** Y, N_Vector** Z);
-SUNDIALS_EXPORT
-SUNErrCode N_VLinearCombinationVectorArray_Pthreads(int nvec, int nsum,
-                                                    sunrealtype* c,
-                                                    N_Vector** X, N_Vector* Z);
-
-/* OPTIONAL local reduction kernels (no parallel communication) */
-SUNDIALS_EXPORT
-sunrealtype N_VWSqrSumLocal_Pthreads(N_Vector x, N_Vector w);
-
-SUNDIALS_EXPORT
-sunrealtype N_VWSqrSumMaskLocal_Pthreads(N_Vector x, N_Vector w, N_Vector id);
-
-/* OPTIONAL XBraid interface operations */
-SUNDIALS_EXPORT
-SUNErrCode N_VBufSize_Pthreads(N_Vector x, sunindextype* size);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VBufPack_Pthreads(N_Vector x, void* buf);
-
-SUNDIALS_EXPORT
-SUNErrCode N_VBufUnpack_Pthreads(N_Vector x, void* buf);
 
 /*
  * -----------------------------------------------------------------
