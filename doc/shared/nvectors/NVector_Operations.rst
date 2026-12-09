@@ -353,8 +353,10 @@ operations below.
    Stores the scalar-typed Hermitian inner product in *result* and returns
    a :c:type:`SUNErrCode`. The result is real or complex according to the
    configured :c:type:`sunscalartype`. Implementations provide this operation
-   through ``nvdotprodscalar``. If that slot is NULL, the current generic
-   implementation falls back to the real-part :c:func:`N_VDotProd`.
+   through ``nvdotprodscalar``. If that slot is NULL, real working-format
+   vectors use the exact :c:func:`N_VDotProd` fallback. Complex working-format
+   vectors return ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*.
+   This behavior does not depend on whether error checks are enabled.
 
 
 .. c:function:: sunrealtype N_VMaxNorm(N_Vector x)

@@ -884,7 +884,7 @@ static SUNErrCode MVAPPEND(VdotProdLocalScalar)(N_Vector x, N_Vector y,
     N_Vector subx = MANYVECTOR_SUBVEC(x, i);
     N_Vector suby = MANYVECTOR_SUBVEC(y, i);
 
-    if (subx->ops->nvdotprodlocalscalar)
+    if (suby->ops->nvdotprodlocalscalar)
     {
       SUNCheckCall(N_VDotProdLocalScalar(subx, suby, &contrib));
       sum += contrib;
@@ -894,13 +894,13 @@ static SUNErrCode MVAPPEND(VdotProdLocalScalar)(N_Vector x, N_Vector y,
 #ifdef MANYVECTOR_BUILD_WITH_MPI
       int rank = SubvectorMPIRank(subx);
       if (rank < 0) { return SUN_ERR_MPI_FAIL; }
-      if (rank == 0)
-      {
-        SUNCheckCall(N_VDotProdScalar(subx, suby, &contrib));
-        sum += contrib;
-      }
+#endif
+      /* A global fallback can be collective; all subvector ranks must call it. */
+      SUNErrCode err = N_VDotProdScalar(subx, suby, &contrib);
+      if (err != SUN_SUCCESS) { return err; }
+#ifdef MANYVECTOR_BUILD_WITH_MPI
+      if (rank == 0) { sum += contrib; }
 #else
-      SUNCheckCall(N_VDotProdScalar(subx, suby, &contrib));
       sum += contrib;
 #endif
     }
@@ -917,7 +917,8 @@ SUNErrCode nvDotProdScalar_MPIManyVector(N_Vector x, N_Vector y,
   SUNFunctionBegin(x->sunctx);
   sunscalartype lsum;
 
-  SUNCheckCall(VdotProdLocalScalar_MPIManyVector(x, y, &lsum));
+  SUNErrCode err = VdotProdLocalScalar_MPIManyVector(x, y, &lsum);
+  if (err != SUN_SUCCESS) { return err; }
   if (MANYVECTOR_COMM(x) != MPI_COMM_NULL)
   {
     SUNCheckMPICall(MPI_Allreduce(&lsum, result, 1, MPI_SUNSCALARTYPE, MPI_SUM,
@@ -1683,7 +1684,8 @@ SUNErrCode MVAPPEND(nvDotProdMulti)(int nvec, N_Vector x, N_Vector* Y,
   /* call N_VDotProdLocalScalar for each <x,Y[i]> pair */
   for (i = 0; i < nvec; i++)
   {
-    SUNCheckCall(N_VDotProdLocalScalar(x, Y[i], &dotprods[i]));
+    SUNErrCode err = N_VDotProdLocalScalar(x, Y[i], &dotprods[i]);
+    if (err != SUN_SUCCESS) { return err; }
   }
 
 #ifdef MANYVECTOR_BUILD_WITH_MPI

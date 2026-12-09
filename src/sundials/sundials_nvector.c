@@ -469,7 +469,19 @@ SUNErrCode N_VDotProdScalar(N_Vector x, N_Vector y, sunscalartype* result)
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
   if (y->ops->nvdotprodscalar)
   { err = y->ops->nvdotprodscalar(x, y, result); }
-  else { *result = (sunscalartype)N_VDotProd(x, y); }
+  else
+  {
+    /* Legacy vectors have the configured scalar kind until format queries
+     * exist. */
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    err = SUN_ERR_NOT_IMPLEMENTED;
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "Scalar dot product is not implemented for complex data",
+                        err, x->sunctx);
+#else
+    *result = (sunscalartype)N_VDotProd(x, y);
+#endif
+  }
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));
   return err;
 }
@@ -632,8 +644,12 @@ SUNErrCode N_VDotProdMulti(int nvec, N_Vector x, N_Vector* Y,
   }
   else
   {
-    for (i = 0; i < nvec; i++) { N_VDotProdScalar(Y[i], x, &dotprods[i]); }
     ier = SUN_SUCCESS;
+    for (i = 0; i < nvec; i++)
+    {
+      ier = N_VDotProdScalar(Y[i], x, &dotprods[i]);
+      if (ier != SUN_SUCCESS) { break; }
+    }
   }
 
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));

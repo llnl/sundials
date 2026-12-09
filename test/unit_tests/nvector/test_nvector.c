@@ -1440,6 +1440,16 @@ int Test_N_VDotProd(N_Vector X, N_Vector Y, sunindextype local_length, int myid)
 int Test_N_VDotProdScalar(N_Vector X, N_Vector Y, sunindextype local_length,
                           int myid)
 {
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  if (!Y->ops->nvdotprodscalar)
+  {
+    if (myid == 0)
+    {
+      printf("SKIPPED test -- N_VDotProdScalar: complex operation missing\n");
+    }
+    return 0;
+  }
+#endif
   int fails = 0, failure = 0;
   double start_time, stop_time, maxt;
   sunindextype global_length;
