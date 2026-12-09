@@ -120,6 +120,53 @@ int main(int argc, char* argv[])
     return (1);
   }
 
+  /* A missing scalar operation is exact for real data, but must not lose
+   * imaginary data. */
+  {
+    SUNErrCode (*saved_y_dot)(N_Vector, N_Vector, sunscalartype*) =
+      Y->ops->nvdotprodscalar;
+    SUNErrCode (*saved_x_dot)(N_Vector, N_Vector, sunscalartype*) =
+      X->ops->nvdotprodscalar;
+    SUNErrCode (*saved_multi)(int, N_Vector, N_Vector*, sunscalartype*) =
+      X->ops->nvdotprodmulti;
+    sunscalartype dot = -ONE, dots[2] = {-ONE, -TWO};
+    N_Vector inputs[2] = {Y, Y};
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    N_VConst(ONE + SUN_I, X);
+    N_VConst(ONE - SUN_I, Y);
+#else
+    N_VConst(TWO, X);
+    N_VConst(SUN_RCONST(3.0), Y);
+#endif
+    Y->ops->nvdotprodscalar = NULL;
+    retval = N_VDotProdScalar(X, Y, &dot);
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    fails += retval != SUN_ERR_NOT_IMPLEMENTED;
+    fails += SUNCompare(dot, -ONE);
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
+#else
+    fails += retval != SUN_SUCCESS;
+    fails += SUNCompare(dot, SUN_RCONST(6.0) * length);
+#endif
+    Y->ops->nvdotprodscalar = saved_y_dot;
+
+    X->ops->nvdotprodscalar = NULL;
+    X->ops->nvdotprodmulti = NULL;
+    retval = N_VDotProdMulti(2, X, inputs, dots);
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    fails += retval != SUN_ERR_NOT_IMPLEMENTED;
+    fails += SUNCompare(dots[0], -ONE) + SUNCompare(dots[1], -TWO);
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
+#else
+    fails += retval != SUN_SUCCESS;
+    fails += SUNCompare(dots[0], SUN_RCONST(6.0) * length);
+    fails += SUNCompare(dots[1], SUN_RCONST(6.0) * length);
+#endif
+    fails += N_VDotProdMulti(0, X, NULL, dots) != SUN_SUCCESS;
+    X->ops->nvdotprodscalar = saved_x_dot;
+    X->ops->nvdotprodmulti = saved_multi;
+  }
+
   /* Standard vector operation tests */
   printf("\nTesting standard vector operations:\n\n");
 

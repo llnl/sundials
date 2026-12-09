@@ -147,6 +147,59 @@ int main(int argc, char* argv[])
     Test_Abort(1);
   }
 
+  /* Composite operations must propagate a subvector's missing scalar
+   * operation. */
+  {
+    N_Vector suby = N_VGetSubvector_ManyVector(Y, 0);
+    SUNErrCode (*saved_dot)(N_Vector, N_Vector, sunscalartype*) =
+      suby->ops->nvdotprodscalar;
+    SUNErrCode (*saved_local)(N_Vector, N_Vector, sunscalartype*) =
+      suby->ops->nvdotprodlocalscalar;
+    SUNErrCode (*saved_multi)(int, N_Vector, N_Vector*, sunscalartype*) =
+      X->ops->nvdotprodmulti;
+    sunscalartype dot, dots[2];
+    N_Vector inputs[2] = {Y, Y};
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    N_VConst(ONE + SUN_I, X);
+    N_VConst(ONE - SUN_I, Y);
+#else
+    N_VConst(TWO, X);
+    N_VConst(SUN_RCONST(3.0), Y);
+#endif
+    suby->ops->nvdotprodscalar = NULL;
+    suby->ops->nvdotprodlocalscalar = NULL;
+    for (int local = 0; local < 2; local++)
+    {
+      dot = -ONE;
+      retval = local ? N_VDotProdLocalScalar(X, Y, &dot) :
+                       N_VDotProdScalar(X, Y, &dot);
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+      fails += retval != SUN_ERR_NOT_IMPLEMENTED;
+      fails += SUNCompare(dot, -ONE);
+      fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
+#else
+      fails += retval != SUN_SUCCESS;
+      fails += SUNCompare(dot, SUN_RCONST(6.0) * length);
+#endif
+    }
+    fails += N_VEnableDotProdMulti_ManyVector(X, SUNTRUE) != SUN_SUCCESS;
+    dots[0] = -ONE;
+    dots[1] = -TWO;
+    retval = N_VDotProdMulti(2, X, inputs, dots);
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    fails += retval != SUN_ERR_NOT_IMPLEMENTED;
+    fails += SUNCompare(dots[0], -ONE) + SUNCompare(dots[1], -TWO);
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
+#else
+    fails += retval != SUN_SUCCESS;
+    fails += SUNCompare(dots[0], SUN_RCONST(6.0) * length);
+    fails += SUNCompare(dots[1], SUN_RCONST(6.0) * length);
+#endif
+    X->ops->nvdotprodmulti = saved_multi;
+    suby->ops->nvdotprodscalar = saved_dot;
+    suby->ops->nvdotprodlocalscalar = saved_local;
+  }
+
   /* Standard vector operation tests */
   printf("\nTesting standard vector operations:\n\n");
 

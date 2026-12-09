@@ -63,6 +63,13 @@ previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 
 **Bug Fixes**
 
+The scalar dot product now reports ``SUN_ERR_NOT_IMPLEMENTED`` when a complex
+working-format vector lacks its scalar-dot operation, instead of silently
+discarding imaginary contributions. Real working-format vectors retain the
+exact real-dot fallback. Multi-dot and ManyVector forwarding propagate these
+errors even when error checks are disabled; collective subvector fallbacks
+are called by all participating ranks.
+
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.
