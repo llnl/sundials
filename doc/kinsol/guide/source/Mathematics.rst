@@ -306,7 +306,8 @@ incorporated to ensure that :math:`\eta` does not decrease too quickly :cite:p:`
 Difference quotient Jacobian approximations
 -------------------------------------------
 
-With the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` and :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` matrix modules,
+With the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`, :ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, and CSC-format
+:ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrix modules,
 the Jacobian may be supplied by a user routine, or approximated
 by difference quotients, at the user's option. In the latter case, we use the usual approximation
 
@@ -322,16 +323,25 @@ The increments :math:`\sigma_j` are given by
 
 In the dense case, this scheme requires :math:`N` evaluations of :math:`F`, one for each column of :math:`J`. In the
 band case, the columns of :math:`J` are computed in groups, by the Curtis--Powell--Reid algorithm, with the number of
-:math:`F` evaluations equal to the bandwidth. The parameter :math:`U` above can (optionally) be replaced by a
+:math:`F` evaluations equal to the bandwidth. In the CSC sparse case, the columns of :math:`J` are likewise computed in
+groups, which are determined from the sparsity pattern of the template matrix (see below) by a greedy form of the
+Curtis--Powell--Reid algorithm: two columns may share a group only if they have no nonzero entries in a common row, so
+all columns in a group can be perturbed simultaneously with a single evaluation of :math:`F`. The number of :math:`F`
+evaluations is therefore the number of groups, which is at least the largest number of nonzeros in any row of the
+pattern; for a banded pattern it equals the bandwidth. The parameter :math:`U` above can (optionally) be replaced by a
 user-specified value, ``relfunc``.
+
+.. _KINSOL.Mathematics.SparseDQ:
 
 We note that with user-supplied and CSR sparse SUNMatrix objects, the
 Jacobian *must* be supplied by a user routine.  When using dense, banded, or CSC sparse
 matrices, the Jacobian can be either supplied by a user routine or approximated
-internally.  When a CSC sparse Jacobian matrix is approximated,
-the KINSOL linear solver interface must be initialized with a template
-matrix that already encodes the sparsity pattern for the Jacobian --
-the entries themselves may be arbitrary, but the sparsity pattern must be correct.
+internally.  When a CSC sparse Jacobian matrix is approximated, the KINSOL
+linear solver interface must be initialized with a template matrix whose
+sparsity pattern includes every entry of the Jacobian that may be nonzero; the
+values stored in the template are ignored.  Extra entries in the pattern are
+allowed, and are computed as (approximately) zero, but a missing entry yields an
+incorrect Jacobian approximation, which is not detected as an error.
 
 In the case of a matrix-free iterative linear solver, Jacobian information is needed only as matrix-vector products
 :math:`Jv`. If a routine for :math:`Jv` is not supplied, these products are approximated by directional difference
