@@ -563,7 +563,7 @@ int sunLinSolSolve_SPBCGS(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
 
   /* Initialize beta_denom to the dot product of r0 with r0 */
 
-  SUNCheckCall(N_VDotProdComplex(r_star, r_star, &beta_denom));
+  SUNCheckCall(N_VDotProdScalar(r_star, r_star, &beta_denom));
 
   /* Set r_norm to L2 norm of r_star = sb P1_inv r_0, and
       return if small */
@@ -696,7 +696,7 @@ int sunLinSolSolve_SPBCGS(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
 
     /* Calculate alpha = <r,r_star>/<Ap,r_star> */
 
-    SUNCheckCall(N_VDotProdComplex(r_star, Ap, &alpha));
+    SUNCheckCall(N_VDotProdScalar(r_star, Ap, &alpha));
     alpha = beta_denom / alpha;
 
     /* Update q = r - alpha*Ap = r - alpha*(sb P1_inv A P2_inv sx_inv p) */
@@ -792,10 +792,10 @@ int sunLinSolSolve_SPBCGS(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
 
     /* Calculate omega = <u,q>/<u,u> */
 
-    SUNCheckCall(N_VDotProdComplex(u, u, &omega_denom));
+    SUNCheckCall(N_VDotProdScalar(u, u, &omega_denom));
     if (omega_denom == ZERO) { omega_denom = ONE; }
 
-    SUNCheckCall(N_VDotProdComplex(u, q, &omega));
+    SUNCheckCall(N_VDotProdScalar(u, q, &omega));
     omega /= omega_denom;
 
     /* Update x = x + alpha*p + omega*q */
@@ -826,7 +826,7 @@ int sunLinSolSolve_SPBCGS(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
     /* Set rho = norm(r) and check convergence */
 
     sunscalartype r2 = SUN_RCONST(0.0);
-    SUNCheckCall(N_VDotProdComplex(r, r, &r2));
+    SUNCheckCall(N_VDotProdScalar(r, r, &r2));
     *res_norm = rho = SUNRsqrt(SUN_REAL(r2));
 
     SUNLogInfo(S->sunctx->logger, "linear-iterate",
@@ -841,7 +841,7 @@ int sunLinSolSolve_SPBCGS(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
     /* Not yet converged, continue iteration */
     /* Update beta = <rnew,r_star> / <rold,r_start> * alpha / omega */
 
-    SUNCheckCall(N_VDotProdComplex(r_star, r, &beta_num));
+    SUNCheckCall(N_VDotProdScalar(r_star, r, &beta_num));
     beta = ((beta_num / beta_denom) * (alpha / omega));
 
     /* Update p = r + beta*(p - omega*Ap) = beta*p - beta*omega*Ap + r */

@@ -1418,6 +1418,7 @@ int Test_N_VDotProd(N_Vector X, N_Vector Y, sunindextype local_length, int myid)
 
   /* ans should equal global vector length */
   failure = SUNRCompare(SUN_REAL(ans), (sunscalartype)global_length);
+  failure |= SUNRCompare(N_VDotProdReal(X, Y), SUN_REAL(ans));
 
   if (failure)
   {
@@ -1434,10 +1435,10 @@ int Test_N_VDotProd(N_Vector X, N_Vector Y, sunindextype local_length, int myid)
 }
 
 /* ----------------------------------------------------------------------
- * N_VDotProdComplex Test
+ * N_VDotProdScalar Test
  * --------------------------------------------------------------------*/
-int Test_N_VDotProdComplex(N_Vector X, N_Vector Y, sunindextype local_length,
-                             int myid)
+int Test_N_VDotProdScalar(N_Vector X, N_Vector Y, sunindextype local_length,
+                          int myid)
 {
   int fails = 0, failure = 0;
   double start_time, stop_time, maxt;
@@ -1457,23 +1458,35 @@ int Test_N_VDotProdComplex(N_Vector X, N_Vector Y, sunindextype local_length,
 #endif
 
   start_time = get_time();
-  N_VDotProdComplex(X, Y, &ans);
+  N_VDotProdScalar(X, Y, &ans);
   sync_device(X);
   stop_time = get_time();
 
   /* ans should equal global vector length */
   failure = SUNRCompare(SUN_REAL(ans), (sunscalartype)global_length);
 
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  if (Y->ops->nvdotprodscalar)
+  {
+    /* A purely imaginary Hermitian dot distinguishes scalar and real results. */
+    N_VConst(ONE - SUN_I, Y);
+    failure |= N_VDotProdScalar(X, Y, &ans) != SUN_SUCCESS;
+    failure |= SUNRCompare(SUN_REAL(ans), ZERO);
+    failure |= SUNRCompare(SUN_IMAG(ans), -TWO * global_length);
+    failure |= SUNRCompare(N_VDotProdReal(X, Y), ZERO);
+  }
+#endif
+
   if (failure)
   {
-    printf(">>> FAILED test -- N_VDotProdComplex, Proc %d \n", myid);
+    printf(">>> FAILED test -- N_VDotProdScalar, Proc %d \n", myid);
     fails++;
   }
-  else if (myid == 0) { printf("PASSED test -- N_VDotProdComplex \n"); }
+  else if (myid == 0) { printf("PASSED test -- N_VDotProdScalar \n"); }
 
   /* find max time across all processes */
   maxt = max_time(X, stop_time - start_time);
-  PRINT_TIME("N_VDotProdComplex", maxt);
+  PRINT_TIME("N_VDotProdScalar", maxt);
 
   return (fails);
 }
@@ -5062,6 +5075,8 @@ int Test_N_VDotProdLocal(N_Vector X, N_Vector Y, sunindextype local_length,
 
   /* ans should equal rmyid */
   failure = SUNRCompareTol(ans, rmyid, SUNRsqrt(SUN_UNIT_ROUNDOFF));
+  failure |= SUNRCompareTol(N_VDotProdLocalReal(X, Y), SUN_REAL(ans),
+                            SUNRsqrt(SUN_UNIT_ROUNDOFF));
 
   if (failure)
   {
@@ -5084,10 +5099,10 @@ int Test_N_VDotProdLocal(N_Vector X, N_Vector Y, sunindextype local_length,
 }
 
 /* ----------------------------------------------------------------------
- * N_VDotProdLocalComplex test
+ * N_VDotProdLocalScalar test
  * --------------------------------------------------------------------*/
-int Test_N_VDotProdLocalComplex(N_Vector X, N_Vector Y,
-                                sunindextype local_length, int myid)
+int Test_N_VDotProdLocalScalar(N_Vector X, N_Vector Y,
+                               sunindextype local_length, int myid)
 {
   int fails = 0, failure = 0;
   double start_time, stop_time, maxt;
@@ -5100,16 +5115,25 @@ int Test_N_VDotProdLocalComplex(N_Vector X, N_Vector Y,
   set_element_range(Y, 0, local_length - 1, locleninv);
 
   start_time = get_time();
-  N_VDotProdLocalComplex(X, Y, &ans);
+  N_VDotProdLocalScalar(X, Y, &ans);
   sync_device(X);
   stop_time = get_time();
 
   /* ans should equal rmyid */
   failure = SUNRCompareTol(ans, rmyid, SUNRsqrt(SUN_UNIT_ROUNDOFF));
 
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  set_element_range(X, 0, local_length - 1, ONE + SUN_I);
+  set_element_range(Y, 0, local_length - 1, ONE - SUN_I);
+  failure |= N_VDotProdLocalScalar(X, Y, &ans) != SUN_SUCCESS;
+  failure |= SUNRCompare(SUN_REAL(ans), ZERO);
+  failure |= SUNRCompare(SUN_IMAG(ans), -TWO * local_length);
+  failure |= SUNRCompare(N_VDotProdLocalReal(X, Y), ZERO);
+#endif
+
   if (failure)
   {
-    printf(">>> FAILED test -- N_VDotProdLocalComplex, Proc %d\n", myid);
+    printf(">>> FAILED test -- N_VDotProdLocalScalar, Proc %d\n", myid);
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
     printf("ans = %" FSYM " + %" FSYM "i expected = %" FSYM " + %" FSYM "i\n",
            SUN_REAL(ans), SUN_IMAG(ans), SUN_REAL(rmyid), SUN_IMAG(rmyid));
@@ -5118,11 +5142,11 @@ int Test_N_VDotProdLocalComplex(N_Vector X, N_Vector Y,
 #endif
     fails++;
   }
-  else if (myid == 0) { printf("PASSED test -- N_VDotProdLocalComplex\n"); }
+  else if (myid == 0) { printf("PASSED test -- N_VDotProdLocalScalar\n"); }
 
   /* find max time across all processes */
   maxt = max_time(X, stop_time - start_time);
-  PRINT_TIME("N_VDotProdLocalComplex", maxt);
+  PRINT_TIME("N_VDotProdLocalScalar", maxt);
 
   return (fails);
 }

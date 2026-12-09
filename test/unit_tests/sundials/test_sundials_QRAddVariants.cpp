@@ -182,7 +182,7 @@ int main(int argc, char* argv[])
   {
     for (l = 0; l < 3; l++)
     {
-      N_VDotProdComplex(Q[k], Q[l], &dprodNorm);
+      N_VDotProdScalar(Q[k], Q[l], &dprodNorm);
       //unit vectors
       if ((k == l) &&
           (SUNabs(SUNabs(SUN_REAL(dprodNorm)) - SUN_RCONST(1.0))) > tolerance)
@@ -379,7 +379,7 @@ int main(int argc, char* argv[])
   {
     for (l = 0; l < 5; l++)
     {
-      N_VDotProdComplex(Q[k], Q[l], &dprodNorm);
+      N_VDotProdScalar(Q[k], Q[l], &dprodNorm);
       //unit vectors
       if ((k == l) &&
           (SUNabs(SUNabs(SUN_REAL(dprodNorm)) - SUN_RCONST(1.0))) > tolerance)

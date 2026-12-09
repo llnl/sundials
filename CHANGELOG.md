@@ -72,6 +72,11 @@ instead of reading vector content structs.
 Added `N_VGetNumThreads_OpenMP` and `N_VGetNumThreads_Pthreads` to query
 vector thread counts without accessing content macros or structs.
 
+Renamed the unreleased scalar-typed dot-product APIs to `N_VDotProdScalar`
+and `N_VDotProdLocalScalar`, including their N_Vector operation slots.
+Their result type remains `sunscalartype`. Added `N_VDotProdReal` and
+`N_VDotProdLocalReal` as explicit aliases for the existing real-part dot
+products. Arithmetic and fallback behavior are unchanged.
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles

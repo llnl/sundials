@@ -1574,22 +1574,22 @@ int erkStep_RelaxDeltaE(ARKodeMem ark_mem, ARKRelaxJacFn relax_jac_fn,
 
     /* Update estimates */
     sunscalartype dot = ZERO;
-    if (J_relax->ops->nvdotprodlocalcomplex &&
+    if (J_relax->ops->nvdotprodlocalscalar &&
         J_relax->ops->nvdotprodmultiallreduce)
     {
-      retval = N_VDotProdLocalComplex(J_relax, step_mem->F[i], &dot);
+      retval = N_VDotProdLocalScalar(J_relax, step_mem->F[i], &dot);
       if (retval) { return ARK_VECTOROP_ERR; }
     }
     else
     {
-      retval = N_VDotProdComplex(J_relax, step_mem->F[i], &dot);
+      retval = N_VDotProdScalar(J_relax, step_mem->F[i], &dot);
       if (retval) { return ARK_VECTOROP_ERR; }
     }
     // TODO DRR: verify what to do with complex-valued contributions to delta_e_out
     *delta_e_out += step_mem->B->b[i] * SUN_REAL(dot);
   }
 
-  if (J_relax->ops->nvdotprodlocalcomplex && J_relax->ops->nvdotprodmultiallreduce)
+  if (J_relax->ops->nvdotprodlocalscalar && J_relax->ops->nvdotprodmultiallreduce)
   {
     sunscalartype delta_e_out_tmp = SUN_REAL(*delta_e_out);
     retval = N_VDotProdMultiAllReduce(1, J_relax, &delta_e_out_tmp);

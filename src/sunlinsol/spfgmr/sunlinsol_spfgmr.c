@@ -617,7 +617,7 @@ int sunLinSolSolve_SPFGMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
   }
 
   /* Set r_norm = beta to L2 norm of V[0] = s1 r_0, and return if small */
-  SUNCheckCall(N_VDotProdComplex(V[0], V[0], &tmp));
+  SUNCheckCall(N_VDotProdScalar(V[0], V[0], &tmp));
   *res_norm = r_norm = beta = SUNRsqrt(SUN_REAL(tmp));
 
   if (r_norm <= delta)

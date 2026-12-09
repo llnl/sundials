@@ -83,7 +83,7 @@ contains
     call FN_VInv(x, z)
     call FN_VAddConst(x, ONE, z)
     rval = FN_VDotProd(x, y)
-    ival = FN_VDotProdComplex(x, y, dotprod)
+    ival = FN_VDotProdScalar(x, y, dotprod)
     rval = FN_VMaxNorm(x)
     rval = FN_VWrmsNorm(x, y)
     rval = FN_VWrmsNormMask(x, y, z)
