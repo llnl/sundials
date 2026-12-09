@@ -327,12 +327,12 @@ operations below.
       N_VAddConst(x, b, z);
 
 
-.. c:function:: sunscalartype N_VDotProd(N_Vector x, N_Vector z)
+.. c:function:: sunrealtype N_VDotProd(N_Vector x, N_Vector y)
 
-   Returns the value of the inner-product of the vectors *x* and *y*:
+   Returns the real part of the Hermitian inner product of *x* and *y*:
 
    .. math::
-      d = \sum_{i=0}^{n-1} \overline{x}_i y_i.
+      d = \operatorname{Re}\left(\sum_{i=0}^{n-1} \overline{x}_i y_i\right).
 
    where :math:`\overline{x}_i` is the complex conjugate of :math:`x_i`
    when ``sunscalartype`` is complex-valued.
@@ -342,6 +342,19 @@ operations below.
    .. code-block:: c
 
       d = N_VDotProd(x, y);
+
+.. c:function:: sunrealtype N_VDotProdReal(N_Vector x, N_Vector y)
+
+   Explicit alias for :c:func:`N_VDotProd`. The return type is real in both
+   real and complex scalar configurations.
+
+.. c:function:: SUNErrCode N_VDotProdScalar(N_Vector x, N_Vector y, sunscalartype* result)
+
+   Stores the scalar-typed Hermitian inner product in *result* and returns
+   a :c:type:`SUNErrCode`. The result is real or complex according to the
+   configured :c:type:`sunscalartype`. Implementations provide this operation
+   through ``nvdotprodscalar``. If that slot is NULL, the current generic
+   implementation falls back to the real-part :c:func:`N_VDotProd`.
 
 
 .. c:function:: sunrealtype N_VMaxNorm(N_Vector x)
@@ -753,21 +766,21 @@ Local reduction operations
 
 The following local reduction operations are also *optional*. As with
 the fused and vector array operations, these are intended to reduce
-parallel communication on distributed memory systems. If a particular
-NVECTOR implementation defines one of the local reduction operations
-as ``NULL``, the NVECTOR interface will call one of the above standard
-vector operations as necessary.  As above, for each operation, we give
+parallel communication on distributed memory systems. If an NVECTOR
+implementation defines a local reduction operation as ``NULL``, that
+operation is unavailable unless a fallback is documented below. As above,
+for each operation, we give
 the name, usage of the function, and a description of its mathematical
 operations below.
 
 
-.. c:function:: sunscalartype N_VDotProdLocal(N_Vector x, N_Vector y)
+.. c:function:: sunrealtype N_VDotProdLocal(N_Vector x, N_Vector y)
 
-   This routine computes the MPI task-local portion of the ordinary
-   inner product of *x* and *y*:
+   This routine computes the real part of the MPI task-local portion of the
+   Hermitian inner product of *x* and *y*:
 
    .. math::
-      d=\sum_{i=0}^{n_{local}-1} \overline{x}_i y_i,
+      d=\operatorname{Re}\left(\sum_{i=0}^{n_{local}-1} \overline{x}_i y_i\right),
 
    where :math:`n_{local}` corresponds to the number of components in
    the vector on this MPI task (or :math:`n_{local}=n` for MPI-unaware
@@ -778,6 +791,16 @@ operations below.
    .. code-block:: c
 
       d = N_VDotProdLocal(x, y);
+
+.. c:function:: sunrealtype N_VDotProdLocalReal(N_Vector x, N_Vector y)
+
+   Explicit real-part alias for :c:func:`N_VDotProdLocal`.
+
+.. c:function:: SUNErrCode N_VDotProdLocalScalar(N_Vector x, N_Vector y, sunscalartype* result)
+
+   Stores the scalar-typed MPI task-local Hermitian inner product in *result*
+   and returns a :c:type:`SUNErrCode`. The implementation must provide
+   ``nvdotprodlocalscalar``; this operation has no generic fallback.
 
 
 .. c:function:: sunrealtype N_VMaxNormLocal(N_Vector x)

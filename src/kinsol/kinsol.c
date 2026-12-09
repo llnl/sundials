@@ -2739,7 +2739,7 @@ static int AndersonAcc(KINMem kin_mem, N_Vector gval, N_Vector fv, N_Vector x,
   {
     /* second iteration */
     sunscalartype dot = ZERO;
-    retval = N_VDotProdComplex(kin_mem->kin_df_aa[0], kin_mem->kin_df_aa[0],
+    retval = N_VDotProdScalar(kin_mem->kin_df_aa[0], kin_mem->kin_df_aa[0],
                                &dot);
     if (retval) { return (KIN_VECTOROP_ERR); }
     R[0] = SUNRsqrt(SUN_REAL(dot));

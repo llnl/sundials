@@ -726,18 +726,18 @@ int ARKodeSetLSNormFactor(void* arkode_mem, sunrealtype nrmfac)
   }
   else if (nrmfac < ZERO)
   {
-    /* Ensure that vector supports N_VDotProdComplex */
-    if (ark_mem->tempv1->ops->nvdotprodcomplex == NULL)
+    /* Ensure that vector supports N_VDotProdScalar */
+    if (ark_mem->tempv1->ops->nvdotprodscalar == NULL)
     {
       arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__,
-                      __FILE__, "N_VDotProdComplex unimplemented (required for ARKodeSetLSNormFactor)");
+                      __FILE__, "N_VDotProdScalar unimplemented (required for ARKodeSetLSNormFactor)");
       return (ARKLS_ILL_INPUT);
     }
 
     /* compute factor for WRMS norm with dot product */
     N_VConst(ONE, ark_mem->tempv1);
     sunscalartype dot = ZERO;
-    retval = N_VDotProdComplex(ark_mem->tempv1, ark_mem->tempv1, &dot);
+    retval = N_VDotProdScalar(ark_mem->tempv1, ark_mem->tempv1, &dot);
     if (retval) { return (ARK_VECTOROP_ERR); }
     arkls_mem->nrmfac = SUNRsqrt(SUN_REAL(dot));
   }
@@ -1617,18 +1617,18 @@ int ARKodeSetMassLSNormFactor(void* arkode_mem, sunrealtype nrmfac)
   }
   else if (nrmfac < ZERO)
   {
-    /* Ensure that vector support N_VDotProdComplex */
-    if (ark_mem->tempv1->ops->nvdotprodcomplex == NULL)
+    /* Ensure that vector support N_VDotProdScalar */
+    if (ark_mem->tempv1->ops->nvdotprodscalar == NULL)
     {
       arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__,
-                      __FILE__, "N_VDotProdComplex unimplemented (required for ARKodeSetMassLSNormFactor)");
+                      __FILE__, "N_VDotProdScalar unimplemented (required for ARKodeSetMassLSNormFactor)");
       return (ARKLS_ILL_INPUT);
     }
 
     /* compute factor for WRMS norm with dot product */
     N_VConst(ONE, ark_mem->tempv1);
     sunscalartype dot = ZERO;
-    retval = N_VDotProdComplex(ark_mem->tempv1, ark_mem->tempv1, &dot);
+    retval = N_VDotProdScalar(ark_mem->tempv1, ark_mem->tempv1, &dot);
     if (retval) { return (ARK_VECTOROP_ERR); }
     arkls_mem->nrmfac = SUNRsqrt(SUN_REAL(dot));
   }

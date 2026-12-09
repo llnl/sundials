@@ -117,7 +117,7 @@ SUNDomEigEstimator SUNDomEigEstimator_Arnoldi(N_Vector q, int kry_dim,
 
   /* Check if q != 0 vector */
   sunscalartype qdotq;
-  SUNCheckCallNull(N_VDotProdComplex(q, q, &qdotq));
+  SUNCheckCallNull(N_VDotProdScalar(q, q, &qdotq));
   SUNAssertNull(SUN_REAL(qdotq) > SUN_SMALL_REAL, SUN_ERR_ARG_INCOMPATIBLE);
 
   /* Create dominant eigenvalue estimator */
@@ -399,7 +399,7 @@ SUNErrCode SUNDomEigEstimator_SetInitialGuess_Arnoldi(SUNDomEigEstimator DEE,
   SUNAssert(Arnoldi_CONTENT(DEE), SUN_ERR_ARG_CORRUPT);
 
   sunscalartype qdotq;
-  SUNCheckCall(N_VDotProdComplex(q, q, &qdotq));
+  SUNCheckCall(N_VDotProdScalar(q, q, &qdotq));
   sunrealtype normq = SUNRsqrt(SUN_REAL(qdotq));
 
   /* set the initial guess */
@@ -464,10 +464,10 @@ SUNErrCode SUNDomEigEstimator_Estimate_Arnoldi(SUNDomEigEstimator DEE,
     if (Arnoldi_CONTENT(DEE)->warmup_to_tol)
     {
       /* Rayleigh quotient */
-      SUNCheckCall(N_VDotProdComplex(V[0], Av, &new_lambda));
+      SUNCheckCall(N_VDotProdScalar(V[0], Av, &new_lambda));
     }
 
-    SUNCheckCall(N_VDotProdComplex(Av, Av, &AvdotAv));
+    SUNCheckCall(N_VDotProdScalar(Av, Av, &AvdotAv));
     normAv = SUNRsqrt(SUN_REAL(AvdotAv));
 
     N_VScale(ONE / normAv, Av, V[0]);
@@ -797,7 +797,7 @@ int dee_DQJtimes_Arnoldi(void* voidstarDEE, N_Vector v, N_Vector Jv)
   SUNAssert(Arnoldi_CONTENT(DEE)->rhs_linY, SUN_ERR_ARG_CORRUPT);
 
   sunscalartype vdotv_complex;
-  SUNCheckCall(N_VDotProdComplex(v, v, &vdotv_complex));
+  SUNCheckCall(N_VDotProdScalar(v, v, &vdotv_complex));
   sunrealtype vdotv = SUN_REAL(vdotv_complex);
   if (vdotv <= SUN_SMALL_REAL)
   {
@@ -837,7 +837,7 @@ int dee_DQJtimes_Arnoldi(void* voidstarDEE, N_Vector v, N_Vector Jv)
 
   /* Initialize perturbation */
   sunscalartype ydotv;
-  SUNCheckCall(N_VDotProdComplex(y, v, &ydotv));
+  SUNCheckCall(N_VDotProdScalar(y, v, &ydotv));
   sunrealtype sq1norm = N_VL1Norm(v);
   sunrealtype sign    = (SUN_REAL(ydotv) >= RZERO) ? RONE : -RONE;
   sunrealtype sqrteps = SUNRsqrt(SUN_UNIT_ROUNDOFF);

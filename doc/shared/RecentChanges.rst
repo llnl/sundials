@@ -30,6 +30,12 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Renamed the unreleased scalar-typed dot-product APIs to ``N_VDotProdScalar``
+and ``N_VDotProdLocalScalar``, including their N_Vector operation slots.
+Their result type remains ``sunscalartype``. Added ``N_VDotProdReal`` and
+``N_VDotProdLocalReal`` as explicit aliases for the existing real-part dot
+products. Arithmetic and fallback behavior are unchanged.
+
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles

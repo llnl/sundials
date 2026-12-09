@@ -36,7 +36,7 @@
 #define ONEPT5 SUN_RCONST(1.5)
 
 /* Functions attached to the N_Vector */
-static SUNErrCode nvDotProdComplex_Serial(N_Vector x, N_Vector y,
+static SUNErrCode nvDotProdScalar_Serial(N_Vector x, N_Vector y,
                                           sunscalartype* result);
 static void nvAbs_Serial(N_Vector x, N_Vector z);
 static void nvAddConst_Serial(N_Vector x, sunscalartype b, N_Vector z);
@@ -175,7 +175,7 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   v->ops->nvinv            = nvInv_Serial;
   v->ops->nvaddconst       = nvAddConst_Serial;
   v->ops->nvdotprod        = nvDotProd_Serial;
-  v->ops->nvdotprodcomplex = nvDotProdComplex_Serial;
+  v->ops->nvdotprodscalar = nvDotProdScalar_Serial;
   v->ops->nvmaxnorm        = nvMaxNorm_Serial;
   v->ops->nvwrmsnormmask   = nvWrmsNormMask_Serial;
   v->ops->nvwrmsnorm       = nvWrmsNorm_Serial;
@@ -191,7 +191,7 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
 
   /* local reduction operations */
   v->ops->nvdotprodlocal        = nvDotProd_Serial;
-  v->ops->nvdotprodlocalcomplex = nvDotProdComplex_Serial;
+  v->ops->nvdotprodlocalscalar = nvDotProdScalar_Serial;
   v->ops->nvmaxnormlocal        = nvMaxNorm_Serial;
   v->ops->nvminlocal            = nvMin_Serial;
   v->ops->nvl1normlocal         = nvL1Norm_Serial;
@@ -687,7 +687,7 @@ sunrealtype nvDotProd_Serial(N_Vector x, N_Vector y)
   return SUN_REAL(sum);
 }
 
-SUNErrCode nvDotProdComplex_Serial(N_Vector x, N_Vector y, sunscalartype* result)
+SUNErrCode nvDotProdScalar_Serial(N_Vector x, N_Vector y, sunscalartype* result)
 {
   sunindextype i, N;
   sunscalartype sum, *xd, *yd;
@@ -1102,7 +1102,7 @@ SUNErrCode nvDotProdMulti_Serial(int nvec, N_Vector x, N_Vector* Y,
   /* should have called N_VDotProd */
   if (nvec == 1)
   {
-    SUNCheckCall(nvDotProdComplex_Serial(x, Y[0], &dotprods[0]));
+    SUNCheckCall(nvDotProdScalar_Serial(x, Y[0], &dotprods[0]));
     SUNCheckLastErr();
     return SUN_SUCCESS;
   }

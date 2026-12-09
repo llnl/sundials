@@ -1245,7 +1245,21 @@ SWIGEXPORT double _wrap_FN_VDotProd(N_Vector farg1, N_Vector farg2) {
 }
 
 
-SWIGEXPORT int _wrap_FN_VDotProdComplex(N_Vector farg1, N_Vector farg2, double *farg3) {
+SWIGEXPORT double _wrap_FN_VDotProdReal(N_Vector farg1, N_Vector farg2) {
+  double fresult ;
+  N_Vector arg1 = (N_Vector) 0 ;
+  N_Vector arg2 = (N_Vector) 0 ;
+  sunrealtype result;
+
+  arg1 = (N_Vector)(farg1);
+  arg2 = (N_Vector)(farg2);
+  result = (sunrealtype)N_VDotProdReal(arg1,arg2);
+  fresult = (sunrealtype)(result);
+  return fresult;
+}
+
+
+SWIGEXPORT int _wrap_FN_VDotProdScalar(N_Vector farg1, N_Vector farg2, double *farg3) {
   int fresult ;
   N_Vector arg1 = (N_Vector) 0 ;
   N_Vector arg2 = (N_Vector) 0 ;
@@ -1255,7 +1269,7 @@ SWIGEXPORT int _wrap_FN_VDotProdComplex(N_Vector farg1, N_Vector farg2, double *
   arg1 = (N_Vector)(farg1);
   arg2 = (N_Vector)(farg2);
   arg3 = (sunscalartype *)(farg3);
-  result = (SUNErrCode)N_VDotProdComplex(arg1,arg2,arg3);
+  result = (SUNErrCode)N_VDotProdScalar(arg1,arg2,arg3);
   fresult = (SUNErrCode)(result);
   return fresult;
 }
@@ -1561,7 +1575,21 @@ SWIGEXPORT double _wrap_FN_VDotProdLocal(N_Vector farg1, N_Vector farg2) {
 }
 
 
-SWIGEXPORT int _wrap_FN_VDotProdLocalComplex(N_Vector farg1, N_Vector farg2, double *farg3) {
+SWIGEXPORT double _wrap_FN_VDotProdLocalReal(N_Vector farg1, N_Vector farg2) {
+  double fresult ;
+  N_Vector arg1 = (N_Vector) 0 ;
+  N_Vector arg2 = (N_Vector) 0 ;
+  sunrealtype result;
+
+  arg1 = (N_Vector)(farg1);
+  arg2 = (N_Vector)(farg2);
+  result = (sunrealtype)N_VDotProdLocalReal(arg1,arg2);
+  fresult = (sunrealtype)(result);
+  return fresult;
+}
+
+
+SWIGEXPORT int _wrap_FN_VDotProdLocalScalar(N_Vector farg1, N_Vector farg2, double *farg3) {
   int fresult ;
   N_Vector arg1 = (N_Vector) 0 ;
   N_Vector arg2 = (N_Vector) 0 ;
@@ -1571,7 +1599,7 @@ SWIGEXPORT int _wrap_FN_VDotProdLocalComplex(N_Vector farg1, N_Vector farg2, dou
   arg1 = (N_Vector)(farg1);
   arg2 = (N_Vector)(farg2);
   arg3 = (sunscalartype *)(farg3);
-  result = (SUNErrCode)N_VDotProdLocalComplex(arg1,arg2,arg3);
+  result = (SUNErrCode)N_VDotProdLocalScalar(arg1,arg2,arg3);
   fresult = (SUNErrCode)(result);
   return fresult;
 }

@@ -133,9 +133,13 @@ The virtual table structure is defined as
 
       The function implementing :c:func:`N_VAddConst`
 
-   .. c:member:: sunscalartype (*nvdotprod)(N_Vector, N_Vector)
+   .. c:member:: sunrealtype (*nvdotprod)(N_Vector, N_Vector)
 
       The function implementing :c:func:`N_VDotProd`
+
+   .. c:member:: SUNErrCode (*nvdotprodscalar)(N_Vector, N_Vector, sunscalartype*)
+
+      The function implementing :c:func:`N_VDotProdScalar`
 
    .. c:member:: sunrealtype (*nvmaxnorm)(N_Vector)
 
@@ -217,9 +221,13 @@ The virtual table structure is defined as
 
       The function implementing :c:func:`N_VLinearCombinationVectorArray`
 
-   .. c:member:: sunscalartype (*nvdotprodlocal)(N_Vector, N_Vector)
+   .. c:member:: sunrealtype (*nvdotprodlocal)(N_Vector, N_Vector)
 
       The function implementing :c:func:`N_VDotProdLocal`
+
+   .. c:member:: SUNErrCode (*nvdotprodlocalscalar)(N_Vector, N_Vector, sunscalartype*)
+
+      The function implementing :c:func:`N_VDotProdLocalScalar`
 
    .. c:member:: sunrealtype (*nvmaxnormlocal)(N_Vector)
 

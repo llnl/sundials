@@ -569,7 +569,7 @@ int sunLinSolSolve_SPTFQMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
   /* NOTE: initialized here to reduce number of computations - avoid need
            to compute r_star^H*r_star twice, and avoid needlessly squaring
            values */
-  SUNCheckCall(N_VDotProdComplex(r_star, r_star, &rho[0]));
+  SUNCheckCall(N_VDotProdScalar(r_star, r_star, &rho[0]));
 
   /* Compute norm of initial residual (r_0) to see if we really need
      to do anything */
@@ -695,7 +695,7 @@ int sunLinSolSolve_SPTFQMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
     (*nli)++;
 
     /* sigma = r_star^T*v */
-    SUNCheckCall(N_VDotProdComplex(r_star, v, &sigma));
+    SUNCheckCall(N_VDotProdScalar(r_star, v, &sigma));
 
     /* alpha = rho[0]/sigma */
     alpha = rho[0] / sigma;
@@ -789,9 +789,9 @@ int sunLinSolSolve_SPTFQMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
        */
       if (m == 0)
       {
-        SUNCheckCall(N_VDotProdComplex(r[1], r[1], &temp_scalar));
+        SUNCheckCall(N_VDotProdScalar(r[1], r[1], &temp_scalar));
         temp_real = SUNRsqrt(SUN_REAL(temp_scalar));
-        SUNCheckCall(N_VDotProdComplex(r[0], r[0], &temp_scalar));
+        SUNCheckCall(N_VDotProdScalar(r[0], r[0], &temp_scalar));
         omega = SUNRsqrt(SUNRsqrt(SUN_REAL(temp_scalar)) * temp_real);
         N_VLinearSum(ONE, u, SUNSQR(v_bar) * eta / alpha, d, d);
         SUNCheckLastErr();
@@ -969,7 +969,7 @@ int sunLinSolSolve_SPTFQMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
         }
         N_VLinearSum(ONE, vtemp3, -ONE, vtemp2, vtemp1);
         SUNCheckLastErr();
-        SUNCheckCall(N_VDotProdComplex(vtemp1, vtemp1, &temp_scalar));
+        SUNCheckCall(N_VDotProdScalar(vtemp1, vtemp1, &temp_scalar));
         *res_norm = r_curr_norm = SUNRsqrt(SUN_REAL(temp_scalar));
 
         /* Exit inner loop if inequality condition is satisfied
@@ -995,7 +995,7 @@ int sunLinSolSolve_SPTFQMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
     if (converged == SUNTRUE) { break; }
 
     /* rho[1] = r_star^T*r_[1] */
-    SUNCheckCall(N_VDotProdComplex(r_star, r[1], &rho[1]));
+    SUNCheckCall(N_VDotProdScalar(r_star, r[1], &rho[1]));
 
     /* beta = rho[1]/rho[0] */
     beta = rho[1] / rho[0];

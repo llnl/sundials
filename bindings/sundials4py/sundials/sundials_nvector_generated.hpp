@@ -105,6 +105,8 @@ m.def("N_VAddConst", N_VAddConst, nb::arg("x"), nb::arg("b"), nb::arg("z"));
 
 m.def("N_VDotProd", N_VDotProd, nb::arg("x"), nb::arg("y"));
 
+m.def("N_VDotProdReal", N_VDotProdReal, nb::arg("x"), nb::arg("y"));
+
 m.def("N_VMaxNorm", N_VMaxNorm, nb::arg("x"));
 
 m.def("N_VWrmsNorm", N_VWrmsNorm, nb::arg("x"), nb::arg("w"));
@@ -305,6 +307,8 @@ m.def(
   nb::arg("nrm_1d"));
 
 m.def("N_VDotProdLocal", N_VDotProdLocal, nb::arg("x"), nb::arg("y"));
+
+m.def("N_VDotProdLocalReal", N_VDotProdLocalReal, nb::arg("x"), nb::arg("y"));
 
 m.def("N_VMaxNormLocal", N_VMaxNormLocal, nb::arg("x"));
 

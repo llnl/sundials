@@ -91,7 +91,7 @@ N_Vector N_VNewEmpty(SUNContext sunctx)
   ops->nvinv            = NULL;
   ops->nvaddconst       = NULL;
   ops->nvdotprod        = NULL;
-  ops->nvdotprodcomplex = NULL;
+  ops->nvdotprodscalar  = NULL;
   ops->nvmaxnorm        = NULL;
   ops->nvwrmsnorm       = NULL;
   ops->nvwrmsnormmask   = NULL;
@@ -131,7 +131,7 @@ N_Vector N_VNewEmpty(SUNContext sunctx)
 
   /* local reduction operations (optional) */
   ops->nvdotprodlocal        = NULL;
-  ops->nvdotprodlocalcomplex = NULL;
+  ops->nvdotprodlocalscalar  = NULL;
   ops->nvmaxnormlocal        = NULL;
   ops->nvminlocal            = NULL;
   ops->nvl1normlocal         = NULL;
@@ -217,7 +217,7 @@ SUNErrCode N_VCopyOps(N_Vector w, N_Vector v)
   v->ops->nvinv            = w->ops->nvinv;
   v->ops->nvaddconst       = w->ops->nvaddconst;
   v->ops->nvdotprod        = w->ops->nvdotprod;
-  v->ops->nvdotprodcomplex = w->ops->nvdotprodcomplex;
+  v->ops->nvdotprodscalar  = w->ops->nvdotprodscalar;
   v->ops->nvmaxnorm        = w->ops->nvmaxnorm;
   v->ops->nvwrmsnorm       = w->ops->nvwrmsnorm;
   v->ops->nvwrmsnormmask   = w->ops->nvwrmsnormmask;
@@ -255,7 +255,7 @@ SUNErrCode N_VCopyOps(N_Vector w, N_Vector v)
 
   /* local reduction operations */
   v->ops->nvdotprodlocal        = w->ops->nvdotprodlocal;
-  v->ops->nvdotprodlocalcomplex = w->ops->nvdotprodlocalcomplex;
+  v->ops->nvdotprodlocalscalar  = w->ops->nvdotprodlocalscalar;
   v->ops->nvmaxnormlocal        = w->ops->nvmaxnormlocal;
   v->ops->nvminlocal            = w->ops->nvminlocal;
   v->ops->nvl1normlocal         = w->ops->nvl1normlocal;
@@ -461,14 +461,14 @@ sunrealtype N_VDotProd(N_Vector x, N_Vector y)
   return (result);
 }
 
-SUNErrCode N_VDotProdComplex(N_Vector x, N_Vector y, sunscalartype* result)
+sunrealtype N_VDotProdReal(N_Vector x, N_Vector y) { return N_VDotProd(x, y); }
+
+SUNErrCode N_VDotProdScalar(N_Vector x, N_Vector y, sunscalartype* result)
 {
   SUNErrCode err = SUN_SUCCESS;
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
-  if (y->ops->nvdotprodcomplex)
-  {
-    err = y->ops->nvdotprodcomplex(x, y, result);
-  }
+  if (y->ops->nvdotprodscalar)
+  { err = y->ops->nvdotprodscalar(x, y, result); }
   else { *result = (sunscalartype)N_VDotProd(x, y); }
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));
   return err;
@@ -632,7 +632,7 @@ SUNErrCode N_VDotProdMulti(int nvec, N_Vector x, N_Vector* Y,
   }
   else
   {
-    for (i = 0; i < nvec; i++) { N_VDotProdComplex(Y[i], x, &dotprods[i]); }
+    for (i = 0; i < nvec; i++) { N_VDotProdScalar(Y[i], x, &dotprods[i]); }
     ier = SUN_SUCCESS;
   }
 
@@ -866,11 +866,16 @@ sunrealtype N_VDotProdLocal(N_Vector x, N_Vector y)
   return (result);
 }
 
-SUNErrCode N_VDotProdLocalComplex(N_Vector x, N_Vector y, sunscalartype* result)
+sunrealtype N_VDotProdLocalReal(N_Vector x, N_Vector y)
+{
+  return N_VDotProdLocal(x, y);
+}
+
+SUNErrCode N_VDotProdLocalScalar(N_Vector x, N_Vector y, sunscalartype* result)
 {
   SUNErrCode err = SUN_SUCCESS;
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
-  err = y->ops->nvdotprodlocalcomplex(x, y, result);
+  err = y->ops->nvdotprodlocalscalar(x, y, result);
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));
   return (err);
 }

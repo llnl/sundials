@@ -645,7 +645,7 @@ static SUNErrCode AndersonAccelerate(SUNNonlinearSolver NLS, N_Vector gval,
   if (iter == 1)
   { /* second iteration, add a column to the QR factorization */
     dot = ZERO;
-    SUNCheckCall(N_VDotProdComplex(df[i_pt], df[i_pt], &dot));
+    SUNCheckCall(N_VDotProdScalar(df[i_pt], df[i_pt], &dot));
     R[0] = SUNRsqrt(SUN_REAL(dot));
     N_VScale(ONE / R[0], df[i_pt], Q[i_pt]);
     SUNCheckLastErr();
@@ -660,13 +660,13 @@ static SUNErrCode AndersonAccelerate(SUNNonlinearSolver NLS, N_Vector gval,
     {
       ipt_map[j] = j;
       dot = ZERO;
-      SUNCheckCall(N_VDotProdComplex(Q[j], vtemp, &dot));
+      SUNCheckCall(N_VDotProdScalar(Q[j], vtemp, &dot));
       R[(iter - 1) * maa + j] = dot;
       N_VLinearSum(ONE, vtemp, -R[(iter - 1) * maa + j], Q[j], vtemp);
       SUNCheckLastErr();
     }
     dot = ZERO;
-    SUNCheckCall(N_VDotProdComplex(vtemp, vtemp, &dot));
+    SUNCheckCall(N_VDotProdScalar(vtemp, vtemp, &dot));
     R[(iter - 1) * maa + iter - 1] = SUNRsqrt(SUN_REAL(dot));
     if (R[(iter - 1) * maa + iter - 1] == ZERO)
     {
@@ -741,13 +741,13 @@ static SUNErrCode AndersonAccelerate(SUNNonlinearSolver NLS, N_Vector gval,
     for (j = 0; j < maa - 1; j++)
     {
       dot = ZERO;
-      SUNCheckCall(N_VDotProdComplex(Q[j], vtemp, &dot));
+      SUNCheckCall(N_VDotProdScalar(Q[j], vtemp, &dot));
       R[(maa - 1) * maa + j] = dot;
       N_VLinearSum(ONE, vtemp, -R[(maa - 1) * maa + j], Q[j], vtemp);
       SUNCheckLastErr();
     }
     dot = ZERO;
-    SUNCheckCall(N_VDotProdComplex(vtemp, vtemp, &dot));
+    SUNCheckCall(N_VDotProdScalar(vtemp, vtemp, &dot));
     R[(maa - 1) * maa + maa - 1] = SUNRsqrt(SUN_REAL(dot));
     N_VScale((ONE / R[(maa - 1) * maa + maa - 1]), vtemp, Q[maa - 1]);
     SUNCheckLastErr();

@@ -42,7 +42,7 @@
 #define ONEPT5 SUN_RCONST(1.5)
 
 /* Functions attached to the N_Vector */
-static SUNErrCode nvDotProdComplex_OpenMP(N_Vector x, N_Vector y,
+static SUNErrCode nvDotProdScalar_OpenMP(N_Vector x, N_Vector y,
                                           sunscalartype* result);
 static void nvAbs_OpenMP(N_Vector x, N_Vector z);
 static void nvAddConst_OpenMP(N_Vector x, sunscalartype b, N_Vector z);
@@ -195,7 +195,7 @@ N_Vector N_VNewEmpty_OpenMP(sunindextype length, int num_threads,
   v->ops->nvinv            = nvInv_OpenMP;
   v->ops->nvaddconst       = nvAddConst_OpenMP;
   v->ops->nvdotprod        = nvDotProd_OpenMP;
-  v->ops->nvdotprodcomplex = nvDotProdComplex_OpenMP;
+  v->ops->nvdotprodscalar = nvDotProdScalar_OpenMP;
   v->ops->nvmaxnorm        = nvMaxNorm_OpenMP;
   v->ops->nvwrmsnormmask   = nvWrmsNormMask_OpenMP;
   v->ops->nvwrmsnorm       = nvWrmsNorm_OpenMP;
@@ -211,7 +211,7 @@ N_Vector N_VNewEmpty_OpenMP(sunindextype length, int num_threads,
 
   /* local reduction kernels */
   v->ops->nvdotprodlocal        = nvDotProd_OpenMP;
-  v->ops->nvdotprodlocalcomplex = nvDotProdComplex_OpenMP;
+  v->ops->nvdotprodlocalscalar = nvDotProdScalar_OpenMP;
   v->ops->nvmaxnormlocal        = nvMaxNorm_OpenMP;
   v->ops->nvminlocal            = nvMin_OpenMP;
   v->ops->nvl1normlocal         = nvL1Norm_OpenMP;
@@ -775,10 +775,10 @@ sunrealtype nvDotProd_OpenMP(N_Vector x, N_Vector y)
 }
 
 /* ----------------------------------------------------------------------------
- * Computes the dot product of two complex vectors, a = sum(conj(x[i])*y[i])
+ * Computes the scalar dot product of two vectors, a = sum(conj(x[i])*y[i])
  */
 
-SUNErrCode nvDotProdComplex_OpenMP(N_Vector x, N_Vector y, sunscalartype* result)
+SUNErrCode nvDotProdScalar_OpenMP(N_Vector x, N_Vector y, sunscalartype* result)
 {
   sunindextype i, N;
   sunscalartype sum, *xd, *yd;
@@ -1338,7 +1338,7 @@ SUNErrCode nvDotProdMulti_OpenMP(int nvec, N_Vector x, N_Vector* Y,
   /* should have called N_VDotProd */
   if (nvec == 1)
   {
-    SUNCheckCall(nvDotProdComplex_OpenMP(x, Y[0], &dotprods[0]));
+    SUNCheckCall(nvDotProdScalar_OpenMP(x, Y[0], &dotprods[0]));
     SUNCheckLastErr();
     return SUN_SUCCESS;
   }
