@@ -240,6 +240,15 @@ macro(sundials_add_library target)
                                  ${sundials_add_library_COMPILE_DEFINITIONS})
     endif()
 
+    # add debugging definitions (PRIVATE so they are not exported)
+    if(_SUNDIALS_ENABLED_DEBUG_DEFINITIONS)
+      target_compile_definitions(${obj_target}
+                                 PRIVATE ${_SUNDIALS_ENABLED_DEBUG_DEFINITIONS})
+    endif()
+
+    # add platform specific definitions
+    sundials_add_platform_definitions(${obj_target})
+
     # add compile options to object library
     if(sundials_add_library_COMPILE_OPTIONS)
       target_compile_options(${obj_target}
@@ -350,6 +359,15 @@ macro(sundials_add_library target)
         target_compile_definitions(${_actual_target_name}
                                    ${sundials_add_library_COMPILE_DEFINITIONS})
       endif()
+
+      # add debugging definitions (PRIVATE so they are not exported)
+      if(_SUNDIALS_ENABLED_DEBUG_DEFINITIONS)
+        target_compile_definitions(
+          ${_actual_target_name} PRIVATE ${_SUNDIALS_ENABLED_DEBUG_DEFINITIONS})
+      endif()
+
+      # add platform specific definitions
+      sundials_add_platform_definitions(${_actual_target_name})
 
       # add all compile options
       if(sundials_add_library_COMPILE_OPTIONS)
@@ -519,6 +537,13 @@ macro(sundials_add_f2003_library target)
     set(_clib_target)
   endif()
 
+  # Disable warnings we cannot fix in SWIG generated C code
+  set(_sundials_swig_options PRIVATE)
+  foreach(_sundials_swig_flag IN LISTS SUNDIALS_C_SWIG_WARNING_FLAGS)
+    list(APPEND _sundials_swig_options
+         "$<$<COMPILE_LANGUAGE:C>:${_sundials_swig_flag}>")
+  endforeach()
+
   sundials_add_library(
     ${target}
     SOURCES ${sundials_add_f2003_library_SOURCES}
@@ -530,6 +555,7 @@ macro(sundials_add_f2003_library target)
     COMPILE_DEFINITIONS ${sundials_add_f2003_library_COMPILE_DEFINITIONS} PUBLIC
                         "SUNDIALS_INT${SUNDIALS_INDEX_SIZE}_T"
     COMPILE_OPTIONS ${sundials_add_f2003_library_COMPILE_OPTIONS}
+                    ${_sundials_swig_options}
     PROPERTIES ${sundials_add_f2003_library_PROPERTIES} ${_properties}
     OUTPUT_NAME ${sundials_add_f2003_library_OUTPUT_NAME}
     VERSION ${sundials_add_f2003_library_VERSION}

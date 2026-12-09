@@ -130,7 +130,7 @@ static ARKodeSPRKTable arkodeSymplecticRuth3(void)
   The following methods are from:
 
   McLachlan, R.I., Atela, P.: The accuracy of symplectic integrators.
-  Nonlinearity. 5, 541–562 (1992). https://doi.org/10.1088/0951-7715/5/2/011
+  Nonlinearity. 5, 541-562 (1992). https://doi.org/10.1088/0951-7715/5/2/011
  */
 
 static ARKodeSPRKTable arkodeSymplecticMcLachlan2(void)
@@ -220,7 +220,7 @@ static ARKodeSPRKTable arkodeSymplecticMcLachlan5(void)
   The following methods are from:
 
   Yoshida, H.: Construction of higher order symplectic integrators.
-  Phys Lett A. 150, 262–268 (1990).
+  Phys Lett A. 150, 262-268 (1990).
   https://doi.org/10.1016/0375-9601(90)90092-3
 
  */
@@ -259,7 +259,7 @@ static ARKodeSPRKTable arkodeSymplecticYoshida6(void)
   https://doi.org/10.1007/978-3-642-78448-4_7
 
   McLachlan, R.I.: On the Numerical Integration of Ordinary Differential
-  Equations by Symmetric Composition Methods. Siam J Sci Comput. 16, 151–168
+  Equations by Symmetric Composition Methods. Siam J Sci Comput. 16, 151-168
   (1995). https://doi.org/10.1137/0916010
 
  */
@@ -309,7 +309,7 @@ static ARKodeSPRKTable arkodeSymplecticSuzukiUmeno816(void)
   The following methods are from:
 
   Sofroniou, M., Spaletta, G.: Derivation of symmetric composition constants for
-  symmetric integrators. Optim Methods Softw. 20, 597–613 (2005).
+  symmetric integrators. Optim Methods Softw. 20, 597-613 (2005).
   https://doi.org/10.1080/10556780500140664
 
  */
@@ -469,6 +469,7 @@ ARKodeSPRKTable ARKodeSPRKTable_Load(ARKODE_SPRKMethodID id)
   case ARKODE_SPRK_YOSHIDA_6_8: return arkodeSymplecticYoshida6();
   case ARKODE_SPRK_SUZUKI_UMENO_8_16: return arkodeSymplecticSuzukiUmeno816();
   case ARKODE_SPRK_SOFRONIOU_10_36: return arkodeSymplecticSofroniou10();
+  case ARKODE_SPRK_NONE:
   default: return NULL;
   }
 }
@@ -544,19 +545,12 @@ ARKodeSPRKTable ARKodeSPRKTable_Copy(ARKodeSPRKTable that_sprk_table)
   return sprk_table;
 }
 
-void ARKodeSPRKTable_Space(ARKodeSPRKTable sprk_table, sunindextype* liw,
-                           sunindextype* lrw)
-{
-  *liw = 2;
-  *lrw = sprk_table->stages * 2;
-}
-
 void ARKodeSPRKTable_Free(ARKodeSPRKTable sprk_table)
 {
   if (sprk_table)
   {
-    if (sprk_table->ahat) { free(sprk_table->ahat); }
-    if (sprk_table->a) { free(sprk_table->a); }
+    free(sprk_table->ahat);
+    free(sprk_table->a);
     free(sprk_table);
   }
 }
@@ -589,7 +583,7 @@ int ARKodeSPRKTable_ToButcher(ARKodeSPRKTable sprk_table,
   b = ARKodeButcherTable_Alloc(sprk_table->stages, SUNFALSE);
   if (!b)
   {
-    if (a) { ARKodeButcherTable_Free(a); }
+    ARKodeButcherTable_Free(a);
     return ARK_MEM_FAIL;
   }
 

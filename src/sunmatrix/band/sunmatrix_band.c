@@ -89,7 +89,6 @@ SUNMatrix SUNBandMatrixStorage(sunindextype N, sunindextype mu, sunindextype ml,
   A->ops->scaleaddi                = SUNMatScaleAddI_Band;
   A->ops->matvec                   = SUNMatMatvec_Band;
   A->ops->mathermitiantransposevec = SUNMatHermitianTransposeVec_Band;
-  A->ops->space                    = SUNMatSpace_Band;
 
   /* Create content */
   content = NULL;
@@ -376,10 +375,12 @@ SUNErrCode SUNMatScaleAdd_Band(sunrealtype c, SUNMatrix A, SUNMatrix B)
   {
     A_colj = SM_COLUMN_B(A, j);
     B_colj = SM_COLUMN_B(B, j);
+    for (i = -SM_UBAND_B(A); i < -SM_UBAND_B(B); i++) { A_colj[i] *= c; }
     for (i = -SM_UBAND_B(B); i <= SM_LBAND_B(B); i++)
     {
       A_colj[i] = c * A_colj[i] + B_colj[i];
     }
+    for (i = SM_LBAND_B(B) + 1; i <= SM_LBAND_B(A); i++) { A_colj[i] *= c; }
   }
   return SUN_SUCCESS;
 }
@@ -439,17 +440,6 @@ SUNErrCode SUNMatHermitianTransposeVec_Band(SUNMatrix A, N_Vector x, N_Vector y)
     ie    = SUNMIN(SM_ROWS_B(A) - 1, j + SM_LBAND_B(A));
     for (i = is; i <= ie; i++) { yd[j] += col_j[i - j] * xd[i]; }
   }
-  return SUN_SUCCESS;
-}
-
-SUNErrCode SUNMatSpace_Band(SUNMatrix A, long int* lenrw, long int* leniw)
-{
-  SUNFunctionBegin(A->sunctx);
-  SUNAssert(SUNMatGetID(A) == SUNMATRIX_BAND, SUN_ERR_ARG_WRONGTYPE);
-  SUNAssert(lenrw, SUN_ERR_ARG_CORRUPT);
-  SUNAssert(leniw, SUN_ERR_ARG_CORRUPT);
-  *lenrw = SM_COLUMNS_B(A) * (SM_SUBAND_B(A) + SM_LBAND_B(A) + 1);
-  *leniw = 7 + SM_COLUMNS_B(A);
   return SUN_SUCCESS;
 }
 
