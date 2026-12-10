@@ -2667,8 +2667,7 @@ N_Vector API. This operation is useful for vectors that utilize dual memory
 spaces, e.g. the native SUNDIALS CUDA N_Vector.
 
 The SUNDIALS matrix and linear solver interfaces to the :ref:`cuSparse matrix
-<SUNMatrix.cuSparse>` and :ref:`cuSolver batched QR solver
-<SUNLinSol.cuSolverSp>` no longer require using the CUDA
+<SUNMatrix.cuSparse>` and cuSolver batched QR solver no longer require using the CUDA
 :c:type:`N_Vector`. Instead, they require that the vector utilized provides the
 :c:func:`N_VGetDeviceArrayPointer` operation, and that the pointer returned by
 :c:func:`N_VGetDeviceArrayPointer` is a valid CUDA device pointer.
@@ -3155,9 +3154,9 @@ setup functions optional.
 A new :c:type:`SUNLinearSolver` (and :c:type:`SUNMatrix`) implementation was
 added to facilitate the use of the SuperLU_DIST library with SUNDIALS.
 
-Added a new :c:type:`SUNLinearSolver` implementation, :ref:`cuSolverSp_batchQR
-<SUNLinSol.cuSolverSp>`, which leverages the NVIDIA cuSOLVER sparse batched QR
-method for efficiently solving block diagonal linear systems on NVIDIA GPUs.
+Added a new :c:type:`SUNLinearSolver` implementation, cuSolverSp_batchQR, which
+leverages the NVIDIA cuSOLVER sparse batched QR method for efficiently solving
+block diagonal linear systems on NVIDIA GPUs.
 
 Added three new accessor functions to the KLU linear solver to provide user
 access to the underlying KLU solver structures:
@@ -3471,8 +3470,8 @@ If an :c:type:`N_Vector` implementation defines the implementation any of these
 operations as ``NULL``, then standard vector operations will automatically be
 called as necessary to complete the computation.
 
-A new :c:type:`N_Vector` implementation, :ref:`OpenMPDEV <NVectors.OpenMPDEV>`,
-leveraging OpenMP device offloading has been added.
+A new :c:type:`N_Vector` implementation, OpenMPDEV, leveraging OpenMP device
+offloading has been added.
 
 Multiple updates to the :ref:`CUDA <NVectors.CUDA>` vector were made:
 
@@ -4119,8 +4118,8 @@ of this package.
 
 **New Features and Enhancements**
 
-Added :ref:`OpenMP <NVectors.OpenMP>` and :ref:`Pthreads <NVectors.Pthreads>`
-:c:type:`N_Vector` implementations for thread-parallel computing environments.
+Added :ref:`OpenMP <NVectors.OpenMP>` and Pthreads :c:type:`N_Vector`
+implementations for thread-parallel computing environments.
 
 Two major additions were made to the linear system solvers available in all
 packages. First, in the serial case, an interface to the sparse direct solver

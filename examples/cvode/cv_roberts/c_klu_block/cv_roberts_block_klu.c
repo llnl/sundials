@@ -35,9 +35,7 @@
  *
  *    ./cv_roberts_block_klu [number of groups]
  *
- * The problem is comparable to the CUDA version -
- * cv_roberts_block_cusolversp_batchqr.cu. It was based off of the
- * cv_roberts_klu.c example.
+ * It was based off of the cv_roberts_klu.c example.
  * -----------------------------------------------------------------*/
 
 #include <cvode/cvode.h>            /* prototypes for CVODE fcts., consts.  */

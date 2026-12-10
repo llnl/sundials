@@ -27,10 +27,6 @@ add_subdirectory(spgmr)
 add_subdirectory(sptfqmr)
 
 # optional TPL linear solvers
-if(SUNDIALS_ENABLE_SUNLINSOL_CUSOLVERSP)
-  add_subdirectory(cusolversp)
-endif()
-
 if(SUNDIALS_ENABLE_SUNLINSOL_GINKGO)
   install(CODE "MESSAGE(\"\nInstall SUNLINSOL_GINKGO\n\")")
   message(STATUS "Added SUNDIALS_ENABLE_SUNLINSOL_GINKGO module")

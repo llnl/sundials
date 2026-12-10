@@ -24,7 +24,7 @@ The SUNLinSol_Band implementation of the ``SUNLinearSolver`` class
 is designed to be used with the corresponding
 :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` matrix type, and one of the
 serial or shared-memory ``N_Vector`` implementations
-(NVECTOR_SERIAL, NVECTOR_OPENMP or NVECTOR_PTHREADS).
+(NVECTOR_SERIAL or NVECTOR_OPENMP).
 
 .. _SUNLinSol_Band.Usage:
 
@@ -55,7 +55,7 @@ The SUNLinSol_Band module provides the following user-callable constructor routi
       This routine will perform consistency checks to ensure that it is
       called with consistent ``N_Vector`` and ``SUNMatrix`` implementations.
       These are currently limited to the SUNMATRIX_BAND matrix type and
-      the NVECTOR_SERIAL, NVECTOR_OPENMP, and NVECTOR_PTHREADS vector types.  As
+      the NVECTOR_SERIAL and NVECTOR_OPENMP vector types.  As
       additional compatible matrix and vector implementations are added to
       SUNDIALS, these will be included within this compatibility check.
 

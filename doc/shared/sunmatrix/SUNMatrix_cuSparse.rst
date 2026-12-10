@@ -52,9 +52,7 @@ We will refer to this format as BCSR (not to be confused with the canonical BSR 
 each block is stored as dense). In this format, the CSR column indices and row pointers
 are only stored for the first block and are computed only as necessary for other blocks.
 This can drastically reduce the amount of storage required compared to the regular CSR
-format when the number of blocks is large. This format is well-suited for, and
-intended to be used with, the ``SUNLinearSolver_cuSolverSp_batchQR`` linear solver
-(see :numref:`SUNLinSol.cuSolverSp`).
+format when the number of blocks is large.
 
 **The SUNMATRIX_CUSPARSE module is experimental and subject to change.**
 

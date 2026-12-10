@@ -56,7 +56,7 @@ static int cvBandPrecDQJac(CVBandPrecData pdata, sunrealtype t, N_Vector y,
 
 /*-----------------------------------------------------------------
   Initialization, Free, and Get Functions
-  NOTE: The band linear solver assumes a serial/OpenMP/Pthreads
+  NOTE: The band linear solver assumes a serial/OpenMP
         implementation of the NVECTOR package. Therefore,
         CVBandPrecInit will first test for a compatible N_Vector
         internal representation by checking that the function

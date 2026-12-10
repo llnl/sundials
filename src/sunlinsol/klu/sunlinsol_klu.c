@@ -104,8 +104,7 @@ SUNLinearSolver SUNLinSol_KLU(N_Vector y, SUNMatrix A, SUNContext sunctx)
   if (SUNSparseMatrix_Rows(A) != SUNSparseMatrix_Columns(A)) { return (NULL); }
 
   if ((N_VGetVectorID(y) != SUNDIALS_NVEC_SERIAL) &&
-      (N_VGetVectorID(y) != SUNDIALS_NVEC_OPENMP) &&
-      (N_VGetVectorID(y) != SUNDIALS_NVEC_PTHREADS))
+      (N_VGetVectorID(y) != SUNDIALS_NVEC_OPENMP))
   {
     return (NULL);
   }

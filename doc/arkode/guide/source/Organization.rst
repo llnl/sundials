@@ -71,7 +71,7 @@ assistance in building simple preconditioners.
 ARKODE also provides two rudimentary preconditioner modules, for
 use with any of the Krylov iterative linear solvers.  The first,
 ARKBANDPRE is intended to be used with the serial or threaded vector
-data structures (NVECTOR_SERIAL, NVECTOR_OPENMP and NVECTOR_PTHREADS),
+data structures (NVECTOR_SERIAL and NVECTOR_OPENMP),
 and provides a banded difference-quotient approximation to the
 Jacobian as the preconditioner, with corresponding setup and solve
 routines.  The second preconditioner module, ARKBBDPRE, is intended to
