@@ -30,6 +30,12 @@ Ginkgo targets also propagate their Ginkgo dependency to consumers.
 Added the utility function, `SUNFileFlush` for flushing file pointers. This is
 useful when using the Fortran 2003 interfaces.
 
+Added optional Thrust based reduction implementations to the HIP `N_Vector`.
+These are enabled by setting the new CMake option
+`SUNDIALS_ENABLE_THRUST_REDUCTIONS` to `ON`, which requires building with C++17
+or later, and are used by selecting the new `SUNHipThrustExecPolicy` reduction
+execution policy.
+
 Updated `ARKodeGetReturnFlagName`, `CVodeGetReturnFlagName`,
 `CVDiagGetReturnFlagName`, `IDAGetReturnFlagName`, and `KINGetReturnFlagName` to
 return `const char*` rather than `char*`. The returned string should no
@@ -73,6 +79,10 @@ Corrected the SPRKStep harmonic oscillator examples, which passed the force and
 velocity functions to `SPRKStepCreate` in the opposite order from the
 documentation. With the functions swapped, `ARKODE_SPRK_MCLACHLAN_4_4` and
 `ARKODE_SPRK_MCLACHLAN_5_6` are only third order.
+
+Fixed intermittent failures in the ARKODE, CVODE, CVODES, IDA, IDAS, and
+KINSOL error-handling unit tests when run in parallel by using separate output
+files for warning and error messages.
 
 Fixed a segfault that could occur when handling errors without a `SUNContext`
 provided.
