@@ -32,6 +32,12 @@ Ginkgo targets also propagate their Ginkgo dependency to consumers.
 Added the utility function, `SUNFileFlush` for flushing file pointers. This is
 useful when using the Fortran 2003 interfaces.
 
+Added optional Thrust based reduction implementations to the HIP `N_Vector`.
+These are enabled by setting the new CMake option
+`SUNDIALS_ENABLE_THRUST_REDUCTIONS` to `ON`, which requires building with C++17
+or later, and are used by selecting the new `SUNHipThrustExecPolicy` reduction
+execution policy.
+
 Updated `ARKodeGetReturnFlagName`, `CVodeGetReturnFlagName`,
 `CVDiagGetReturnFlagName`, `IDAGetReturnFlagName`, and `KINGetReturnFlagName` to
 return `const char*` rather than `char*`. The returned string should no
@@ -62,6 +68,10 @@ outside the band of the second matrix were not scaled.
 Fixed the KINSOL dense difference-quotient Jacobian leaving a temporary
 perturbation in the solution vector when the system function fails. The
 linear-solver setup failure behavior is unchanged.
+
+Fixed intermittent failures in the ARKODE, CVODE, CVODES, IDA, IDAS, and
+KINSOL error-handling unit tests when run in parallel by using separate output
+files for warning and error messages.
 
 Fixed a segfault that could occur when handling errors without a `SUNContext`
 provided.
