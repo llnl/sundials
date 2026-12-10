@@ -44,6 +44,13 @@ re-evaluates the right-hand side at the start of a step. As a result, the
 number of right-hand side evaluations reported by
 `LSRKStepGetNumDomEigEstRhsEvals` is now the cumulative count returned by
 `SUNDomEigEstimator_GetNumRhsEvals`.
+
+Added optional Thrust based reduction implementations to the HIP `N_Vector`.
+These are enabled by setting the new CMake option
+`SUNDIALS_ENABLE_THRUST_REDUCTIONS` to `ON`, which requires building with C++17
+or later, and are used by selecting the new `SUNHipThrustExecPolicy` reduction
+execution policy.
+
 Updated `ARKodeGetReturnFlagName`, `CVodeGetReturnFlagName`,
 `CVDiagGetReturnFlagName`, `IDAGetReturnFlagName`, and `KINGetReturnFlagName` to
 return `const char*` rather than `char*`. The returned string should no

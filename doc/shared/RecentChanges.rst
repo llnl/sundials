@@ -43,6 +43,13 @@ vector, so the dominant eigenvalue estimation no longer re-evaluates the
 right-hand side at the start of a step. As a result, the number of right-hand
 side evaluations reported by :c:func:`LSRKStepGetNumDomEigEstRhsEvals` is now
 the cumulative count returned by :c:func:`SUNDomEigEstimator_GetNumRhsEvals`.
+
+Added optional Thrust based reduction implementations to the :ref:`HIP NVector
+<NVectors.HIP>`. These are enabled by setting the new CMake option
+:cmakeop:`SUNDIALS_ENABLE_THRUST_REDUCTIONS` to ``ON``, which requires building
+with C++17 or later, and are used by selecting the new
+:cpp:func:`SUNHipThrustExecPolicy` reduction execution policy.
+
 Updated :c:func:`ARKodeGetReturnFlagName`, :c:func:`CVodeGetReturnFlagName`,
 :c:func:`CVDiagGetReturnFlagName`, :c:func:`IDAGetReturnFlagName`, and
 :c:func:`KINGetReturnFlagName` to return ``const char*`` rather than ``char*``.
