@@ -31,6 +31,10 @@
 #include "sundials_debug.h"
 #include "sundials_hip.h"
 
+#ifdef SUNDIALS_ENABLE_THRUST_REDUCTIONS
+#include "../sundials_thrust_reductions.hpp"
+#endif
+
 #define ZERO SUN_RCONST(0.0)
 #define HALF SUN_RCONST(0.5)
 
@@ -43,6 +47,8 @@ using namespace sundials::hip::impl;
  */
 
 // Functions attached to the N_Vector
+extern "C" {
+
 static void nvAbs_Hip(N_Vector x, N_Vector z);
 static void nvAddConst_Hip(N_Vector x, sunrealtype b, N_Vector z);
 static SUNErrCode nvBufPack_Hip(N_Vector x, void* buf);
@@ -125,6 +131,8 @@ static SUNErrCode nvWrmsNormVectorArray_Hip(int nvec, N_Vector* X, N_Vector* W,
                                             sunrealtype* nrm);
 static sunrealtype nvWrmsNorm_Hip(N_Vector x, N_Vector w);
 
+} // extern "C"
+
 // Allocate vector data
 static int AllocateData(N_Vector v);
 
@@ -165,6 +173,13 @@ static void PostKernelLaunch();
   ((sunrealtype*)NVEC_HIP_PRIVATE(x)->reduce_buffer_dev->ptr)
 #define NVEC_HIP_DCOUNTERp(x) \
   ((unsigned int*)NVEC_HIP_PRIVATE(x)->device_counter->ptr)
+
+#ifdef SUNDIALS_ENABLE_THRUST_REDUCTIONS
+static hipStream_t NVectorHipReduceStream(N_Vector v)
+{
+  return *(NVEC_HIP_CONTENT(v)->reduce_exec_policy->stream());
+}
+#endif
 
 /*
  * Private structure definition
@@ -936,6 +951,18 @@ void nvAddConst_Hip(N_Vector X, sunrealtype b, N_Vector Z)
 
 sunrealtype nvDotProd_Hip(N_Vector X, N_Vector Y)
 {
+#ifdef SUNDIALS_ENABLE_THRUST_REDUCTIONS
+  if (NVEC_HIP_CONTENT(X)->reduce_exec_policy->usesThrust())
+  {
+    const sunindextype N = NVEC_HIP_CONTENT(X)->length;
+    if (N > 0)
+    {
+      return thrust_reductions::DotProd(NVEC_HIP_DDATAp(X), NVEC_HIP_DDATAp(Y),
+                                        N, NVectorHipReduceStream(X));
+    }
+  }
+#endif
+
   bool atomic;
   size_t grid, block, shMemSize;
   hipStream_t stream;
@@ -982,6 +1009,18 @@ sunrealtype nvDotProd_Hip(N_Vector X, N_Vector Y)
 
 sunrealtype nvMaxNorm_Hip(N_Vector X)
 {
+#ifdef SUNDIALS_ENABLE_THRUST_REDUCTIONS
+  if (NVEC_HIP_CONTENT(X)->reduce_exec_policy->usesThrust())
+  {
+    const sunindextype N = NVEC_HIP_CONTENT(X)->length;
+    if (N > 0)
+    {
+      return thrust_reductions::MaxNorm(NVEC_HIP_DDATAp(X), N,
+                                        NVectorHipReduceStream(X));
+    }
+  }
+#endif
+
   bool atomic;
   size_t grid, block, shMemSize;
   hipStream_t stream;
@@ -1029,6 +1068,18 @@ sunrealtype nvMaxNorm_Hip(N_Vector X)
 
 sunrealtype nvWSqrSumLocal_Hip(N_Vector X, N_Vector W)
 {
+#ifdef SUNDIALS_ENABLE_THRUST_REDUCTIONS
+  if (NVEC_HIP_CONTENT(X)->reduce_exec_policy->usesThrust())
+  {
+    const sunindextype N = NVEC_HIP_CONTENT(X)->length;
+    if (N > 0)
+    {
+      return thrust_reductions::WSqrSum(NVEC_HIP_DDATAp(X), NVEC_HIP_DDATAp(W),
+                                        N, NVectorHipReduceStream(X));
+    }
+  }
+#endif
+
   bool atomic;
   size_t grid, block, shMemSize;
   hipStream_t stream;
@@ -1135,6 +1186,18 @@ sunrealtype nvWrmsNormMask_Hip(N_Vector X, N_Vector W, N_Vector Id)
 
 sunrealtype nvMin_Hip(N_Vector X)
 {
+#ifdef SUNDIALS_ENABLE_THRUST_REDUCTIONS
+  if (NVEC_HIP_CONTENT(X)->reduce_exec_policy->usesThrust())
+  {
+    const sunindextype N = NVEC_HIP_CONTENT(X)->length;
+    if (N > 0)
+    {
+      return thrust_reductions::Min(NVEC_HIP_DDATAp(X), N,
+                                    NVectorHipReduceStream(X));
+    }
+  }
+#endif
+
   bool atomic;
   size_t grid, block, shMemSize;
   hipStream_t stream;
