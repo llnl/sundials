@@ -75,6 +75,10 @@ Fixed the KINSOL dense difference-quotient Jacobian leaving a temporary
 perturbation in the solution vector when the system function fails. The
 linear-solver setup failure behavior is unchanged.
 
+Fixed intermittent failures in the ARKODE, CVODE, CVODES, IDA, IDAS, and
+KINSOL error-handling unit tests when run in parallel by using separate output
+files for warning and error messages.
+
 Fixed a segfault that could occur when handling errors without a `SUNContext`
 provided.
 
