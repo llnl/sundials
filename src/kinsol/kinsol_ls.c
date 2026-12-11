@@ -29,6 +29,7 @@
 
 #include "kinsol_impl.h"
 #include "kinsol_ls_impl.h"
+#include "sundials_sparse_dq.h"
 
 /* constants */
 #define ZERO SUN_RCONST(0.0)
@@ -152,7 +153,9 @@ int KINSetLinearSolver(void* kinmem, SUNLinearSolver LS, SUNMatrix A)
   memset(kinls_mem, 0, sizeof(struct KINLsMemRec));
 
   /* set SUNLinearSolver pointer */
-  kinls_mem->LS = LS;
+  kinls_mem->LS                = LS;
+  kinls_mem->sparseDQgroupptr  = NULL;
+  kinls_mem->sparseDQgroupcols = NULL;
 
   /* Set defaults for Jacobian-related fields */
   if (A != NULL)
@@ -701,6 +704,10 @@ int kinLsDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, void* kinmem,
   {
     retval = kinLsBandDQJac(u, fu, Jac, kin_mem, tmp1, tmp2);
   }
+  else if (SUNMatGetID(Jac) == SUNMATRIX_SPARSE)
+  {
+    retval = kinLsSparseDQJac(u, fu, Jac, kin_mem, tmp1, tmp2);
+  }
   else
   {
     KINProcessError(kin_mem, KIN_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -886,6 +893,191 @@ int kinLsBandDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
 }
 
 /*------------------------------------------------------------------
+  kinLsSparseDQJac
+
+  This routine generates a sparse difference quotient approximation to
+  the Jacobian of F(u), retaining the input CSC SUNMatrix sparsity pattern.
+
+  Rather than perturbing one solution component at a time (as the dense
+  routine does, at a cost of N function evaluations), the columns of the
+  Jacobian are partitioned into "structurally orthogonal" groups by a
+  greedy Curtis-Powell-Reid coloring: no two columns in a group have a
+  nonzero in the same row. Every column in a group may then be perturbed
+  at once, since each row of the resulting difference receives a
+  contribution from at most one perturbed column. The cost is therefore
+  one function evaluation per group, which for a banded or otherwise
+  locally-coupled system is far fewer than N.
+
+  IMPORTANT: the sparsity pattern of the template matrix must be a
+  superset of the true Jacobian's nonzero structure. This is a
+  correctness requirement, not merely an accuracy one. If an entry that
+  is truly nonzero is absent from the pattern, then two columns that the
+  coloring believes are orthogonal may in fact both perturb the same row;
+  their contributions are summed into that row's difference, and the
+  values stored for entries that ARE in the pattern come out wrong. By
+  contrast, extra entries in the pattern are harmless -- they are simply
+  computed as (approximately) zero.
+
+  Structurally empty columns are never perturbed and are not assigned to
+  any group, so they neither cost an evaluation nor constrain the
+  coloring.
+
+  On return every entry of data[0 .. colptrs[N]-1] has been assigned; the
+  sparsity pattern itself is left untouched.
+  ------------------------------------------------------------------*/
+int kinLsSparseDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
+                     N_Vector tmp1, N_Vector tmp2)
+{
+  N_Vector futemp, utemp;
+  sunrealtype inc, inc_inv;
+  sunrealtype *data, *fu_data, *futemp_data, *u_data, *utemp_data, *uscale_data;
+  sunindextype *colptrs, *rowvals, *groupptr, *groupcols;
+  sunindextype group, j, k, p, M, N, nnz, ngroups;
+  SUNErrCode err;
+  KINLsMem kinls_mem;
+  int retval = 0;
+
+  /* Sparse DQ currently operates on CSC matrices only */
+  if (SUNSparseMatrix_SparseType(Jac) != SUN_CSC_MAT)
+  {
+    KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "kinLsSparseDQJac requires a CSC SUNMatrix");
+    return (KINLS_ILL_INPUT);
+  }
+
+  /* Access LsMem interface structure */
+  kinls_mem = (KINLsMem)kin_mem->kin_lmem;
+
+  /* Access matrix data */
+  M       = SUNSparseMatrix_Rows(Jac);
+  N       = SUNSparseMatrix_Columns(Jac);
+  nnz     = SUNSparseMatrix_NNZ(Jac);
+  colptrs = SUNSparseMatrix_IndexPointers(Jac);
+  rowvals = SUNSparseMatrix_IndexValues(Jac);
+  data    = SUNSparseMatrix_Data(Jac);
+
+  if (colptrs == NULL || rowvals == NULL || data == NULL)
+  {
+    KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "Sparse SUNMatrix has NULL data or index arrays");
+    return (KINLS_ILL_INPUT);
+  }
+
+  if (sunSparseCheckCSCPattern(M, N, nnz, colptrs, rowvals) != SUN_SUCCESS)
+  {
+    KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "Sparse SUNMatrix has an invalid sparsity pattern");
+    return (KINLS_ILL_INPUT);
+  }
+
+  /* Rename work vectors for use as temporary values of F and u */
+  futemp = tmp1;
+  utemp  = tmp2;
+
+  /* Obtain pointers to the vector data */
+  fu_data     = N_VGetArrayPointer(fu);
+  futemp_data = N_VGetArrayPointer(futemp);
+  u_data      = N_VGetArrayPointer(u);
+  utemp_data  = N_VGetArrayPointer(utemp);
+  uscale_data = N_VGetArrayPointer(kin_mem->kin_uscale);
+
+  /* Build the column partition on the first call and reuse it thereafter:
+     it depends only on the sparsity pattern, which is held fixed for the
+     internal DQ Jacobian, so recomputing it at every Jacobian evaluation
+     would be wasted work. Any grouping cached from a previous pattern is
+     discarded in the Initialize routine, and the cached (M, N, nnz) triple
+     is a further guard against the matrix being resized underneath us. */
+  if ((kinls_mem->sparseDQgroupptr == NULL) || (kinls_mem->sparseDQM != M) ||
+      (kinls_mem->sparseDQN != N) || (kinls_mem->sparseDQnnz != colptrs[N]))
+  {
+    sunSparseDQFreeColumnGroups(&kinls_mem->sparseDQgroupptr,
+                                &kinls_mem->sparseDQgroupcols);
+    kinls_mem->sparseDQngroups = 0;
+    kinls_mem->sparseDQM       = 0;
+    kinls_mem->sparseDQN       = 0;
+    kinls_mem->sparseDQnnz     = 0;
+
+    /* Partition the columns into structurally orthogonal groups. The pattern
+       was validated above, so any failure other than an allocation failure
+       indicates corrupted input. */
+    err = sunSparseDQColumnGroups(M, N, colptrs, rowvals, &ngroups, &groupptr,
+                                  &groupcols);
+    if (err == SUN_ERR_MALLOC_FAIL)
+    {
+      KINProcessError(kin_mem, KINLS_MEM_FAIL, __LINE__, __func__, __FILE__,
+                      MSG_LS_MEM_FAIL);
+      return (KINLS_MEM_FAIL);
+    }
+    if (err != SUN_SUCCESS)
+    {
+      KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "Sparse SUNMatrix has an invalid sparsity pattern");
+      return (KINLS_ILL_INPUT);
+    }
+
+    kinls_mem->sparseDQgroupptr  = groupptr;
+    kinls_mem->sparseDQgroupcols = groupcols;
+    kinls_mem->sparseDQngroups   = ngroups;
+    kinls_mem->sparseDQM         = M;
+    kinls_mem->sparseDQN         = N;
+    kinls_mem->sparseDQnnz       = colptrs[N];
+  }
+  else
+  {
+    groupptr  = kinls_mem->sparseDQgroupptr;
+    groupcols = kinls_mem->sparseDQgroupcols;
+    ngroups   = kinls_mem->sparseDQngroups;
+  }
+
+  /* Initialize utemp. */
+  N_VScale(ONE, u, utemp);
+
+  /* Loop over the column groups, performing one evaluation per group */
+  for (group = 0; group < ngroups; group++)
+  {
+    /* Increment all u[j] for j in this group. */
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
+    {
+      j = groupcols[p];
+
+      inc = kin_mem->kin_sqrt_relfunc *
+            SUNMAX(SUNRabs(u_data[j]), ONE / SUNRabs(uscale_data[j]));
+      utemp_data[j] += inc;
+    }
+
+    /* Evaluate F with incremented u. Count the evaluation before testing the
+       return value, so that evaluations performed prior to a failure are
+       still reflected in nfeDQ. */
+    retval = kin_mem->kin_func(utemp, futemp, kin_mem->kin_user_data);
+    kinls_mem->nfeDQ++;
+    if (retval != 0) { return (retval); }
+
+    /* Restore utemp, then form and load difference quotients. Within this
+       group every row touched by column j was claimed by column j alone, so
+       futemp_data[row] - fu_data[row] isolates column j's contribution.
+       inc is recomputed rather than cached: it depends only on u_data[j] and
+       uscale_data[j], neither of which has changed, and KINSOL's DQ routine
+       has no third work vector in which to store it. */
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
+    {
+      j = groupcols[p];
+
+      utemp_data[j] = u_data[j];
+      inc           = kin_mem->kin_sqrt_relfunc *
+            SUNMAX(SUNRabs(u_data[j]), ONE / SUNRabs(uscale_data[j]));
+      inc_inv = ONE / inc;
+
+      for (k = colptrs[j]; k < colptrs[j + 1]; k++)
+      {
+        data[k] = inc_inv * (futemp_data[rowvals[k]] - fu_data[rowvals[k]]);
+      }
+    }
+  }
+
+  return (0);
+}
+
+/*------------------------------------------------------------------
   kinLsDQJtimes
 
   This routine generates the matrix-vector product z = J*v using a
@@ -976,6 +1168,18 @@ int kinLsInitialize(KINMem kin_mem)
   }
   kinls_mem = (KINLsMem)kin_mem->kin_lmem;
 
+  /* Discard any cached sparse DQ column grouping. A grouping is valid only
+     for the sparsity pattern it was built from, and a reinitialization may
+     supply a template matrix with a different pattern; comparing dimensions
+     and nonzero counts cannot reliably detect that. The grouping is dropped
+     here and rebuilt lazily on the next sparse DQ Jacobian evaluation. */
+  sunSparseDQFreeColumnGroups(&kinls_mem->sparseDQgroupptr,
+                              &kinls_mem->sparseDQgroupcols);
+  kinls_mem->sparseDQngroups = 0;
+  kinls_mem->sparseDQM       = 0;
+  kinls_mem->sparseDQN       = 0;
+  kinls_mem->sparseDQnnz     = 0;
+
   /* Test for valid combinations of matrix & Jacobian routines: */
   if (kinls_mem->J == NULL)
   {
@@ -987,13 +1191,15 @@ int kinLsInitialize(KINMem kin_mem)
   else if (kinls_mem->jacDQ)
   {
     /* If J is non-NULL, and 'jac' is not user-supplied:
-       - if A is dense or band, ensure that our DQ approx. is used
+       - if A is dense, band, or CSC sparse, ensure that our DQ approx. is used
        - otherwise => error */
     retval = 0;
     if (kinls_mem->J->ops->getid)
     {
       if ((SUNMatGetID(kinls_mem->J) == SUNMATRIX_DENSE) ||
-          (SUNMatGetID(kinls_mem->J) == SUNMATRIX_BAND))
+          (SUNMatGetID(kinls_mem->J) == SUNMATRIX_BAND) ||
+          ((SUNMatGetID(kinls_mem->J) == SUNMATRIX_SPARSE) &&
+           (SUNSparseMatrix_SparseType(kinls_mem->J) == SUN_CSC_MAT)))
       {
         kinls_mem->jac    = kinLsDQJac;
         kinls_mem->J_data = kin_mem;
@@ -1127,7 +1333,20 @@ int kinLsSetup(KINMem kin_mem)
     /* Clear the linear system matrix if necessary */
     if (SUNLinSolGetType(kinls_mem->LS) == SUNLINEARSOLVER_DIRECT)
     {
-      retval = SUNMatZero(kinls_mem->J);
+      /* The internal sparse DQ Jacobian is skipped here: SUNMatZero_Sparse
+         erases indexvals/indexptrs along with the data, destroying the
+         sparsity pattern that kinLsSparseDQJac fills into. Zeroing is
+         unnecessary in any case, since that routine overwrites every stored
+         value. Unlike CVODE and ARKODE, KINSOL needs no savedJ copy to recover
+         the pattern, because J is assembled directly by the Jacobian function
+         and nothing here mutates its structure.
+
+         A user-supplied sparse Jacobian function is expected to build the
+         pattern itself, so the zeroing path is kept for that case. */
+      retval = (kinls_mem->jacDQ &&
+                (SUNMatGetID(kinls_mem->J) == SUNMATRIX_SPARSE))
+                 ? SUN_SUCCESS
+                 : SUNMatZero(kinls_mem->J);
       if (retval != 0)
       {
         KINProcessError(kin_mem, KINLS_SUNMAT_FAIL, __LINE__, __func__,
@@ -1316,6 +1535,10 @@ int kinLsFree(KINMem kin_mem)
 
   /* Nullify SUNMatrix pointer */
   kinls_mem->J = NULL;
+
+  /* Free sparse DQ Jacobian workspace */
+  sunSparseDQFreeColumnGroups(&kinls_mem->sparseDQgroupptr,
+                              &kinls_mem->sparseDQgroupcols);
 
   /* Free preconditioner memory (if applicable) */
   if (kinls_mem->pfree) { kinls_mem->pfree(kin_mem); }

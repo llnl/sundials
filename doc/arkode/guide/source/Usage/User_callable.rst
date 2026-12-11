@@ -2777,8 +2777,9 @@ a function to compute an approximation to the Jacobian matrix :math:`J(t,y)` or
 the linear system :math:`\mathcal{A}(t,y) = M(t) - \gamma J(t,y)`.
 
 For :math:`J(t,y)`, the ARKLS interface is packaged with a routine that can approximate
-:math:`J` if the user has selected either the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
-:ref:`SUNMATRIX_BAND <SUNMatrix.Band>` objects.  Alternatively,
+:math:`J` if the user has selected the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or CSC-format
+:ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` objects.  Alternatively,
 the user can supply a custom Jacobian function of type :c:func:`ARKLsJacFn` -- this is
 *required* when the user selects other matrix formats.  To specify a user-supplied
 Jacobian function, ARKODE provides the function :c:func:`ARKodeSetJacFn`.
@@ -2838,9 +2839,16 @@ data in the program. The user data pointer may be specified through
 
       By default, ARKLS uses an internal difference quotient function for
       the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` and
-      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules.  If ``NULL`` is passed
-      in for *jac*, this default is used. An error will occur if no *jac* is
-      supplied when using other matrix types.
+      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules, and for
+      :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrices in ``SUN_CSC_MAT``
+      format.  If ``NULL`` is passed in for *jac*, this default is used. An
+      error will occur if no *jac* is supplied when using other matrix types,
+      including sparse matrices in ``SUN_CSR_MAT`` format.
+
+      When the internal approximation is used with a CSC sparse matrix, the
+      matrix passed to :c:func:`ARKodeSetLinearSolver` serves as a template for the
+      Jacobian's sparsity pattern; see
+      :ref:`the requirements on this template <ARKODE.Mathematics.SparseDQ>`.
 
       The function type :c:func:`ARKLsJacFn` is described in
       :numref:`ARKODE.Usage.UserSupplied`.

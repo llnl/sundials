@@ -1923,9 +1923,9 @@ and reused for repeated solves.  As described below in section
 :math:`\tilde{\mathcal A}` is recomputed defaults to 20 time steps,
 but may be modified by the user.
 
-When using the dense and band SUNMatrix objects for the linear systems
-:eq:`ARKODE_modified_Newton_system`, the Jacobian :math:`J` may be supplied
-by a user routine, or approximated internally with finite-differences.
+When using the dense, band, or CSC-format sparse SUNMatrix objects for the
+linear systems :eq:`ARKODE_modified_Newton_system`, the Jacobian :math:`J` may
+be supplied by a user routine, or approximated internally with finite-differences.
 In the case of differencing, we use the standard approximation
 
 .. math::
@@ -1943,11 +1943,27 @@ dimensionless value, and :math:`w_j` is the error weight defined in
 evaluations of :math:`f^I`, one for each column of :math:`J`.  In the
 band case, the columns of :math:`J` are computed in groups, using the
 Curtis--Powell--Reid algorithm, with the number of :math:`f^I`
-evaluations equal to the matrix bandwidth.
+evaluations equal to the matrix bandwidth.  In the CSC sparse case, the
+columns of :math:`J` are likewise computed in groups, which are determined from
+the sparsity pattern of the template matrix (see below) by a greedy form of the
+Curtis--Powell--Reid algorithm: two columns may share a group only if they have
+no nonzero entries in a common row, so all columns in a group can be perturbed
+simultaneously with a single evaluation of :math:`f^I`.  The number of
+:math:`f^I` evaluations is therefore the number of groups, which is at least
+the largest number of nonzeros in any row of the pattern; for a banded pattern
+it equals the matrix bandwidth.
 
-We note that with sparse and user-supplied SUNMatrix objects, the
-Jacobian *must* be supplied by a user routine.
+.. _ARKODE.Mathematics.SparseDQ:
 
+We note that with user-supplied and CSR sparse SUNMatrix objects, the
+Jacobian *must* be supplied by a user routine.  When using dense, banded, or CSC sparse
+matrices, the Jacobian can be either supplied by a user routine or approximated
+internally.  When a CSC sparse Jacobian matrix is approximated, the ARKODE
+linear solver interface must be initialized with a template matrix whose
+sparsity pattern includes every entry of the Jacobian that may be nonzero; the
+values stored in the template are ignored.  Extra entries in the pattern are
+allowed, and are computed as (approximately) zero, but a missing entry yields an
+incorrect Jacobian approximation, which is not detected as an error.
 
 
 .. index:: inexact Newton iteration

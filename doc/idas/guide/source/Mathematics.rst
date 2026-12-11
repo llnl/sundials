@@ -274,8 +274,9 @@ it is not performed, and instead, the tolerance is scaled by
 :math:`1 / \|x\|_{\text{WRMS}}` where :math:`x \in \mathbb{R}^N` is a vector of
 ones.
 
-When the Jacobian is stored using either the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`
-or :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` matrix objects,
+When the Jacobian is stored using the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or CSC-format
+:ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrix objects,
 the Jacobian :math:`J` defined in :eq:`IDAS_DAE_Jacobian` can be either supplied by
 the user or IDAS can compute :math:`J` internally by difference quotients. In the
 latter case, we use the approximation
@@ -289,8 +290,26 @@ latter case, we use the approximation
 
 where :math:`U` is the unit roundoff, :math:`h` is the current step size, and
 :math:`W_j` is the error weight for the component :math:`y_j` defined by
-:eq:`IDAS_errwt`.  We note that with sparse and user-supplied matrix objects,
-the Jacobian *must* be supplied by a user routine.
+:eq:`IDAS_errwt`. In the CSC sparse case, the columns of :math:`J` are computed
+in groups, which are determined from the sparsity pattern of the template matrix
+(see below) by a greedy form of the Curtis--Powell--Reid algorithm: two columns
+may share a group only if they have no nonzero entries in a common row, so all
+columns in a group can be perturbed simultaneously with a single evaluation of
+:math:`F`. The number of :math:`F` evaluations is therefore the number of
+groups, which is at least the largest number of nonzeros in any row of the
+pattern.
+
+.. _IDAS.Mathematics.SparseDQ:
+
+We note that with user-supplied and CSR sparse SUNMatrix objects, the
+Jacobian *must* be supplied by a user routine.  When using dense, banded, or CSC sparse
+matrices, the Jacobian can be either supplied by a user routine or approximated
+internally.  When a CSC sparse Jacobian matrix is approximated, the IDAS
+linear solver interface must be initialized with a template matrix whose
+sparsity pattern includes every entry of the Jacobian that may be nonzero; the
+values stored in the template are ignored.  Extra entries in the pattern are
+allowed, and are computed as (approximately) zero, but a missing entry yields an
+incorrect Jacobian approximation, which is not detected as an error.
 
 In the case of an iterative linear solver, if a routine for :math:`Jv` is not
 supplied, such products are approximated by
