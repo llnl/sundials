@@ -565,6 +565,119 @@ In particular, the methods SSP(s,2), SSP(s,3), and SSP(10,4) implemented herein 
 corresponding coefficients and embedding weights can be found in :cite:p:`K:08` and :cite:p:`FCS:22`, respectively.
 
 
+.. _ARKODE.Mathematics.LSRK.ROCKCoefficients:
+
+Coefficients of the ROCK2 and ROCK4 methods
+-------------------------------------------
+
+The ROCK2 :cite:p:`AM:01` and ROCK4 :cite:p:`A:02` methods of order
+:math:`k = 2` and :math:`k = 4` use, for each number of stages :math:`s`, a
+stability polynomial of the form
+
+.. math::
+   R_s(x) = \frac{w(x)\,P_{s-k}(x)}{w(a)\,P_{s-k}(a)},
+
+where :math:`w` is a polynomial of degree :math:`k` with only complex zeros,
+:math:`P_{s-k}` is orthogonal on :math:`[-1,1]` with respect to the weight
+:math:`w(x)^2/\sqrt{1-x^2}`, and :math:`a` and a scaling :math:`d` are chosen
+so that :math:`R_s(a + z/d) = e^z + \mathcal{O}(z^{k+1})`. The polynomial
+:math:`P_{s-k}` is realized by a three-term recurrence, and :math:`w` by a
+short finishing procedure (two stages for ROCK2, and a four-stage method
+composed with :math:`P_{s-k}` for ROCK4). For each :math:`s`, the zeros of
+:math:`w` and the values :math:`a` and :math:`d` are unknowns that must satisfy
+the :math:`k` order conditions, which leaves two free parameters. These are
+meant to make the damped stability interval :math:`[-l_s, 0]`, on which
+:math:`|R_s| \le \eta = 0.95` away from the origin, as long as possible.
+
+The coefficients used by LSRKStep were computed independently for SUNDIALS.
+They do not match those distributed with the authors' Fortran codes
+``rock2.f`` and ``rock4.f``, for the following reasons.
+
+#. **The published construction is not reproducible.** Abdulle and
+   Medovikov :cite:p:`AM:01` fix the two free parameters with an iterative
+   procedure whose stopping criterion is not specified, and Abdulle
+   :cite:p:`A:02` adapts the same procedure for ROCK4. The
+   resulting polynomial depends on that criterion, so it is not uniquely
+   defined by the papers. The free parameters themselves are published only
+   for a few values of :math:`s`, and only to six or seven digits.
+
+#. **The reference coefficients do not satisfy the stated damping.** For
+   :math:`s \ge 22`, the ROCK2 coefficients in ``rock2.f`` give
+   :math:`|R_s|` up to 0.963 inside the stability interval. All of the ROCK4
+   methods in ``rock4.f`` with :math:`s > 80` exceed :math:`\eta` as well
+   (several reach 0.98 or more), and for :math:`s = 133` and :math:`s = 152` they give
+   :math:`|R_s| > 1` near :math:`z \approx -8.4`. Those two methods are therefore not stable on their
+   entire stated stability interval.
+
+#. **The reference coefficients have limited precision.** They are stored in
+   double precision and satisfy the order conditions only to about
+   :math:`10^{-13}`, which is not adequate for extended-precision builds of
+   SUNDIALS.
+
+#. **The ROCK4 embedding is not bounded by** :math:`\eta`. Abdulle
+   :cite:p:`A:02` reports that the stability polynomial :math:`\bar R_{s+1}`
+   of the third-order embedded method is bounded by :math:`\eta` on the
+   stability interval. With the embedding conditions of :cite:p:`A:02`,
+   however, :math:`|\bar R_{s+1}|` slightly exceeds :math:`\eta` near
+   :math:`z \approx -8` for most :math:`s \ge 19`, both for the coefficients
+   in ``rock4.f`` and for ours. We keep the published embedding, since only
+   the error estimate depends on it, and instead verify that it is stable
+   (see below).
+
+Our procedure keeps the method family, the value :math:`\eta = 0.95`, the
+recurrence, and the finishing procedures of :cite:p:`AM:01, A:02`. In
+particular, ROCK4 keeps the choices
+:math:`\hat c_3 = \tfrac13 \sum_i \hat b_i` and
+:math:`\hat c_4 = \tfrac23 \sum_i \hat b_i` for its four-stage finishing
+method, and the third-order embedding whose stability polynomial vanishes at
+:math:`-l_s`. The procedure differs in how the free parameters are chosen and
+how the coefficients are computed:
+
+* **Selection criterion.** For each :math:`s`, we choose the member of the
+  family that maximizes :math:`l_s`, subject to the constraint that every
+  local maximum of :math:`|R_s|` on :math:`[-l_s, 0)` is at most
+  :math:`\eta`. This criterion is well defined and
+  independent of any iteration tolerance, and it guarantees the stated
+  damping.
+
+* **Two-stage computation.** The two free parameters are located in double
+  precision by constrained optimization. Those values are then treated as
+  exact, and everything else is computed from them in 60-digit arithmetic:
+  the recurrence coefficients of :math:`P_{s-k}` (by the Stieltjes procedure,
+  using Gauss--Chebyshev quadrature that is exact for every inner product
+  involved), the remaining unknowns among the zeros of :math:`w`, :math:`a`,
+  and :math:`d` (by Newton's method on the order conditions), the finishing
+  and embedding coefficients, and :math:`l_s`. The order conditions therefore
+  hold to the working precision, whatever the accuracy of the optimization.
+  The coefficients are stored with 36 significant digits.
+
+* **Verification.** Before tables are written, every tabulated method is
+  checked, using the rounded coefficients: its order conditions (for ROCK4,
+  all order conditions of the composite and embedded methods), its stage
+  abscissae, the damping constraint, and the stability of its embedded
+  method. For ROCK2, :math:`|\bar R_s| \le \eta` follows from
+  :cite:p:`AM:01`; for ROCK4 we require :math:`|\bar R_{s+1}| \le 0.96` on
+  the damped part of the interval (the largest value in our tables is
+  0.9552), and :math:`|\bar R_{s+1}(z)| < 1` for all
+  :math:`z \in [-l_s, 0)`.
+  Repeating the computation with 20 more digits must not change any stored
+  digit. In addition, starting from the parameters published in
+  :cite:p:`AM:01`, the procedure reproduces the published values of
+  :math:`a` and :math:`l_s`.
+
+For the smallest ROCK2 method (:math:`s = 3`) the constraint determines the
+polynomial uniquely, and our coefficients agree with ``rock2.f`` to the
+accuracy of the latter. For larger :math:`s`, the methods are close to the
+reference methods but not identical. ROCK2's :math:`l_s` is slightly larger
+than the reference value where the reference coefficients satisfy the
+damping, and slightly smaller where they exceed it.
+
+The tables are tabulated for every :math:`s \le 64`, and above that for
+degrees spaced by about 8% up to :math:`s = 500`. They can be regenerated
+with ``scripts/generate_lsrk_rock_tables.py`` in the SUNDIALS source
+repository, whose documentation describes the procedure in detail.
+
+
 .. _ARKODE.Mathematics.MRIStep:
 
 MRIStep -- Multirate infinitesimal step methods
