@@ -78,3 +78,5 @@ modules:
     path: sunlinsol/sunlinsol_superlumt_generated.hpp
     headers:
     - ../../include/sunlinsol/sunlinsol_superlumt.h
+    class_exclude_by_name__regex:
+    - ".*SuperLUMT.*" # the implementation content is an opaque pointer type

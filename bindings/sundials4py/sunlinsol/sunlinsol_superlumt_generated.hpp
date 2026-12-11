@@ -5,12 +5,6 @@
 //
 m.attr("SUNSLUMT_ORDERING_DEFAULT") = 3;
 
-auto pyClassSUNLinearSolverContent_SuperLUMT_ =
-  nb::class_<SUNLinearSolverContent_SuperLUMT_>(m, "SUNLinearSolverContent_SuperLUMT_",
-                                                "")
-    .def(nb::init<>()) // implicit default constructor
-  ;
-
 m.def(
   "SUNLinSol_SuperLUMT",
   [](N_Vector y, SUNMatrix A, int num_threads,
