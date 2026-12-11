@@ -40,9 +40,8 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
   cmake_diagnostic(SET CMD_INSTALL_ABSOLUTE_DESTINATION IGNORE)
 endif()
 
-# Project SUNDIALS (initially only C supported) sets PROJECT_SOURCE_DIR and
-# PROJECT_BINARY_DIR variables.
-project(SUNDIALS C)
+# Project SUNDIALS sets PROJECT_SOURCE_DIR and PROJECT_BINARY_DIR variables.
+project(SUNDIALS C CXX)
 
 # Specify the location of additional CMAKE modules
 set(CMAKE_MODULE_PATH

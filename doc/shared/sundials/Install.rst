@@ -326,13 +326,13 @@ Compilers and Compiler Flags
 
 Building SUNDIALS requires a C compiler that supports at least a subset of the
 C99 standard (specifically those features implemented by Visual Studio 2015).
+A C++ compiler supporting C++17 or newer is also required for every build,
+even when C++ examples and optional C++ libraries are disabled. Applications
+using only the SUNDIALS C API do not need to enable C++ in their own builds.
 
 Additional SUNDIALS features that interface with external C++ libraries or GPU
-programming models require a C++ compiler (e.g., CUDA, HIP, SYCL, Ginkgo,
-Trilinos, etc.). The C++ standard required depends on the particular library or
-programming model used and is noted with the relevant options below. The C++
-convenience classes provided by SUNDIALS require C++14 or newer. C++
-applications that require an earlier C++ standard should use the SUNDIALS C API.
+programming models (e.g., CUDA, HIP, SYCL, Ginkgo, Trilinos, etc.) may impose
+additional compiler requirements, noted with the relevant options below.
 
 When enabling the SUNDIALS Fortran interfaces, a Fortran compiler that supports
 the Fortran 2003 or newer standard is required in order to utilize the
@@ -445,10 +445,16 @@ C++ Compiler
 
    The C++ standard used when building SUNDIALS C++ source files.
 
-   Default: ``14`` or ``17`` if :cmakeop:`SUNDIALS_ENABLE_GINKGO` or
-   :cmakeop:`SUNDIALS_ENABLE_SYCL` are ``ON``
+   Default: ``17``
 
-   Options: ``14``, ``17``, ``20``, or ``23``
+   Options: ``17``, ``20``, or ``23``
+
+.. cmakeoption:: CMAKE_CXX_STANDARD_REQUIRED
+
+   Require the selected C++ standard without falling back to an older standard.
+   This option must remain ``ON``.
+
+   Default: ``ON``
 
 .. cmakeoption:: CMAKE_CXX_EXTENSIONS
 
