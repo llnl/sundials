@@ -37,6 +37,12 @@ The Python `N_VDotProdReal(x, y)` and `N_VDotProdLocalReal(x, y)` adapters
 preserve their two-argument interfaces and Python `float` returns, converting
 non-success C status codes to exceptions rather than exposing status/output tuples.
 
+Building SUNDIALS now requires a C++17-capable compiler in every configuration,
+including builds with C++ examples and optional C++ libraries disabled.
+`CMAKE_CXX_STANDARD` defaults to `17` and accepts `17`, `20`, or `23`;
+`CMAKE_CXX_STANDARD_REQUIRED` must be `ON`. The C API remains available to
+applications that do not enable C++.
+
 Functions marked with `SUNDIALS_DEPRECATED_EXPORT_MSG` or `[[deprecated]]` in
 prior releases have been removed and along with corresponding `_deprecated.h`
 header files.

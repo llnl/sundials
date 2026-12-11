@@ -73,7 +73,7 @@ class Sundials(CachedCMakePackage, CudaPackage, ROCmPackage):
         "cstd", default="99", description="C language standard", values=("90", "99", "11", "17")
     )
 
-    variant("cxxstd", default="14", description="C++ language standard", values=("14", "17"))
+    variant("cxxstd", default="17", description="C++ language standard", values=("14", "17"))
 
     # Logging (default=0 when "@6.2.0:6.7.0", default=2 when "@7.0.0:")
     variant(

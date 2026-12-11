@@ -409,23 +409,8 @@ endif()
 # C++ settings
 # ===============================================================
 
-if(SUNDIALS_ENABLE_BENCHMARKS
-   OR SUNDIALS_ENABLE_PYTHON
-   OR SUNDIALS_TEST_ENABLE_UNIT_TESTS
-   OR SUNDIALS_ENABLE_CXX_EXAMPLES
-   OR SUNDIALS_ENABLE_CUDA
-   OR SUNDIALS_ENABLE_HIP
-   OR SUNDIALS_ENABLE_SYCL
-   OR SUNDIALS_ENABLE_RAJA
-   OR SUNDIALS_ENABLE_TRILINOS
-   OR SUNDIALS_ENABLE_SUPERLUDIST
-   OR SUNDIALS_ENABLE_MAGMA
-   OR SUNDIALS_ENABLE_GINKGO
-   OR SUNDIALS_ENABLE_KOKKOS
-   OR SUNDIALS_ENABLE_ADIAK)
-  include(SundialsSetupCXX)
-  sundials_add_warning_flags(CXX)
-endif()
+include(SundialsSetupCXX)
+sundials_add_warning_flags(CXX)
 
 # ===============================================================
 # CUDA settings
