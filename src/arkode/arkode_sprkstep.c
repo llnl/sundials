@@ -553,8 +553,8 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
     step_mem->istage = is;
 
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
-               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is,
-               t1, t2);
+               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is, t1,
+               t2);
     SUNLogExtraDebugVec(ARK_LOGGER, "stage", prev_stage, "z2_%i(:) =", is);
 
     /* evaluate p' with the previous velocity */
@@ -713,8 +713,9 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
                "status = failed postprocessing, retval = %i",
                ARK_POSTPROCESS_STAGE_FAIL);
     arkProcessError(ark_mem, ARK_POSTPROCESS_STAGE_FAIL, __LINE__, __func__,
-                    __FILE__, "Compensated summation is not compatible with "
-                              "PostProcessing!\n");
+                    __FILE__,
+                    "Compensated summation is not compatible with "
+                    "PostProcessing!\n");
     return (ARK_POSTPROCESS_STAGE_FAIL);
   }
 
@@ -738,8 +739,8 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
     step_mem->istage = is;
 
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
-               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is,
-               t1, t2);
+               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is, t1,
+               t2);
 
     /* [     ] + [            ]
        [ q_n ] + [ \Delta Q_i ] */
