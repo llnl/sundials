@@ -483,11 +483,22 @@ static int WriteOutput(sunrealtype t, N_Vector y, EulerData& udata,
     N_Vector my        = N_VGetSubvector_ManyVector(y, 2);
     N_Vector mz        = N_VGetSubvector_ManyVector(y, 3);
     N_Vector et        = N_VGetSubvector_ManyVector(y, 4);
-    sunrealtype rhorms = sqrt(N_VDotProd(rho, rho) / (sunrealtype)udata.nx);
-    sunrealtype mxrms  = sqrt(N_VDotProd(mx, mx) / (sunrealtype)udata.nx);
-    sunrealtype myrms  = sqrt(N_VDotProd(my, my) / (sunrealtype)udata.nx);
-    sunrealtype mzrms  = sqrt(N_VDotProd(mz, mz) / (sunrealtype)udata.nx);
-    sunrealtype etrms  = sqrt(N_VDotProd(et, et) / (sunrealtype)udata.nx);
+    sunrealtype dotprod;
+    int flag = N_VDotProdReal(rho, rho, &dotprod);
+    if (check_flag(flag, "N_VDotProdReal")) { return flag; }
+    sunrealtype rhorms = sqrt(dotprod / (sunrealtype)udata.nx);
+    flag = N_VDotProdReal(mx, mx, &dotprod);
+    if (check_flag(flag, "N_VDotProdReal")) { return flag; }
+    sunrealtype mxrms = sqrt(dotprod / (sunrealtype)udata.nx);
+    flag = N_VDotProdReal(my, my, &dotprod);
+    if (check_flag(flag, "N_VDotProdReal")) { return flag; }
+    sunrealtype myrms = sqrt(dotprod / (sunrealtype)udata.nx);
+    flag = N_VDotProdReal(mz, mz, &dotprod);
+    if (check_flag(flag, "N_VDotProdReal")) { return flag; }
+    sunrealtype mzrms = sqrt(dotprod / (sunrealtype)udata.nx);
+    flag = N_VDotProdReal(et, et, &dotprod);
+    if (check_flag(flag, "N_VDotProdReal")) { return flag; }
+    sunrealtype etrms = sqrt(dotprod / (sunrealtype)udata.nx);
     std::cout << std::setprecision(2) << "  " << t << std::setprecision(5)
               << "  " << rhorms << "  " << mxrms << "  " << myrms << "  "
               << mzrms << "  " << etrms << std::endl;

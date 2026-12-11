@@ -288,7 +288,10 @@ static int WriteOutput(sunrealtype t, N_Vector u, N_Vector e, UserData& udata)
   sunrealtype max = N_VMaxNorm(e);
 
   // Compute rms norm of the state
-  sunrealtype urms = sqrt(N_VDotProd(u, u) / udata.nx / udata.ny);
+  sunrealtype dotprod;
+  flag = N_VDotProdReal(u, u, &dotprod);
+  if (check_flag(flag, "N_VDotProdReal")) { return flag; }
+  sunrealtype urms = sqrt(dotprod / udata.nx / udata.ny);
 
   // Output current status
   std::cout << std::setw(22) << t << std::setw(25) << urms << std::setw(25)

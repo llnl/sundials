@@ -188,13 +188,18 @@ int main(int argc, char* argv[])
   tout  = T0 + dTout;
   printf("        t      ||u||_rms\n");
   printf("   -------------------------\n");
-  printf("  %10.6" FSYM "  %10.6f\n", t, sqrt(N_VDotProd(y, y) / N));
+  sunrealtype dotprod;
+  int dotflag = N_VDotProdReal(y, y, &dotprod);
+  if (check_flag(&dotflag, "N_VDotProdReal", 1)) { return 1; }
+  printf("  %10.6" FSYM "  %10.6f\n", t, sqrt(dotprod / N));
   for (iout = 0; iout < Nt; iout++)
   {
     flag = ARKodeEvolve(arkode_mem, tout, y, &t, ARK_NORMAL); /* call integrator */
     if (check_flag(&flag, "ARKodeEvolve", 1)) { break; }
+    dotflag = N_VDotProdReal(y, y, &dotprod);
+    if (check_flag(&dotflag, "N_VDotProdReal", 1)) { return 1; }
     printf("  %10.6" FSYM "  %10.6f\n", t,
-           sqrt(N_VDotProd(y, y) / N)); /* print solution stats */
+           sqrt(dotprod / N)); /* print solution stats */
     if (flag >= 0)
     { /* successful solve: update output time */
       tout += dTout;

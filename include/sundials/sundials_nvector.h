@@ -133,8 +133,8 @@ struct N_Vector_Ops_
   void (*nvabs)(N_Vector, N_Vector);
   void (*nvinv)(N_Vector, N_Vector);
   void (*nvaddconst)(N_Vector, sunscalartype, N_Vector);
-  sunrealtype (*nvdotprod)(N_Vector, N_Vector);
-  SUNErrCode (*nvdotprodscalar)(N_Vector, N_Vector, sunscalartype*);
+  sunrealtype (*nvdotprodreal)(N_Vector, N_Vector);
+  SUNErrCode (*nvdotprod)(N_Vector, N_Vector, sunscalartype*);
   sunrealtype (*nvmaxnorm)(N_Vector);
   sunrealtype (*nvwrmsnorm)(N_Vector, N_Vector);
   sunrealtype (*nvwrmsnormmask)(N_Vector, N_Vector, N_Vector);
@@ -176,8 +176,8 @@ struct N_Vector_Ops_
    */
 
   /* Local reduction kernels (no parallel communication) */
-  sunrealtype (*nvdotprodlocal)(N_Vector, N_Vector);
-  SUNErrCode (*nvdotprodlocalscalar)(N_Vector, N_Vector, sunscalartype*);
+  sunrealtype (*nvdotprodlocalreal)(N_Vector, N_Vector);
+  SUNErrCode (*nvdotprodlocal)(N_Vector, N_Vector, sunscalartype*);
   sunrealtype (*nvmaxnormlocal)(N_Vector);
   sunrealtype (*nvminlocal)(N_Vector);
   sunrealtype (*nvl1normlocal)(N_Vector);
@@ -246,11 +246,10 @@ SUNDIALS_EXPORT void N_VScale(sunscalartype c, N_Vector x, N_Vector z);
 SUNDIALS_EXPORT void N_VAbs(N_Vector x, N_Vector z);
 SUNDIALS_EXPORT void N_VInv(N_Vector x, N_Vector z);
 SUNDIALS_EXPORT void N_VAddConst(N_Vector x, sunscalartype b, N_Vector z);
-SUNDIALS_EXPORT sunrealtype N_VDotProd(N_Vector x, N_Vector y);
-/* Explicit real-part alias, independent of the default scalar kind. */
-SUNDIALS_EXPORT sunrealtype N_VDotProdReal(N_Vector x, N_Vector y);
-SUNDIALS_EXPORT SUNErrCode N_VDotProdScalar(N_Vector x, N_Vector y,
-                                            sunscalartype* result);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdReal(N_Vector x, N_Vector y,
+                                          sunrealtype* result);
+SUNDIALS_EXPORT SUNErrCode N_VDotProd(N_Vector x, N_Vector y,
+                                      sunscalartype* result);
 SUNDIALS_EXPORT sunrealtype N_VMaxNorm(N_Vector x);
 SUNDIALS_EXPORT sunrealtype N_VWrmsNorm(N_Vector x, N_Vector w);
 SUNDIALS_EXPORT sunrealtype N_VWrmsNormMask(N_Vector x, N_Vector w, N_Vector id);
@@ -315,10 +314,10 @@ SUNErrCode N_VLinearCombinationVectorArray(int nvec, int nsum,
  */
 
 /* local reduction kernels (no parallel communication) */
-SUNDIALS_EXPORT sunrealtype N_VDotProdLocal(N_Vector x, N_Vector y);
-SUNDIALS_EXPORT sunrealtype N_VDotProdLocalReal(N_Vector x, N_Vector y);
-SUNDIALS_EXPORT SUNErrCode N_VDotProdLocalScalar(N_Vector x, N_Vector y,
-                                                 sunscalartype* result);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdLocalReal(N_Vector x, N_Vector y,
+                                               sunrealtype* result);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdLocal(N_Vector x, N_Vector y,
+                                           sunscalartype* result);
 SUNDIALS_EXPORT sunrealtype N_VMaxNormLocal(N_Vector x);
 SUNDIALS_EXPORT sunrealtype N_VMinLocal(N_Vector x);
 SUNDIALS_EXPORT sunrealtype N_VL1NormLocal(N_Vector x);

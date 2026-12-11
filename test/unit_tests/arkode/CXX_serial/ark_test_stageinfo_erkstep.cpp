@@ -169,11 +169,13 @@ static int pre_step(sunrealtype t, N_Vector y, long int step, int attempt,
     std::cerr << "Error in ARKodeGetCurrentTime" << std::endl;
     return -1;
   }
+  sunrealtype dot;
+  if (check_flag(N_VDotProdReal(y, y, &dot), "N_VDotProdReal")) { return -1; }
   std::cout << "    [Pre-step at t = " << std::setprecision(2) << t
             << " (tn = " << tn << " , tcur = " << tcur << "),"
             << " step = " << step << ", attempt = " << attempt << ", "
             << std::setprecision(10)
-            << "||y||_2 = " << SUNRsqrt(N_VDotProd(y, y)) << "]" << std::endl
+            << "||y||_2 = " << SUNRsqrt(dot) << "]" << std::endl
             << std::flush;
   return 0;
 }
@@ -191,10 +193,12 @@ static int post_step(sunrealtype t, N_Vector y, long int step, void* user_data)
     std::cerr << "Error in ARKodeGetCurrentTime" << std::endl;
     return -1;
   }
+  sunrealtype dot;
+  if (check_flag(N_VDotProdReal(y, y, &dot), "N_VDotProdReal")) { return -1; }
   std::cout << "    [Post-step at t = " << std::setprecision(2) << t
             << " (tn = " << tn << " , tcur = " << tcur << "),"
             << " step = " << step << ", " << std::setprecision(10)
-            << "||y||_2 = " << SUNRsqrt(N_VDotProd(y, y)) << "]" << std::endl
+            << "||y||_2 = " << SUNRsqrt(dot) << "]" << std::endl
             << std::flush;
   return 0;
 }
@@ -212,10 +216,12 @@ static int postprocess_step(sunrealtype t, N_Vector y, void* user_data)
     std::cerr << "Error in ARKodeGetCurrentTime" << std::endl;
     return -1;
   }
+  sunrealtype dot;
+  if (check_flag(N_VDotProdReal(y, y, &dot), "N_VDotProdReal")) { return -1; }
   std::cout << "    [Postprocess-step at t = " << std::setprecision(2) << t
             << " (tn = " << tn << " , tcur = " << tcur << "),"
             << std::setprecision(10)
-            << "||y||_2 = " << SUNRsqrt(N_VDotProd(y, y)) << "]" << std::endl
+            << "||y||_2 = " << SUNRsqrt(dot) << "]" << std::endl
             << std::flush;
   return 0;
 }
@@ -239,10 +245,12 @@ static int pre_rhs(sunrealtype t, N_Vector y, void* user_data)
     std::cerr << "Error in ARKodeGetStageIndex" << std::endl;
     return -1;
   }
+  sunrealtype dot;
+  if (check_flag(N_VDotProdReal(y, y, &dot), "N_VDotProdReal")) { return -1; }
   std::cout << "    [Pre-RHS (stage " << stage << " of " << max_stages
             << ") at t = " << std::setprecision(2) << t << " (tn = " << tn
             << " , tcur = " << tcur << "), " << std::setprecision(10)
-            << "||y||_2 = " << SUNRsqrt(N_VDotProd(y, y)) << "]" << std::endl
+            << "||y||_2 = " << SUNRsqrt(dot) << "]" << std::endl
             << std::flush;
   return 0;
 }
@@ -266,11 +274,13 @@ static int postprocess_stage(sunrealtype t, N_Vector y, void* user_data)
     std::cerr << "Error in ARKodeGetStageIndex" << std::endl;
     return -1;
   }
+  sunrealtype dot;
+  if (check_flag(N_VDotProdReal(y, y, &dot), "N_VDotProdReal")) { return -1; }
   std::cout << "    [Post-stage processing (stage " << stage << " of "
             << max_stages << ") at t = " << std::setprecision(2) << t
             << " (tn = " << tn << " , tcur = " << tcur << "), "
             << std::setprecision(10)
-            << "||y||_2 = " << SUNRsqrt(N_VDotProd(y, y)) << "]" << std::endl
+            << "||y||_2 = " << SUNRsqrt(dot) << "]" << std::endl
             << std::flush;
   return 0;
 }

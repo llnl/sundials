@@ -133,13 +133,17 @@ The virtual table structure is defined as
 
       The function implementing :c:func:`N_VAddConst`
 
-   .. c:member:: sunrealtype (*nvdotprod)(N_Vector, N_Vector)
+   .. c:member:: sunrealtype (*nvdotprodreal)(N_Vector, N_Vector)
+
+      The function implementing :c:func:`N_VDotProdReal`. This backend slot
+      returns the real result directly; the generic wrapper returns a
+      :c:type:`SUNErrCode` and stores the result through an output pointer.
+      A NULL slot makes the generic wrapper return ``SUN_ERR_NOT_IMPLEMENTED``
+      without writing the output, even when error checks are disabled.
+
+   .. c:member:: SUNErrCode (*nvdotprod)(N_Vector, N_Vector, sunscalartype*)
 
       The function implementing :c:func:`N_VDotProd`
-
-   .. c:member:: SUNErrCode (*nvdotprodscalar)(N_Vector, N_Vector, sunscalartype*)
-
-      The function implementing :c:func:`N_VDotProdScalar`
 
    .. c:member:: sunrealtype (*nvmaxnorm)(N_Vector)
 
@@ -221,13 +225,17 @@ The virtual table structure is defined as
 
       The function implementing :c:func:`N_VLinearCombinationVectorArray`
 
-   .. c:member:: sunrealtype (*nvdotprodlocal)(N_Vector, N_Vector)
+   .. c:member:: sunrealtype (*nvdotprodlocalreal)(N_Vector, N_Vector)
+
+      The function implementing :c:func:`N_VDotProdLocalReal`. This backend slot
+      returns the real result directly; the generic wrapper returns a
+      :c:type:`SUNErrCode` and stores the result through an output pointer.
+      A NULL slot makes the generic wrapper return ``SUN_ERR_NOT_IMPLEMENTED``
+      without writing the output, even when error checks are disabled.
+
+   .. c:member:: SUNErrCode (*nvdotprodlocal)(N_Vector, N_Vector, sunscalartype*)
 
       The function implementing :c:func:`N_VDotProdLocal`
-
-   .. c:member:: SUNErrCode (*nvdotprodlocalscalar)(N_Vector, N_Vector, sunscalartype*)
-
-      The function implementing :c:func:`N_VDotProdLocalScalar`
 
    .. c:member:: sunrealtype (*nvmaxnormlocal)(N_Vector)
 

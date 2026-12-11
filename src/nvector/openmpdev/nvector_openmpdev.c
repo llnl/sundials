@@ -48,7 +48,7 @@ static void nvDestroy_OpenMPDEV(N_Vector v);
 static void nvDiv_OpenMPDEV(N_Vector x, N_Vector y, N_Vector z);
 static SUNErrCode nvDotProdMulti_OpenMPDEV(int nvec, N_Vector x, N_Vector* Y,
                                            sunrealtype* dotprods);
-static sunrealtype nvDotProd_OpenMPDEV(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_OpenMPDEV(N_Vector x, N_Vector y);
 static sunrealtype* nvGetDeviceArrayPointer_OpenMPDEV(N_Vector v);
 static sunrealtype* nvGetHostArrayPointer_OpenMPDEV(N_Vector v);
 static sunindextype nvGetLength_OpenMPDEV(N_Vector v);
@@ -178,7 +178,7 @@ N_Vector N_VNewEmpty_OpenMPDEV(sunindextype length, SUNContext sunctx)
   v->ops->nvabs          = nvAbs_OpenMPDEV;
   v->ops->nvinv          = nvInv_OpenMPDEV;
   v->ops->nvaddconst     = nvAddConst_OpenMPDEV;
-  v->ops->nvdotprod      = nvDotProd_OpenMPDEV;
+  v->ops->nvdotprodreal      = nvDotProdReal_OpenMPDEV;
   v->ops->nvmaxnorm      = nvMaxNorm_OpenMPDEV;
   v->ops->nvwrmsnormmask = nvWrmsNormMask_OpenMPDEV;
   v->ops->nvwrmsnorm     = nvWrmsNorm_OpenMPDEV;
@@ -193,7 +193,7 @@ N_Vector N_VNewEmpty_OpenMPDEV(sunindextype length, SUNContext sunctx)
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocal     = nvDotProd_OpenMPDEV;
+  v->ops->nvdotprodlocalreal     = nvDotProdReal_OpenMPDEV;
   v->ops->nvmaxnormlocal     = nvMaxNorm_OpenMPDEV;
   v->ops->nvminlocal         = nvMin_OpenMPDEV;
   v->ops->nvl1normlocal      = nvL1Norm_OpenMPDEV;
@@ -855,7 +855,7 @@ void nvAddConst_OpenMPDEV(N_Vector x, sunrealtype b, N_Vector z)
  * Computes the dot product of two vectors, a = sum(x[i]*y[i])
  */
 
-sunrealtype nvDotProd_OpenMPDEV(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_OpenMPDEV(N_Vector x, N_Vector y)
 {
   sunindextype i, N;
   sunrealtype sum, *xd_dev, *yd_dev;
@@ -1437,10 +1437,10 @@ SUNErrCode nvDotProdMulti_OpenMPDEV(int nvec, N_Vector x, N_Vector* Y,
   /* invalid number of vectors */
   if (nvec < 1) { return SUN_ERR_GENERIC; }
 
-  /* should have called N_VDotProd */
+  /* should have called N_VDotProdReal */
   if (nvec == 1)
   {
-    dotprods[0] = nvDotProd_OpenMPDEV(x, Y[0]);
+    dotprods[0] = nvDotProdReal_OpenMPDEV(x, Y[0]);
     return SUN_SUCCESS;
   }
 
@@ -3104,9 +3104,9 @@ SUNErrCode N_VDotProdMulti_OpenMPDEV(int nvec, N_Vector x, N_Vector* Y,
   return nvDotProdMulti_OpenMPDEV(nvec, x, Y, dotprods);
 }
 
-sunrealtype N_VDotProd_OpenMPDEV(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_OpenMPDEV(N_Vector x, N_Vector y)
 {
-  return nvDotProd_OpenMPDEV(x, y);
+  return nvDotProdReal_OpenMPDEV(x, y);
 }
 
 sunrealtype* N_VGetDeviceArrayPointer_OpenMPDEV(N_Vector v)

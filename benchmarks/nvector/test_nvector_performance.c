@@ -848,7 +848,7 @@ int Test_N_VAddConst(N_Vector X, sunindextype local_length, int ntests)
 }
 
 /* ----------------------------------------------------------------------
- * N_VDotProd Test
+ * N_VDotProdReal Test
  * --------------------------------------------------------------------*/
 int Test_N_VDotProd(N_Vector X, sunindextype local_length, int ntests)
 {
@@ -871,7 +871,14 @@ int Test_N_VDotProd(N_Vector X, sunindextype local_length, int ntests)
 
     ClearCache();
     start_time = get_time();
-    N_VDotProd(X, Y);
+    sunrealtype dotprod;
+    SUNErrCode ier = N_VDotProdReal(X, Y, &dotprod);
+    if (ier != SUN_SUCCESS)
+    {
+      free(times);
+      N_VDestroy(Y);
+      return (ier);
+    }
     sync_device(X);
     stop_time = get_time();
 
@@ -880,7 +887,7 @@ int Test_N_VDotProd(N_Vector X, sunindextype local_length, int ntests)
 
   /* get average time ignoring the first nwarmups tests */
   time_stats(X, times, nwarmups, ntests, &avgtime, &sdevtime, &mintime, &maxtime);
-  PRINT_TIME1("N_VDotProd", avgtime, sdevtime, mintime, maxtime);
+  PRINT_TIME1("N_VDotProdReal", avgtime, sdevtime, mintime, maxtime);
 
   /* Free vectors */
   free(times);
@@ -1683,7 +1690,7 @@ int Test_N_VDotProdMulti(N_Vector X, sunindextype local_length, int nvecs,
   double *ftimes, *utimes;
   int i, j;
   int ier = 0;
-  sunrealtype* c;
+  sunscalartype* c;
   N_Vector* Y;
 
   /* allocate timing arrays */
@@ -1691,7 +1698,7 @@ int Test_N_VDotProdMulti(N_Vector X, sunindextype local_length, int nvecs,
   utimes = (double*)malloc((ntests + nwarmups) * sizeof(double));
 
   /* create additional nvectors and array of dot products */
-  c = (sunrealtype*)malloc(nvecs * sizeof(sunrealtype));
+  c = (sunscalartype*)malloc(nvecs * sizeof(sunscalartype));
   Y = N_VCloneVectorArray(nvecs, X);
 
   /* fill vector data */
@@ -1703,7 +1710,13 @@ int Test_N_VDotProdMulti(N_Vector X, sunindextype local_length, int nvecs,
   {
     ClearCache();
     start_time = get_time();
-    for (j = 0; j < nvecs; j++) { c[j] = N_VDotProd(X, Y[j]); }
+    for (j = 0; j < nvecs; j++)
+    {
+      sunrealtype dotprod;
+      ier = N_VDotProdReal(X, Y[j], &dotprod);
+      if (ier != SUN_SUCCESS) { goto cleanup; }
+      c[j] = dotprod;
+    }
     sync_device(X);
     stop_time = get_time();
 
@@ -1720,6 +1733,7 @@ int Test_N_VDotProdMulti(N_Vector X, sunindextype local_length, int nvecs,
     ClearCache();
     start_time = get_time();
     ier        = N_VDotProdMulti(nvecs, X, Y, c);
+    if (ier != SUN_SUCCESS) { goto cleanup; }
     sync_device(X);
     stop_time = get_time();
 
@@ -1734,6 +1748,7 @@ int Test_N_VDotProdMulti(N_Vector X, sunindextype local_length, int nvecs,
   PRINT_TIME2("N_VDotProdMulti", favgtime, fsdevtime, fmintime, fmaxtime,
               uavgtime, usdevtime, umintime, umaxtime);
 
+cleanup:
   /* Free vectors */
   free(ftimes);
   free(utimes);

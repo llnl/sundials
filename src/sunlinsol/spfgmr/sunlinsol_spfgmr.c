@@ -122,7 +122,7 @@ SUNLinearSolver SUNLinSol_SPFGMR(N_Vector y, int pretype, int maxl,
   /* check that the supplied N_Vector supports all requisite operations */
   SUNAssertNull((y->ops->nvclone) && (y->ops->nvdestroy) &&
                   (y->ops->nvlinearsum) && (y->ops->nvconst) && (y->ops->nvprod) &&
-                  (y->ops->nvdiv) && (y->ops->nvscale) && (y->ops->nvdotprod),
+                  (y->ops->nvdiv) && (y->ops->nvscale) && (y->ops->nvdotprodreal),
                 SUN_ERR_ARG_INCOMPATIBLE);
 
   /* Create linear solver */
@@ -617,7 +617,7 @@ int sunLinSolSolve_SPFGMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
   }
 
   /* Set r_norm = beta to L2 norm of V[0] = s1 r_0, and return if small */
-  SUNCheckCall(N_VDotProdScalar(V[0], V[0], &tmp));
+  SUNCheckCall(N_VDotProd(V[0], V[0], &tmp));
   *res_norm = r_norm = beta = SUNRsqrt(SUN_REAL(tmp));
 
   if (r_norm <= delta)

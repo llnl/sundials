@@ -90,12 +90,12 @@ SUNDomEigEstimator SUNDomEigEstimator_Power(N_Vector q, long int max_iters,
   /* Check for required vector operations */
   SUNAssertNull(q->ops->nvclone, SUN_ERR_ARG_INCOMPATIBLE);
   SUNAssertNull(q->ops->nvdestroy, SUN_ERR_ARG_INCOMPATIBLE);
-  SUNAssertNull(q->ops->nvdotprod, SUN_ERR_ARG_INCOMPATIBLE);
+  SUNAssertNull(q->ops->nvdotprodreal, SUN_ERR_ARG_INCOMPATIBLE);
   SUNAssertNull(q->ops->nvscale, SUN_ERR_ARG_INCOMPATIBLE);
 
   /* Check if q != 0 vector */
   sunscalartype qdotq;
-  SUNCheckCallNull(N_VDotProdScalar(q, q, &qdotq));
+  SUNCheckCallNull(N_VDotProd(q, q, &qdotq));
   SUNAssertNull(SUN_REAL(qdotq) > SUN_SMALL_REAL, SUN_ERR_ARG_INCOMPATIBLE);
 
   /* check for max_iters values; if illegal use defaults */
@@ -367,7 +367,7 @@ SUNErrCode SUNDomEigEstimator_SetInitialGuess_Power(SUNDomEigEstimator DEE,
   SUNAssert(PI_CONTENT(DEE), SUN_ERR_ARG_CORRUPT);
 
   sunscalartype qdotq;
-  SUNCheckCall(N_VDotProdScalar(q, q, &qdotq));
+  SUNCheckCall(N_VDotProd(q, q, &qdotq));
   sunrealtype normq = SUNRsqrt(SUN_REAL(qdotq));
 
   /* set the initial guess */
@@ -437,7 +437,7 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
     (*num_iters)++;
     if (retval != 0) { return SUN_ERR_USER_FCN_FAIL; }
 
-    SUNCheckCall(N_VDotProdScalar(Av, Av, &AvdotAv));
+    SUNCheckCall(N_VDotProd(Av, Av, &AvdotAv));
     normAv = SUNRsqrt(SUN_REAL(AvdotAv));
 
     N_VScale(ONE / normAv, Av, V);
@@ -460,7 +460,7 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
     if (retval != 0) { return SUN_ERR_USER_FCN_FAIL; }
 
     /* Rayleigh quotient */
-    SUNCheckCall(N_VDotProdScalar(V, Av, &newlambdaR));
+    SUNCheckCall(N_VDotProd(V, Av, &newlambdaR));
 
     *res      = SUNabs(newlambdaR - oldlambdaR) / SUNabs(newlambdaR);
     converged = (*res < rel_tol);
@@ -471,7 +471,7 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
     if (converged) { break; }
 #endif
 
-    SUNCheckCall(N_VDotProdScalar(Av, Av, &AvdotAv));
+    SUNCheckCall(N_VDotProd(Av, Av, &AvdotAv));
     normAv = SUNRsqrt(SUN_REAL(AvdotAv));
 
     N_VScale(ONE / normAv, Av, V);
@@ -488,10 +488,10 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
   if (is_complex)
   {
     retval = sundomeigestimator_complex_dom_eigs_from_PI(DEE,
-                                                         SUN_REAL(newlambdaR),
-                                                         normAv, v_prev, V,
-                                                         lambdaR, lambdaI);
-    if (retval != 0) { return SUN_ERR_USER_FCN_FAIL; }
+                                                          SUN_REAL(newlambdaR),
+                                                          normAv, v_prev, V,
+                                                          lambdaR, lambdaI);
+    if (retval != SUN_SUCCESS) { return retval; }
   }
   else
   {
@@ -594,8 +594,6 @@ SUNErrCode sundomeigestimator_complex_dom_eigs_from_PI(
   SUNDomEigEstimator DEE, sunrealtype lambdaR, sunrealtype h21, N_Vector v_prev,
   N_Vector v, sunrealtype* lambdaR_out, sunrealtype* lambdaI_out)
 {
-  SUNFunctionBegin(DEE->sunctx);
-
   int retval;
   N_Vector Av          = PI_CONTENT(DEE)->Av;
   SUNATimesFn ATimes   = PI_CONTENT(DEE)->ATimes;
@@ -608,8 +606,8 @@ SUNErrCode sundomeigestimator_complex_dom_eigs_from_PI(
   determined based on the relative tolerance rel_tol */
   sunrealtype gram_det_tol = SUN_RCONST(10.0) *
                              SUNMAX(SUN_UNIT_ROUNDOFF, rel_tol);
-  cos_qs = N_VDotProd(v_prev, v);
-  SUNCheckLastErr();
+  retval = N_VDotProdReal(v_prev, v, &cos_qs);
+  if (retval != SUN_SUCCESS) { return retval; }
 
   /* Safety against roundoff in dot product */
   if (cos_qs > RONE) { cos_qs = RONE; }
@@ -640,10 +638,10 @@ SUNErrCode sundomeigestimator_complex_dom_eigs_from_PI(
     (*num_ATimes)++;
     if (retval != 0) { return SUN_ERR_USER_FCN_FAIL; }
 
-    h12 = N_VDotProd(v_prev, Av);
-    SUNCheckLastErr();
-    h22 = N_VDotProd(v, Av);
-    SUNCheckLastErr();
+    retval = N_VDotProdReal(v_prev, Av, &h12);
+    if (retval != SUN_SUCCESS) { return retval; }
+    retval = N_VDotProdReal(v, Av, &h22);
+    if (retval != SUN_SUCCESS) { return retval; }
 
     p11 = det_G_inv * (h11 - cos_qs * h21);
     p12 = det_G_inv * (h12 - cos_qs * h22);
@@ -752,7 +750,7 @@ int dee_DQJtimes_Power(void* voidstarDEE, N_Vector v, N_Vector Jv)
   SUNAssert(PI_CONTENT(DEE)->rhs_linY, SUN_ERR_ARG_CORRUPT);
 
   sunscalartype vdotv_complex;
-  SUNCheckCall(N_VDotProdScalar(v, v, &vdotv_complex));
+  SUNCheckCall(N_VDotProd(v, v, &vdotv_complex));
   sunrealtype vdotv = SUN_REAL(vdotv_complex);
   if (vdotv <= SUN_SMALL_REAL)
   {
@@ -792,7 +790,7 @@ int dee_DQJtimes_Power(void* voidstarDEE, N_Vector v, N_Vector Jv)
 
   /* Initialize perturbation */
   sunscalartype ydotv;
-  SUNCheckCall(N_VDotProdScalar(y, v, &ydotv));
+  SUNCheckCall(N_VDotProd(y, v, &ydotv));
   sunrealtype sq1norm = N_VL1Norm(v);
   sunrealtype sign    = (SUN_REAL(ydotv) >= RZERO) ? RONE : -RONE;
   sunrealtype sqrteps = SUNRsqrt(SUN_UNIT_ROUNDOFF);

@@ -34,7 +34,9 @@ contains
     implicit none
 
     integer(c_long)         :: ival               ! integer work value
+    integer(c_int)          :: ierr               ! dot product status
     real(c_double)          :: rval               ! real work value
+    real(c_double)          :: dotval             ! real dot product output
     real(c_double) :: dotprod(1)
     real(c_double)          :: xdata(N)           ! vector data array
     real(c_double), pointer :: xptr(:)            ! pointer to vector data array
@@ -82,8 +84,16 @@ contains
     call FN_VAbs(x, y)
     call FN_VInv(x, z)
     call FN_VAddConst(x, ONE, z)
-    rval = FN_VDotProd(x, y)
-    ival = FN_VDotProdScalar(x, y, dotprod)
+    ret = 0
+    dotval = -ONE
+    ierr = FN_VDotProdReal(x, y, dotval)
+    if (ierr /= SUN_SUCCESS) then
+      ret = 1
+    else if (dotval /= real(N, c_double)) then
+      ret = 1
+    end if
+    ierr = FN_VDotProd(x, y, dotprod)
+    if (ierr /= SUN_SUCCESS) ret = 1
     rval = FN_VMaxNorm(x)
     rval = FN_VWrmsNorm(x, y)
     rval = FN_VWrmsNormMask(x, y, z)
@@ -113,8 +123,6 @@ contains
     call FN_VDestroy(z)
     call FN_VDestroyVectorArray(xvecs, nv)
     call FN_VDestroyVectorArray(zvecs, nv)
-
-    ret = 0
 
   end function smoke_tests
 

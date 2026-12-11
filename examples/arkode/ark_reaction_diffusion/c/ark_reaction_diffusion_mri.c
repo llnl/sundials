@@ -209,7 +209,10 @@ int main(void)
   tout  = T0 + dTout;
   printf("        t      ||u||_rms\n");
   printf("   -------------------------\n");
-  printf("  %10.6" FSYM "  %10.6f\n", t, sqrt(N_VDotProd(y, y) / N));
+  sunrealtype dotprod;
+  retval = N_VDotProdReal(y, y, &dotprod);
+  if (check_retval(&retval, "N_VDotProdReal", 1)) { return 1; }
+  printf("  %10.6" FSYM "  %10.6f\n", t, sqrt(dotprod / N));
   for (iout = 0; iout < Nt; iout++)
   {
     /* call integrator */
@@ -217,7 +220,9 @@ int main(void)
     if (check_retval(&retval, "ARKodeEvolve", 1)) { break; }
 
     /* print solution stats and output results to disk */
-    printf("  %10.6" FSYM "  %10.6f\n", t, sqrt(N_VDotProd(y, y) / N));
+    retval = N_VDotProdReal(y, y, &dotprod);
+    if (check_retval(&retval, "N_VDotProdReal", 1)) { return 1; }
+    printf("  %10.6" FSYM "  %10.6f\n", t, sqrt(dotprod / N));
     for (i = 0; i < N; i++) { fprintf(UFID, " %.16" ESYM "", data[i]); }
     fprintf(UFID, "\n");
 

@@ -85,8 +85,8 @@ SUNDIALS_DEPRECATED_EXPORT_MSG(
 void N_VAddConst_Petsc(N_Vector x, sunrealtype b, N_Vector z);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "use N_VDotProd instead; will be removed in version 8.1.0")
-sunrealtype N_VDotProd_Petsc(N_Vector x, N_Vector y);
+  "use N_VDotProdReal instead; will be removed in version 8.1.0")
+sunrealtype N_VDotProdReal_Petsc(N_Vector x, N_Vector y);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
   "use N_VMaxNorm instead; will be removed in version 8.1.0")
@@ -180,8 +180,8 @@ SUNErrCode N_VLinearCombinationVectorArray_Petsc(int nvec, int nsum,
                                                  N_Vector* Z);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "use N_VDotProdLocal instead; will be removed in version 8.1.0")
-sunrealtype N_VDotProdLocal_Petsc(N_Vector x, N_Vector y);
+  "use N_VDotProdLocalReal instead; will be removed in version 8.1.0")
+sunrealtype N_VDotProdLocalReal_Petsc(N_Vector x, N_Vector y);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
   "use N_VMaxNormLocal instead; will be removed in version 8.1.0")

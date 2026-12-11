@@ -258,7 +258,7 @@ void N_VDiv_Kokkos(N_Vector x, N_Vector y, N_Vector z)
 }
 
 template<class VectorType>
-sunrealtype N_VDotProd_Kokkos(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Kokkos(N_Vector x, N_Vector y)
 {
   auto xvec{GetVec<VectorType>(x)};
   auto yvec{GetVec<VectorType>(y)};
@@ -269,7 +269,7 @@ sunrealtype N_VDotProd_Kokkos(N_Vector x, N_Vector y)
 
   sunrealtype gpu_result{0.0};
   Kokkos::parallel_reduce(
-    "N_VDotProd", typename VectorType::range_policy(0, xvec->Length()),
+    "N_VDotProdReal", typename VectorType::range_policy(0, xvec->Length()),
     KOKKOS_LAMBDA(const size_type i, sunrealtype& update) {
       update += SUN_REAL(xdata(i) * ydata(i));
     },
@@ -279,7 +279,7 @@ sunrealtype N_VDotProd_Kokkos(N_Vector x, N_Vector y)
 }
 
 template<class VectorType>
-SUNErrCode N_VDotProdScalar_Kokkos(N_Vector x, N_Vector y, sunscalartype* result)
+SUNErrCode N_VDotProd_Kokkos(N_Vector x, N_Vector y, sunscalartype* result)
 {
   auto xvec{GetVec<VectorType>(x)};
   auto yvec{GetVec<VectorType>(y)};
@@ -290,7 +290,7 @@ SUNErrCode N_VDotProdScalar_Kokkos(N_Vector x, N_Vector y, sunscalartype* result
 
   sunscalartype gpu_result{0.0};
   Kokkos::parallel_reduce(
-    "N_VDotProdScalar", typename VectorType::range_policy(0, xvec->Length()),
+    "N_VDotProd", typename VectorType::range_policy(0, xvec->Length()),
     KOKKOS_LAMBDA(const size_type i, sunscalartype& update) {
       update += SUNCONJ(xdata(i)) * ydata(i);
     },
@@ -663,9 +663,9 @@ private:
     this->object_->ops->nvconst      = impl::N_VConst_Kokkos<this_type>;
     this->object_->ops->nvconstrmask = impl::N_VConstrMask_Kokkos<this_type>;
     this->object_->ops->nvdiv        = impl::N_VDiv_Kokkos<this_type>;
-    this->object_->ops->nvdotprod    = impl::N_VDotProd_Kokkos<this_type>;
-    this->object_->ops->nvdotprodscalar =
-      impl::N_VDotProdScalar_Kokkos<this_type>;
+    this->object_->ops->nvdotprodreal    = impl::N_VDotProdReal_Kokkos<this_type>;
+    this->object_->ops->nvdotprod =
+      impl::N_VDotProd_Kokkos<this_type>;
     this->object_->ops->nvinv         = impl::N_VInv_Kokkos<this_type>;
     this->object_->ops->nvinvtest     = impl::N_VInvTest_Kokkos<this_type>;
     this->object_->ops->nvl1norm      = impl::N_VL1Norm_Kokkos<this_type>;
@@ -681,9 +681,9 @@ private:
 
     /* local reduction operations */
     this->object_->ops->nvconstrmasklocal = impl::N_VConstrMask_Kokkos<this_type>;
-    this->object_->ops->nvdotprodlocal = impl::N_VDotProd_Kokkos<this_type>;
-    this->object_->ops->nvdotprodlocalscalar =
-      impl::N_VDotProdScalar_Kokkos<this_type>;
+    this->object_->ops->nvdotprodlocalreal = impl::N_VDotProdReal_Kokkos<this_type>;
+    this->object_->ops->nvdotprodlocal =
+      impl::N_VDotProd_Kokkos<this_type>;
     this->object_->ops->nvinvtestlocal = impl::N_VInvTest_Kokkos<this_type>;
     this->object_->ops->nvl1normlocal  = impl::N_VL1Norm_Kokkos<this_type>;
     this->object_->ops->nvmaxnormlocal = impl::N_VMaxNorm_Kokkos<this_type>;

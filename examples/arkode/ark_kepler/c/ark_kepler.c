@@ -520,7 +520,10 @@ int main(int argc, char* argv[])
 
       /* Compute the error */
       N_VLinearSum(SUN_RCONST(1.0), result.sol, -SUN_RCONST(1.0), ref_sol, error);
-      acc_errors[i] = SUNRsqrt(N_VDotProd(error, error)) /
+      sunrealtype dotprod;
+      retval = N_VDotProdReal(error, error, &dotprod);
+      if (check_retval(&retval, "N_VDotProdReal", 1)) { return 1; }
+      acc_errors[i] = SUNRsqrt(dotprod) /
                       ((sunrealtype)N_VGetLength(error));
       con_errors[i] = SUNRabs(result.energy_error);
 

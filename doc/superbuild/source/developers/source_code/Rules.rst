@@ -148,6 +148,14 @@ not adhere to all of these rules.
     err = N_VLinearCombination(...);
     SUNCheckCall(err); // Avoid except when absolutely necessary.
 
+   Check a dot product's status before using its output to compute a norm.
+
+   .. code-block:: c
+
+    sunrealtype dotprod;
+    SUNCheckCall(N_VDotProdReal(x, x, &dotprod));
+    sunrealtype norm2 = SUNRsqrt(dotprod);
+
 #. All calls to SUNDIALS functions that *do not* return a ``SUNErrCode`` should
    be followed by checking the last error stored in the ``SUNContext``.
    The exception to this rule is for internal helper functions.
@@ -159,11 +167,11 @@ not adhere to all of these rules.
     // Correct
     (void) N_VLinearSum(...); SUNCheckLastErr();
 
-    // Incorrect - we must check for errors in N_VDotProd before calling a second function
-    sunrealtype norm2 = SUNRsqrt(N_VDotProd(...)); SUNCheckLastErr();
+    // Incorrect - we must check for errors in N_VWL2Norm before calling a second function
+    sunrealtype norm2 = SUNRsqrt(N_VWL2Norm(...)); SUNCheckLastErr();
 
     // Correct
-    sunrealtype norm2 = N_VDotProd(...); SUNCheckLastErr();
+    sunrealtype norm2 = N_VWL2Norm(...); SUNCheckLastErr();
     norm2 = SUNRsqrt(norm2);
 
 #. Programmer errors should be checked with the ``SUNAssert`` macro, that verifies whether its

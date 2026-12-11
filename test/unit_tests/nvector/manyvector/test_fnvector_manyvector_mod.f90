@@ -38,7 +38,9 @@ contains
     implicit none
 
     integer(kind=myindextype) :: ival                ! integer work value
+    integer(c_int)          :: ierr                  ! dot product status
     real(c_double)          :: rval                  ! real work value
+    real(c_double)          :: dotval                ! real dot product output
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
     complex(c_double_complex) :: x1data(N1), x2data(N2) ! vector data array
     complex(c_double_complex), pointer :: xptr(:)       ! pointer to vector data array
@@ -88,7 +90,14 @@ contains
     call FN_VAbs(x, y)
     call FN_VInv(x, z)
     call FN_VAddConst(x, ONE, z)
-    rval = FN_VDotProdLocal(x, y)
+    ret = 0
+    dotval = -ONE
+    ierr = FN_VDotProdLocalReal(x, y, dotval)
+    if (ierr /= SUN_SUCCESS) then
+      ret = 1
+    else if (dotval /= real(N, c_double)) then
+      ret = 1
+    end if
     rval = FN_VMaxNormLocal(x)
     rval = FN_VWrmsNorm(x, y)
     rval = FN_VWrmsNormMask(x, y, z)
@@ -126,8 +135,6 @@ contains
     call FN_VDestroy(z)
     call FN_VDestroyVectorArray(xvecs, nv)
     call FN_VDestroyVectorArray(zvecs, nv)
-
-    ret = 0
 
   end function smoke_tests
 

@@ -196,8 +196,11 @@ int main(void)
          "||u||_rms       N   NNI  NLI\n");
   printf(" --------------------------------------------------------------------"
          "--------------------\n");
+  sunrealtype dotprod;
+  flag = N_VDotProdReal(y, y, &dotprod);
+  if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
   printf(" %4i  %19.15" ESYM "  %19.15" ESYM "  %19.15e  %li   %2i  %3i\n",
-         iout, olddt, newdt, sqrt(N_VDotProd(y, y) / udata->N),
+         iout, olddt, newdt, sqrt(dotprod / udata->N),
          (long int)udata->N, 0, 0);
   while (t < Tf)
   {
@@ -221,8 +224,10 @@ int main(void)
 
     /* print current solution stats */
     iout++;
+    flag = N_VDotProdReal(y, y, &dotprod);
+    if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
     printf(" %4i  %19.15" ESYM "  %19.15" ESYM "  %19.15e  %li   %2li  %3li\n",
-           iout, olddt, newdt, sqrt(N_VDotProd(y, y) / udata->N),
+           iout, olddt, newdt, sqrt(dotprod / udata->N),
            (long int)udata->N, nni, nli);
     nni_tot += nni;
     nli_tot += nli;

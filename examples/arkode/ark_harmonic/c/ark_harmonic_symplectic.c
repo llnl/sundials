@@ -158,7 +158,10 @@ int main(int argc, char* argv[])
 
     /* Compute L2 error */
     N_VLinearSum(SUN_RCONST(1.0), y, -SUN_RCONST(1.0), solution, solution);
-    sunrealtype err = sqrt(N_VDotProd(solution, solution));
+    sunrealtype dotprod;
+    int dotflag = N_VDotProdReal(solution, solution, &dotprod);
+    if (check_retval(&dotflag, "N_VDotProdReal", 1)) { return 1; }
+    sunrealtype err = sqrt(dotprod);
 
     /* Output current integration status */
     fprintf(stdout, "t = %.6Lf, x(t) = %.6Lf, E = %.6Lf, sol. err = %.16Le\n",

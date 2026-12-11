@@ -336,7 +336,7 @@ N_Vector operations.
 .. c:function:: int SUNBraidVector_SpatialNorm(braid_App app, braid_Vector u, braid_Real *norm_ptr)
 
    This function computes the 2-norm of the vector *u* using
-   :c:func:`N_VDotProd()`.
+   :c:func:`N_VDotProdReal()`.
 
    :param app: input, a SUNBraidApp instance (XBraid app structure).
    :param u: input, the vector *u*.

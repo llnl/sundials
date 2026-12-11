@@ -34,14 +34,18 @@ contains
     implicit none
 
     integer(c_long)            :: ival               ! integer work value
+    integer(c_int)             :: ierr               ! dot product status
     real(c_double)             :: rval               ! real work value
+    real(c_double)             :: dotval             ! real dot product output
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
-    complex(c_double_complex)  :: sval(1)            ! scalar type work value
+    real(c_double), parameter  :: global_dot = 3.0_c_double*N, local_dot = 2.0_c_double*N
+    complex(c_double_complex)  :: sval               ! scalar dot product output
     complex(c_double_complex)  :: Xdata(N)           ! vector data array
     complex(c_double_complex), pointer :: xptr(:)    ! pointer to vector data array
     complex(c_double_complex)  :: nvarr(nv)          ! array of nv scalartype constants to go with vector array
 #else
-    real(c_double)             :: sval(1)            ! scalar type work value
+    real(c_double), parameter  :: global_dot = 6.0_c_double*N, local_dot = 4.0_c_double*N
+    real(c_double)             :: sval(1)            ! scalar dot product output
     real(c_double)             :: xdata(N)           ! vector data array
     real(c_double), pointer    :: xptr(:)            ! pointer to vector data array
     real(c_double)             :: nvarr(nv)          ! array of nv scalartype constants to go with vector array
@@ -91,10 +95,6 @@ contains
     call FN_VAbs(x, y)
     call FN_VInv(x, z)
     call FN_VAddConst(x, ONE, z)
-    rval = FN_VDotProd(x, y)
-    rval = FN_VDotProdReal(x, y)
-    rval = FN_VDotProdLocalReal(x, y)
-    ival = FN_VDotProdScalar(x, y, sval)
     rval = FN_VMaxNorm(x)
     rval = FN_VWrmsNorm(x, y)
     rval = FN_VWrmsNormMask(x, y, z)
@@ -118,14 +118,39 @@ contains
     ival = FN_VWrmsNormVectorArray(nv, xvecs, xvecs, normarr)
     ival = FN_VWrmsNormMaskVectorArray(nv, xvecs, xvecs, x, normarr)
 
+    ! test the status and output of each dot product
+    ret = 0
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    ! conjg(1+i)*(1+2i) = 3+i, and conjg(1+i)*(1+i) = 2.
+    call FN_VConst((1.0_c_double, 1.0_c_double), x)
+    call FN_VConst((1.0_c_double, 2.0_c_double), y)
+#else
+    call FN_VConst(2.0_c_double, x)
+    call FN_VConst(3.0_c_double, y)
+#endif
+    dotval = -1.0_c_double
+    ierr = FN_VDotProdReal(x, y, dotval)
+    if (ierr /= SUN_SUCCESS) then
+      ret = 1
+    else if (dotval /= global_dot) then
+      ret = 1
+    end if
+    dotval = -1.0_c_double
+    ierr = FN_VDotProdLocalReal(x, x, dotval)
+    if (ierr /= SUN_SUCCESS) then
+      ret = 1
+    else if (dotval /= local_dot) then
+      ret = 1
+    end if
+    ierr = FN_VDotProd(x, y, sval)
+    if (ierr /= SUN_SUCCESS) ret = 1
+
     !==== Cleanup =====
     call FN_VDestroy(x)
     call FN_VDestroy(y)
     call FN_VDestroy(z)
     call FN_VDestroyVectorArray(xvecs, nv)
     call FN_VDestroyVectorArray(zvecs, nv)
-
-    ret = 0
 
   end function smoke_tests
 

@@ -103,9 +103,19 @@ m.def("N_VInv", N_VInv, nb::arg("x"), nb::arg("z"));
 
 m.def("N_VAddConst", N_VAddConst, nb::arg("x"), nb::arg("b"), nb::arg("z"));
 
-m.def("N_VDotProd", N_VDotProd, nb::arg("x"), nb::arg("y"));
-
-m.def("N_VDotProdReal", N_VDotProdReal, nb::arg("x"), nb::arg("y"));
+m.def(
+  "N_VDotProdReal",
+  [](N_Vector x, N_Vector y) -> sunrealtype
+  {
+    sunrealtype result;
+    const auto flag = N_VDotProdReal(x, y, &result);
+    if (flag != SUN_SUCCESS)
+    {
+      throw sundials4py::error_returned(SUNGetErrMsg(flag));
+    }
+    return result;
+  },
+  nb::arg("x"), nb::arg("y"));
 
 m.def("N_VMaxNorm", N_VMaxNorm, nb::arg("x"));
 
@@ -306,9 +316,19 @@ m.def(
   nb::arg("nvec"), nb::arg("X_1d"), nb::arg("W_1d"), nb::arg("id"),
   nb::arg("nrm_1d"));
 
-m.def("N_VDotProdLocal", N_VDotProdLocal, nb::arg("x"), nb::arg("y"));
-
-m.def("N_VDotProdLocalReal", N_VDotProdLocalReal, nb::arg("x"), nb::arg("y"));
+m.def(
+  "N_VDotProdLocalReal",
+  [](N_Vector x, N_Vector y) -> sunrealtype
+  {
+    sunrealtype result;
+    const auto flag = N_VDotProdLocalReal(x, y, &result);
+    if (flag != SUN_SUCCESS)
+    {
+      throw sundials4py::error_returned(SUNGetErrMsg(flag));
+    }
+    return result;
+  },
+  nb::arg("x"), nb::arg("y"));
 
 m.def("N_VMaxNormLocal", N_VMaxNormLocal, nb::arg("x"));
 

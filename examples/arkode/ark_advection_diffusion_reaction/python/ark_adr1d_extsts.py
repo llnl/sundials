@@ -208,7 +208,7 @@ def print_setup(problem, args):
 
 
 def rms_norm(yvec, neq):
-    return np.sqrt(sun.N_VDotProd(yvec, yvec) / neq)
+    return np.sqrt(sun.N_VDotProdReal(yvec, yvec) / neq)
 
 
 def print_solution_header():

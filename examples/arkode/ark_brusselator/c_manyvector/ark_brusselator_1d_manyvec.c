@@ -256,11 +256,14 @@ int main(void)
     if (check_flag(&flag, "ARKodeEvolve", 1)) { break; }
 
     /* print solution statistics */
-    unorm = N_VDotProd(u, u);
+    int dotflag = N_VDotProdReal(u, u, &unorm);
+    if (check_flag(&dotflag, "N_VDotProdReal", 1)) { return 1; }
     unorm = sqrt(unorm / N);
-    vnorm = N_VDotProd(v, v);
+    dotflag = N_VDotProdReal(v, v, &vnorm);
+    if (check_flag(&dotflag, "N_VDotProdReal", 1)) { return 1; }
     vnorm = sqrt(vnorm / N);
-    wnorm = N_VDotProd(w, w);
+    dotflag = N_VDotProdReal(w, w, &wnorm);
+    if (check_flag(&dotflag, "N_VDotProdReal", 1)) { return 1; }
     wnorm = sqrt(wnorm / N);
     printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "\n", t,
            unorm, vnorm, wnorm);
