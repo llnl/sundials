@@ -60,11 +60,7 @@ class Brusselator1DProblem:
         ydot = N_VGetArrayPointer(ydotvec).reshape((self.N, 3))
         u, v, w = self.quadrature_state(y)
         reaction = np.stack(
-            (
-                self.a - (w + 1.0) * u + v * u**2,
-                w * u - v * u**2,
-                (self.b - w) / self.ep - w * u,
-            ),
+            (self.a - (w + 1.0) * u + v * u**2, w * u - v * u**2, (self.b - w) / self.ep - w * u),
             axis=-1,
         )
         element_rhs = np.einsum("qi,eq,eqa->eia", self.basis, self.weights, reaction)
@@ -222,9 +218,7 @@ def main(num_threads=1):
                 raise RuntimeError(f"ARKodeEvolve failed with status {status} at t={t}")
             tolerance = 10 * np.finfo(sunrealtype).eps * max(1.0, abs(tout))
             if abs(t - tout) > tolerance:
-                raise RuntimeError(
-                    f"ARKodeEvolve stopped at t={t}, before requested tout={tout}"
-                )
+                raise RuntimeError(f"ARKodeEvolve stopped at t={t}, before requested tout={tout}")
 
             u, v, w = (N_VWL2Norm(y, mask) / np.sqrt(N) for mask in masks)
             print(f"  {t:10.6f}  {u:10.6f}  {v:10.6f}  {w:10.6f}")
@@ -251,10 +245,7 @@ def main(num_threads=1):
         ("Total linear solver setups", ARKodeGetNumLinSolvSetups),
         ("Total number of Jacobian evaluations", ARKodeGetNumJacEvals),
         ("Total number of nonlinear iterations", ARKodeGetNumNonlinSolvIters),
-        (
-            "Total number of nonlinear solver convergence failures",
-            ARKodeGetNumNonlinSolvConvFails,
-        ),
+        ("Total number of nonlinear solver convergence failures", ARKodeGetNumNonlinSolvConvFails),
         ("Total number of error test failures", ARKodeGetNumErrTestFails),
     ):
         status, count = getter(ark.get())
@@ -292,9 +283,7 @@ def test_brusselator_fem_csr_jacobian():
     assert problem.f(0.0, y, rhs, None) == 0
     difference = (forward - N_VGetArrayPointer(rhs)) / (2.0 * step)
     actual = N_VGetArrayPointer(product)
-    np.testing.assert_allclose(
-        actual, difference, rtol=50 * np.sqrt(eps), atol=50 * eps**0.75
-    )
+    np.testing.assert_allclose(actual, difference, rtol=50 * np.sqrt(eps), atol=50 * eps**0.75)
     np.testing.assert_array_equal(actual.reshape((N, 3))[[0, -1]], 0.0)
 
 
