@@ -22,3 +22,8 @@ sundials_add_nvector_benchmark(
   SOURCES test_nvector_performance_cuda.cu
   SUNDIALS_TARGETS sundials_nveccuda
   INSTALL_SUBDIR nvector/cuda)
+
+if(SUNDIALS_SCALAR_TYPE STREQUAL "REAL")
+  sundials_add_nvector_batched(cuda test_nvector_batched_cuda.cu sundials_nveccuda)
+  target_compile_definitions(nvector_cuda_batched PRIVATE NVECTOR_BATCHED_CUDA)
+endif()

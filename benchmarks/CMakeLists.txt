@@ -37,6 +37,10 @@ if(SUNDIALS_ENABLE_MPI)
   add_subdirectory(advection_reaction_3D)
 endif()
 
+if(TARGET sundials_arkode AND TARGET sundials_nvecserial)
+  add_subdirectory(arkstep)
+endif()
+
 # Add the nvector benchmarks
 if(BENCHMARK_NVECTOR)
   add_subdirectory(nvector)
