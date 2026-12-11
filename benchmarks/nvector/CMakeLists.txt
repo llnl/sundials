@@ -17,6 +17,16 @@
 # benchmarks/nvector level CMakeLists.txt for SUNDIALS
 # ---------------------------------------------------------------
 
+function(sundials_add_nvector_batched backend source)
+  set(target nvector_${backend}_batched)
+  add_executable(${target} ${source})
+  sundials_add_platform_definitions(${target})
+  set_target_properties(${target} PROPERTIES FOLDER "Benchmarks")
+  target_link_libraries(${target} PRIVATE ${ARGN})
+  install(TARGETS ${target}
+          DESTINATION "${SUNDIALS_BENCHMARKS_INSTALL_PATH}/nvector/${backend}")
+endfunction()
+
 add_subdirectory(serial)
 
 if(SUNDIALS_ENABLE_NVECTOR_PARALLEL)

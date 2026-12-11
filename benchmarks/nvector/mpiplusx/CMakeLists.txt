@@ -23,3 +23,7 @@ sundials_add_nvector_benchmark(
   SUNDIALS_TARGETS sundials_nvecserial sundials_nvecmpiplusx
   LINK_LIBRARIES MPI::MPI_CXX
   INSTALL_SUBDIR nvector/mpiplusx)
+
+sundials_add_nvector_batched(mpiplusx ../test_nvector_batched.c
+                             sundials_nvecserial sundials_nvecmpiplusx MPI::MPI_C)
+target_compile_definitions(nvector_mpiplusx_batched PRIVATE NVECTOR_BATCHED_MPI)
