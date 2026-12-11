@@ -153,3 +153,54 @@ jobs:
 
     - name: Run KLU example
       run: python examples/arkode/ark_brusselator/python/ark_brusselator1D_klu.py
+
+
+  sundials4py-test-superlumt:
+    name: Test sundials4py with SuperLU_MT
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: true
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install --no-install-recommends -y libblas-dev liblapack-dev
+
+    - name: Install SuperLU_MT
+      run: |
+        git clone --branch v4.0.2 --depth 1 https://github.com/xiaoyeli/superlu_mt.git /tmp/superlu_mt
+        cmake -S /tmp/superlu_mt -B /tmp/superlu_mt/build \
+          -DPLAT=_PTHREAD \
+          -Denable_internal_blaslib=OFF \
+          -Denable_examples=OFF \
+          -Denable_tests=OFF
+        cmake --build /tmp/superlu_mt/build --target superlu_mt_PTHREAD
+
+    - name: Setup Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.14'
+
+    - name: Install build tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install build scikit-build-core nanobind numpy pytest
+
+    - name: Build wheel
+      env:
+        CMAKE_ARGS: "-DSUNDIALS_ENABLE_SUPERLUMT=ON -DSUNDIALS_ENABLE_SUPERLUMT_CHECKS=ON -DSUNDIALS_ENABLE_SUNLINSOL_SUPERLUMT=ON -DSUNDIALS_INDEX_SIZE=32 -DSUPERLUMT_INCLUDE_DIR=/tmp/superlu_mt/SRC -DSUPERLUMT_LIBRARY_DIR=/tmp/superlu_mt/build/SRC -DSUPERLUMT_LIBRARIES=/usr/lib/x86_64-linux-gnu/libblas.so -DSUPERLUMT_THREAD_TYPE=PTHREAD"
+      run: python -m build -o wheelhouse
+
+    - name: Install wheel
+      run: pip install wheelhouse/*.whl --force-reinstall
+
+    - name: Run SuperLU_MT unit tests
+      env:
+        SUNDIALS_REQUIRE_SUPERLUMT: "1"
+      run: python -m pytest bindings/sundials4py/test/test_sunlinearsolver.py -k superlumt
+
+    - name: Run SuperLU_MT example
+      run: python examples/arkode/ark_brusselator/python/ark_brusselator1D_superlumt.py
