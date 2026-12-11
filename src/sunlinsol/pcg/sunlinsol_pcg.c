@@ -481,7 +481,7 @@ int sunLinSolSolve_PCG(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix nul,
     N_VScale(ONE, r, Ap);
     SUNCheckLastErr();
   }
-  SUNCheckCall(N_VDotProdScalar(Ap, Ap, &ApAp));
+  SUNCheckCall(N_VDotProd(Ap, Ap, &ApAp));
   SUNCheckLastErr();
   *res_norm = r0_norm = rho = SUNRsqrt(SUN_REAL(ApAp));
 
@@ -523,7 +523,7 @@ int sunLinSolSolve_PCG(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix nul,
   }
 
   /* Initialize rz to <r,z> */
-  SUNCheckCall(N_VDotProdScalar(z, r, &rz));
+  SUNCheckCall(N_VDotProd(z, r, &rz));
   SUNCheckLastErr();
 
   /* Copy z to p */
@@ -558,7 +558,7 @@ int sunLinSolSolve_PCG(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix nul,
     }
 
     /* Calculate alpha = <r,z> / <Ap,p> */
-    SUNCheckCall(N_VDotProdScalar(p, Ap, &alpha));
+    SUNCheckCall(N_VDotProd(p, Ap, &alpha));
     SUNCheckLastErr();
     alpha = rz / alpha;
 
@@ -589,7 +589,7 @@ int sunLinSolSolve_PCG(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix nul,
       N_VScale(ONE, r, Ap);
       SUNCheckLastErr();
     }
-    SUNCheckCall(N_VDotProdScalar(Ap, Ap, &ApAp));
+    SUNCheckCall(N_VDotProd(Ap, Ap, &ApAp));
     SUNCheckLastErr();
     *res_norm = rho = SUNRsqrt(SUN_REAL(ApAp));
 
@@ -629,7 +629,7 @@ int sunLinSolSolve_PCG(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix nul,
 
     /* update rz */
     rz_old = rz;
-    SUNCheckCall(N_VDotProdScalar(z, r, &rz));
+    SUNCheckCall(N_VDotProd(z, r, &rz));
     SUNCheckLastErr();
 
     /* Calculate beta = <r,z> / <r_old,z_old> */

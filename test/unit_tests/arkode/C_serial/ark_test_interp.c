@@ -68,6 +68,7 @@ int main(int argc, char* argv[])
 {
   /* initial declaration of all variables */
   sunrealtype T0, Tf, lambda, t, t_test, hbase, rtol, atol;
+  sunrealtype dot;
   sunindextype NEQ;
   int flag, nttest, ideg, ih, itest, rtype;
   N_Vector y, ytest, dytest, d2ytest, d3ytest, d4ytest, d5ytest;
@@ -312,12 +313,24 @@ int main(int argc, char* argv[])
                  NV_Ith_S(d5ytest, 1));
 
         /* compute error norms (2-norm per test, max-norm over interval) */
-        yerrs[ih]   = SUNMAX(yerrs[ih], SQRT(N_VDotProd(yerr, yerr)));
-        dyerrs[ih]  = SUNMAX(dyerrs[ih], SQRT(N_VDotProd(dyerr, dyerr)));
-        d2yerrs[ih] = SUNMAX(d2yerrs[ih], SQRT(N_VDotProd(d2yerr, d2yerr)));
-        d3yerrs[ih] = SUNMAX(d3yerrs[ih], SQRT(N_VDotProd(d3yerr, d3yerr)));
-        d4yerrs[ih] = SUNMAX(d4yerrs[ih], SQRT(N_VDotProd(d4yerr, d4yerr)));
-        d5yerrs[ih] = SUNMAX(d5yerrs[ih], SQRT(N_VDotProd(d5yerr, d5yerr)));
+        flag = N_VDotProdReal(yerr, yerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        yerrs[ih] = SUNMAX(yerrs[ih], SQRT(dot));
+        flag = N_VDotProdReal(dyerr, dyerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        dyerrs[ih] = SUNMAX(dyerrs[ih], SQRT(dot));
+        flag = N_VDotProdReal(d2yerr, d2yerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        d2yerrs[ih] = SUNMAX(d2yerrs[ih], SQRT(dot));
+        flag = N_VDotProdReal(d3yerr, d3yerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        d3yerrs[ih] = SUNMAX(d3yerrs[ih], SQRT(dot));
+        flag = N_VDotProdReal(d4yerr, d4yerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        d4yerrs[ih] = SUNMAX(d4yerrs[ih], SQRT(dot));
+        flag = N_VDotProdReal(d5yerr, d5yerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        d5yerrs[ih] = SUNMAX(d5yerrs[ih], SQRT(dot));
 
       } /* end itest loop */
 
@@ -522,9 +535,15 @@ int main(int argc, char* argv[])
                              NV_Ith_S(d2ytest, 1));
 
         /* compute error norms (2-norm per test, max-norm over interval) */
-        yerrs[ih]   = SUNMAX(yerrs[ih], SQRT(N_VDotProd(yerr, yerr)));
-        dyerrs[ih]  = SUNMAX(dyerrs[ih], SQRT(N_VDotProd(dyerr, dyerr)));
-        d2yerrs[ih] = SUNMAX(d2yerrs[ih], SQRT(N_VDotProd(d2yerr, d2yerr)));
+        flag = N_VDotProdReal(yerr, yerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        yerrs[ih] = SUNMAX(yerrs[ih], SQRT(dot));
+        flag = N_VDotProdReal(dyerr, dyerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        dyerrs[ih] = SUNMAX(dyerrs[ih], SQRT(dot));
+        flag = N_VDotProdReal(d2yerr, d2yerr, &dot);
+        if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+        d2yerrs[ih] = SUNMAX(d2yerrs[ih], SQRT(dot));
 
       } /* end itest loop */
 

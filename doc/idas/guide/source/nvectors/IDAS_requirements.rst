@@ -84,7 +84,7 @@ Special cases (numbers match markings in table):
 3. This routine is only used when an iterative or matrix iterative ``SUNLinearSolver`` module is
    supplied to IDAS.
 
-Of the functions listed in :numref:`NVectors.Ops`, :c:func:`N_VDotProd`
+Of the functions listed in :numref:`NVectors.Ops`, :c:func:`N_VDotProdReal`,
 :c:func:`N_VWL2Norm`, :c:func:`N_VL1Norm`, :c:func:`N_VInvTest`, and
 :c:func:`N_VGetCommunicator` are *not* used by IDAS. Therefore a user-supplied
 ``N_Vector`` module for IDAS could omit these functions (although some may be

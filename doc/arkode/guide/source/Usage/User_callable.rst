@@ -3353,8 +3353,9 @@ vectors when supported, see :numref:`SUNLinSol.Iterative.Tolerance`.
                   length i.e., ``nrmfac = sqrt(N_VGetLength(y))`` (*default*).
 
                   :math:`< 0` then the conversion factor is computed using the vector dot
-                  product i.e., ``nrmfac = sqrt(N_VDotProd(v,v))`` where all the entries
-                  of ``v`` are one.
+                  product: declare ``sunrealtype dotprod``, call
+                  ``N_VDotProdReal(v, v, &dotprod)``, check the returned status,
+                  then compute ``nrmfac = sqrt(dotprod)``. All entries of ``v`` are one.
 
    :retval ARK_SUCCESS: the function exited successfully.
    :retval ARK_MEM_NULL: ``arkode_mem`` was ``NULL``.
@@ -3390,8 +3391,9 @@ vectors when supported, see :numref:`SUNLinSol.Iterative.Tolerance`.
                   length i.e., ``nrmfac = sqrt(N_VGetLength(y))`` (*default*).
 
                   :math:`< 0` then the conversion factor is computed using the vector dot
-                  product i.e., ``nrmfac = sqrt(N_VDotProd(v,v))`` where all the entries
-                  of ``v`` are one.
+                  product: declare ``sunrealtype dotprod``, call
+                  ``N_VDotProdReal(v, v, &dotprod)``, check the returned status,
+                  then compute ``nrmfac = sqrt(dotprod)``. All entries of ``v`` are one.
 
    :retval ARK_SUCCESS: the function exited successfully.
    :retval ARK_MEM_NULL: ``arkode_mem`` was ``NULL``.

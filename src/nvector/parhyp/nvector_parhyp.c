@@ -135,14 +135,14 @@ static sunbooleantype nvConstrMaskLocal_ParHyp(N_Vector c, N_Vector x,
 static sunbooleantype nvConstrMask_ParHyp(N_Vector c, N_Vector x, N_Vector m);
 static void nvDestroy_ParHyp(N_Vector v);
 static void nvDiv_ParHyp(N_Vector x, N_Vector y, N_Vector z);
-static sunrealtype nvDotProdLocal_ParHyp(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdLocalReal_ParHyp(N_Vector x, N_Vector y);
 static SUNErrCode nvDotProdMultiAllReduce_ParHyp(int nvec, N_Vector x,
                                                  sunrealtype* sum);
 static SUNErrCode nvDotProdMultiLocal_ParHyp(int nvec, N_Vector x, N_Vector* Y,
                                              sunrealtype* dotprods);
 static SUNErrCode nvDotProdMulti_ParHyp(int nvec, N_Vector x, N_Vector* Y,
                                         sunrealtype* dotprods);
-static sunrealtype nvDotProd_ParHyp(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_ParHyp(N_Vector x, N_Vector y);
 static MPI_Comm nvGetCommunicator_ParHyp(N_Vector v);
 static sunindextype nvGetLength_ParHyp(N_Vector v);
 static N_Vector_ID nvGetVectorID_ParHyp(N_Vector v);
@@ -252,7 +252,7 @@ N_Vector N_VNewEmpty_ParHyp(MPI_Comm comm, sunindextype local_length,
   v->ops->nvabs          = nvAbs_ParHyp;
   v->ops->nvinv          = nvInv_ParHyp;
   v->ops->nvaddconst     = nvAddConst_ParHyp;
-  v->ops->nvdotprod      = nvDotProd_ParHyp;
+  v->ops->nvdotprodreal      = nvDotProdReal_ParHyp;
   v->ops->nvmaxnorm      = nvMaxNorm_ParHyp;
   v->ops->nvwrmsnormmask = nvWrmsNormMask_ParHyp;
   v->ops->nvwrmsnorm     = nvWrmsNorm_ParHyp;
@@ -267,7 +267,7 @@ N_Vector N_VNewEmpty_ParHyp(MPI_Comm comm, sunindextype local_length,
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocal     = nvDotProdLocal_ParHyp;
+  v->ops->nvdotprodlocalreal     = nvDotProdLocalReal_ParHyp;
   v->ops->nvmaxnormlocal     = nvMaxNormLocal_ParHyp;
   v->ops->nvminlocal         = nvMinLocal_ParHyp;
   v->ops->nvl1normlocal      = nvL1NormLocal_ParHyp;
@@ -695,7 +695,7 @@ void nvAddConst_ParHyp(N_Vector x, sunrealtype b, N_Vector z)
   return;
 }
 
-sunrealtype nvDotProdLocal_ParHyp(N_Vector x, N_Vector y)
+sunrealtype nvDotProdLocalReal_ParHyp(N_Vector x, N_Vector y)
 {
   sunindextype i, N;
   sunrealtype sum, *xd, *yd;
@@ -708,7 +708,7 @@ sunrealtype nvDotProdLocal_ParHyp(N_Vector x, N_Vector y)
   return (sum);
 }
 
-sunrealtype nvDotProd_ParHyp(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_ParHyp(N_Vector x, N_Vector y)
 {
   HYPRE_Real gsum;
   HYPRE_ParVectorInnerProd((HYPRE_ParVector)NV_HYPRE_PARVEC_PH(x),
@@ -1112,10 +1112,10 @@ SUNErrCode nvDotProdMulti_ParHyp(int nvec, N_Vector x, N_Vector* Y,
   /* invalid number of vectors */
   if (nvec < 1) { return SUN_ERR_GENERIC; }
 
-  /* should have called N_VDotProd */
+  /* should have called N_VDotProdReal */
   if (nvec == 1)
   {
-    dotprods[0] = nvDotProd_ParHyp(x, Y[0]);
+    dotprods[0] = nvDotProdReal_ParHyp(x, Y[0]);
     return SUN_SUCCESS;
   }
 
@@ -2058,9 +2058,9 @@ void N_VDiv_ParHyp(N_Vector x, N_Vector y, N_Vector z)
   nvDiv_ParHyp(x, y, z);
 }
 
-sunrealtype N_VDotProdLocal_ParHyp(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdLocalReal_ParHyp(N_Vector x, N_Vector y)
 {
-  return nvDotProdLocal_ParHyp(x, y);
+  return nvDotProdLocalReal_ParHyp(x, y);
 }
 
 SUNErrCode N_VDotProdMultiAllReduce_ParHyp(int nvec, N_Vector x, sunrealtype* sum)
@@ -2080,9 +2080,9 @@ SUNErrCode N_VDotProdMulti_ParHyp(int nvec, N_Vector x, N_Vector* Y,
   return nvDotProdMulti_ParHyp(nvec, x, Y, dotprods);
 }
 
-sunrealtype N_VDotProd_ParHyp(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_ParHyp(N_Vector x, N_Vector y)
 {
-  return nvDotProd_ParHyp(x, y);
+  return nvDotProdReal_ParHyp(x, y);
 }
 
 MPI_Comm N_VGetCommunicator_ParHyp(N_Vector v)

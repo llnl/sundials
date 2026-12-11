@@ -51,7 +51,7 @@ SUNErrCode SUNModifiedGS(N_Vector* v, sunscalartype** h, int k, int p,
   sunscalartype new_product, temp;
   sunrealtype new_norm_2, vk_norm;
 
-  SUNCheckCall(N_VDotProdScalar(v[k], v[k], &temp));
+  SUNCheckCall(N_VDotProd(v[k], v[k], &temp));
   vk_norm   = SUNRsqrt(SUN_REAL(temp));
   k_minus_1 = k - 1;
   i0        = SUNMAX(k - p, 0);
@@ -60,14 +60,14 @@ SUNErrCode SUNModifiedGS(N_Vector* v, sunscalartype** h, int k, int p,
 
   for (i = i0; i < k; i++)
   {
-    SUNCheckCall(N_VDotProdScalar(v[i], v[k], &h[i][k_minus_1]));
+    SUNCheckCall(N_VDotProd(v[i], v[k], &h[i][k_minus_1]));
     N_VLinearSum(ONE, v[k], -h[i][k_minus_1], v[i], v[k]);
     SUNCheckLastErr();
   }
 
   /* Compute the norm of the new vector at v[k] */
 
-  SUNCheckCall(N_VDotProdScalar(v[k], v[k], &temp));
+  SUNCheckCall(N_VDotProd(v[k], v[k], &temp));
   *new_vk_norm = SUNRsqrt(SUN_REAL(temp));
 
   /* If the norm of the new vector at v[k] is less than
@@ -83,7 +83,7 @@ SUNErrCode SUNModifiedGS(N_Vector* v, sunscalartype** h, int k, int p,
 
   for (i = i0; i < k; i++)
   {
-    SUNCheckCall(N_VDotProdScalar(v[i], v[k], &new_product));
+    SUNCheckCall(N_VDotProd(v[i], v[k], &new_product));
     temp = FACTOR * h[i][k_minus_1];
     if ((SUN_REAL(temp) + SUN_REAL(new_product) == SUN_REAL(temp)) &&
         (SUN_IMAG(temp) + SUN_IMAG(new_product) == SUN_IMAG(temp)))
@@ -144,7 +144,7 @@ SUNErrCode SUNClassicalGS(N_Vector* v, sunscalartype** h, int k, int p,
 
   /* Compute the norm of the new vector at v[k] */
 
-  SUNCheckCall(N_VDotProdScalar(v[k], v[k], &temp));
+  SUNCheckCall(N_VDotProd(v[k], v[k], &temp));
   *new_vk_norm = SUNRsqrt(SUN_REAL(temp));
 
   /* Reorthogonalize if necessary */
@@ -164,7 +164,7 @@ SUNErrCode SUNClassicalGS(N_Vector* v, sunscalartype** h, int k, int p,
 
     SUNCheckCall(N_VLinearCombination(k + 1, stemp, vtemp, v[k]));
 
-    SUNCheckCall(N_VDotProdScalar(v[k], v[k], &temp));
+    SUNCheckCall(N_VDotProd(v[k], v[k], &temp));
     *new_vk_norm = SUNRsqrt(SUN_REAL(temp));
   }
 
@@ -358,13 +358,13 @@ SUNErrCode SUNQRAdd_MGS(N_Vector* Q, sunscalartype* R, N_Vector df, int m,
 
   for (j = 0; j < m; j++)
   {
-    SUNCheckCall(N_VDotProdScalar(Q[j], qrdata->vtemp, &(R[m * mMax + j])));
+    SUNCheckCall(N_VDotProd(Q[j], qrdata->vtemp, &(R[m * mMax + j])));
     N_VLinearSum(ONE, qrdata->vtemp, -R[m * mMax + j], Q[j], qrdata->vtemp);
     SUNCheckLastErr();
   }
 
   SUNCheckCall(
-    N_VDotProdScalar(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
+    N_VDotProd(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
   R[m * mMax + m] = SUNRsqrt(SUN_REAL(R[m * mMax + m]));
 
   if (R[m * mMax + m] == ZERO)
@@ -431,7 +431,7 @@ SUNErrCode SUNQRAdd_ICWY(N_Vector* Q, sunscalartype* R, N_Vector df, int m,
 
   /* R(k,k) = \| df \| */
   SUNCheckCall(
-    N_VDotProdScalar(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
+    N_VDotProd(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
   R[m * mMax + m] = SUNRsqrt(SUN_REAL(R[m * mMax + m]));
   /* Q(:,k) = df / \| df \| */
   N_VScale((ONE / R[m * mMax + m]), qrdata->vtemp, Q[m]);
@@ -501,7 +501,7 @@ SUNErrCode SUNQRAdd_ICWY_SB(N_Vector* Q, sunscalartype* R, N_Vector df, int m,
 
   /* R(k,k) = \| df \| */
   SUNCheckCall(
-    N_VDotProdScalar(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
+    N_VDotProd(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
   R[m * mMax + m] = SUNRsqrt(SUN_REAL(R[m * mMax + m]));
   /* Q(:,k) = df / \| df \| */
   N_VScale((ONE / R[m * mMax + m]), qrdata->vtemp, Q[m]);
@@ -556,7 +556,7 @@ SUNErrCode SUNQRAdd_CGS2(N_Vector* Q, sunscalartype* R, N_Vector df, int m,
 
   /* R(k,k) = \| df \| */
   SUNCheckCall(
-    N_VDotProdScalar(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
+    N_VDotProd(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
   R[m * mMax + m] = SUNRsqrt(SUN_REAL(R[m * mMax + m]));
   /* Q(:,k) = df / R(k,k) */
   N_VScale((ONE / R[m * mMax + m]), qrdata->vtemp, Q[m]);
@@ -615,7 +615,7 @@ SUNErrCode SUNQRAdd_DCGS2(N_Vector* Q, sunscalartype* R, N_Vector df, int m,
 
   /* R(k,k) = \| df \| */
   SUNCheckCall(
-    N_VDotProdScalar(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
+    N_VDotProd(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
   R[m * mMax + m] = SUNRsqrt(SUN_REAL(R[m * mMax + m]));
   /* Q(:,k) = df / R(k,k) */
   N_VScale((ONE / R[m * mMax + m]), qrdata->vtemp, Q[m]);
@@ -687,7 +687,7 @@ SUNErrCode SUNQRAdd_DCGS2_SB(N_Vector* Q, sunscalartype* R, N_Vector df, int m,
 
   /* R(k,k) = \| df \| */
   SUNCheckCall(
-    N_VDotProdScalar(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
+    N_VDotProd(qrdata->vtemp, qrdata->vtemp, &(R[m * mMax + m])));
   R[m * mMax + m] = SUNRsqrt(SUN_REAL(R[m * mMax + m]));
   /* Q(:,k) = df / R(k,k) */
   N_VScale((ONE / R[m * mMax + m]), qrdata->vtemp, Q[m]);

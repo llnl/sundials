@@ -252,8 +252,8 @@ int main(int argc, char* argv[])
       fails += Test_N_VAbs(X, Z, length, 0);
       fails += Test_N_VInv(X, Z, length, 0);
       fails += Test_N_VAddConst(X, Z, length, 0);
+      fails += Test_N_VDotProdReal(X, Y, length, 0);
       fails += Test_N_VDotProd(X, Y, length, 0);
-      fails += Test_N_VDotProdScalar(X, Y, length, 0);
       fails += Test_N_VMaxNorm(X, length, 0);
       fails += Test_N_VWrmsNorm(X, Y, length, 0);
       fails += Test_N_VWrmsNormMask(X, Y, Z, length, 0);
@@ -358,7 +358,7 @@ int main(int argc, char* argv[])
       /* local reduction operations */
       printf("\nTesting local reduction operations:\n\n");
 
-      fails += Test_N_VDotProdLocal(X, Y, length, 0);
+      fails += Test_N_VDotProdLocalReal(X, Y, length, 0);
       fails += Test_N_VMaxNormLocal(X, length, 0);
       fails += Test_N_VMinLocal(X, length, 0);
       fails += Test_N_VL1NormLocal(X, length, 0);

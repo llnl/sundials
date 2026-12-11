@@ -3,6 +3,39 @@
 
 **Breaking Changes**
 
+The unsuffixed dot product now has the signature
+``SUNErrCode N_VDotProd(N_Vector x, N_Vector y, sunscalartype* result)``;
+the former ``N_VDotProdScalar`` operation now uses this name. The former
+two-argument, direct :c:type:`sunrealtype` return is replaced by
+``SUNErrCode N_VDotProdReal(N_Vector x, N_Vector y, sunrealtype* result)``,
+which stores the real part of the Hermitian inner product in every scalar
+configuration. Likewise, ``N_VDotProdLocalScalar`` becomes :c:func:`N_VDotProdLocal`,
+and the real-valued local operation has the signature
+``SUNErrCode N_VDotProdLocalReal(N_Vector x, N_Vector y, sunrealtype* result)``.
+The same renaming applies to backend
+functions (for example, ``N_VDotProd_Serial`` becomes ``N_VDotProdReal_Serial``
+and ``N_VDotProdScalar_Serial`` becomes ``N_VDotProd_Serial``), and vtable slots:
+the real-returning ``nvdotprod``/``nvdotprodlocal`` become
+``nvdotprodreal``/``nvdotprodlocalreal``, while the status/output-pointer
+``nvdotprodscalar``/``nvdotprodlocalscalar`` become ``nvdotprod``/``nvdotprodlocal``.
+The native real backend functions and ``nvdotprodreal``/``nvdotprodlocalreal``
+slots retain their two-argument, direct :c:type:`sunrealtype` returns. Both generic
+real wrappers return ``SUN_SUCCESS`` after storing the backend result, or
+``SUN_ERR_NOT_IMPLEMENTED`` without modifying the output
+when the corresponding slot is missing, even when error checks are disabled.
+Callers of all four generic APIs must pass an output pointer and check the
+returned status. Arithmetic and operand conjugation are preserved, as are
+scalar-API error propagation and output-sentinel behavior, including ``SUN_ERR_NOT_IMPLEMENTED``
+without changing the output when the complex working-format scalar operation
+is missing. Real working-format vectors retain the exact :c:func:`N_VDotProdReal`
+fallback; the local scalar operation has no generic fallback. These scalar-typed
+APIs remain separate from a future always-complex API. Norm, minimum, and
+maximum reductions are not converted to scalar-typed output-pointer interfaces.
+This generic-real wrapper change does not alter the unsuffixed scalar APIs.
+The Python ``N_VDotProdReal(x, y)`` and ``N_VDotProdLocalReal(x, y)`` adapters
+preserve their two-argument interfaces and Python ``float`` returns, converting
+non-success C status codes to exceptions rather than exposing status/output tuples.
+
 Functions marked with ``SUNDIALS_DEPRECATED_EXPORT_MSG`` or ``[[deprecated]]``
 in prior releases have been removed and along with corresponding
 ``_deprecated.h`` header files.
@@ -29,12 +62,6 @@ call either the relevant :c:type:`sunrealtype` or :c:type:`suncomplextype` funct
 to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
-
-Renamed the unreleased scalar-typed dot-product APIs to ``N_VDotProdScalar``
-and ``N_VDotProdLocalScalar``, including their N_Vector operation slots.
-Their result type remains ``sunscalartype``. Added ``N_VDotProdReal`` and
-``N_VDotProdLocalReal`` as explicit aliases for the existing real-part dot
-products. Arithmetic and fallback behavior are unchanged.
 
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example

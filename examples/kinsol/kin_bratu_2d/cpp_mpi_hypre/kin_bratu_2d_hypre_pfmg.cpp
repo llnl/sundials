@@ -1719,7 +1719,9 @@ static int WriteResOutput(UserData* udata)
 {
   bool outproc = (udata->myid_c == 0);
 
-  sunrealtype res = N_VDotProd(udata->e, udata->e);
+  sunrealtype res;
+  int retval = N_VDotProdReal(udata->e, udata->e, &res);
+  if (check_retval(&retval, "N_VDotProdReal", 1)) { return retval; }
 
   if (outproc)
   {

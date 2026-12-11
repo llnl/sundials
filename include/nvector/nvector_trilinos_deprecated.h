@@ -85,8 +85,8 @@ SUNDIALS_DEPRECATED_EXPORT_MSG(
 void N_VAddConst_Trilinos(N_Vector x, sunrealtype b, N_Vector z);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "use N_VDotProd instead; will be removed in version 8.1.0")
-sunrealtype N_VDotProd_Trilinos(N_Vector x, N_Vector y);
+  "use N_VDotProdReal instead; will be removed in version 8.1.0")
+sunrealtype N_VDotProdReal_Trilinos(N_Vector x, N_Vector y);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
   "use N_VMaxNorm instead; will be removed in version 8.1.0")
@@ -129,8 +129,8 @@ SUNDIALS_DEPRECATED_EXPORT_MSG(
 sunrealtype N_VMinQuotient_Trilinos(N_Vector num, N_Vector denom);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "use N_VDotProdLocal instead; will be removed in version 8.1.0")
-sunrealtype N_VDotProdLocal_Trilinos(N_Vector x, N_Vector y);
+  "use N_VDotProdLocalReal instead; will be removed in version 8.1.0")
+sunrealtype N_VDotProdLocalReal_Trilinos(N_Vector x, N_Vector y);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
   "use N_VMaxNormLocal instead; will be removed in version 8.1.0")

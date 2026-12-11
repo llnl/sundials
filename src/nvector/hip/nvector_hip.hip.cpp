@@ -58,7 +58,7 @@ static void nvDestroy_Hip(N_Vector v);
 static void nvDiv_Hip(N_Vector x, N_Vector y, N_Vector z);
 static SUNErrCode nvDotProdMulti_Hip(int nvec, N_Vector x, N_Vector* Y,
                                      sunrealtype* dotprods);
-static sunrealtype nvDotProd_Hip(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_Hip(N_Vector x, N_Vector y);
 
 static inline sunrealtype* nvGetDeviceArrayPointer_Hip(N_Vector x)
 {
@@ -218,7 +218,7 @@ N_Vector N_VNewEmpty_Hip(SUNContext sunctx)
   v->ops->nvabs          = nvAbs_Hip;
   v->ops->nvinv          = nvInv_Hip;
   v->ops->nvaddconst     = nvAddConst_Hip;
-  v->ops->nvdotprod      = nvDotProd_Hip;
+  v->ops->nvdotprodreal      = nvDotProdReal_Hip;
   v->ops->nvmaxnorm      = nvMaxNorm_Hip;
   v->ops->nvmin          = nvMin_Hip;
   v->ops->nvl1norm       = nvL1Norm_Hip;
@@ -233,7 +233,7 @@ N_Vector N_VNewEmpty_Hip(SUNContext sunctx)
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocal     = nvDotProd_Hip;
+  v->ops->nvdotprodlocalreal     = nvDotProdReal_Hip;
   v->ops->nvmaxnormlocal     = nvMaxNorm_Hip;
   v->ops->nvminlocal         = nvMin_Hip;
   v->ops->nvl1normlocal      = nvL1Norm_Hip;
@@ -934,7 +934,7 @@ void nvAddConst_Hip(N_Vector X, sunrealtype b, N_Vector Z)
   PostKernelLaunch();
 }
 
-sunrealtype nvDotProd_Hip(N_Vector X, N_Vector Y)
+sunrealtype nvDotProdReal_Hip(N_Vector X, N_Vector Y)
 {
   bool atomic;
   size_t grid, block, shMemSize;
@@ -945,7 +945,7 @@ sunrealtype nvDotProd_Hip(N_Vector X, N_Vector Y)
   if (GetKernelParameters(X, true, grid, block, shMemSize, stream, atomic))
   {
     SUNDIALS_DEBUG_PRINT(
-      "ERROR in nvDotProd_Hip: GetKernelParameters returned nonzero\n");
+      "ERROR in nvDotProdReal_Hip: GetKernelParameters returned nonzero\n");
   }
 
   // When using atomic reductions, we only need one output value
@@ -953,7 +953,7 @@ sunrealtype nvDotProd_Hip(N_Vector X, N_Vector Y)
   if (InitializeReductionBuffer(X, gpu_result, buffer_size))
   {
     SUNDIALS_DEBUG_PRINT(
-      "ERROR in nvDotProd_Hip: InitializeReductionBuffer returned nonzero\n");
+      "ERROR in nvDotProdReal_Hip: InitializeReductionBuffer returned nonzero\n");
   }
 
   if (atomic)
@@ -2686,9 +2686,9 @@ SUNErrCode N_VDotProdMulti_Hip(int nvec, N_Vector x, N_Vector* Y,
   return nvDotProdMulti_Hip(nvec, x, Y, dotprods);
 }
 
-sunrealtype N_VDotProd_Hip(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Hip(N_Vector x, N_Vector y)
 {
-  return nvDotProd_Hip(x, y);
+  return nvDotProdReal_Hip(x, y);
 }
 
 sunbooleantype N_VInvTest_Hip(N_Vector x, N_Vector z)

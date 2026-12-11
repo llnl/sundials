@@ -152,9 +152,9 @@ int main(int argc, char* argv[])
   {
     N_Vector suby = N_VGetSubvector_ManyVector(Y, 0);
     SUNErrCode (*saved_dot)(N_Vector, N_Vector, sunscalartype*) =
-      suby->ops->nvdotprodscalar;
+      suby->ops->nvdotprod;
     SUNErrCode (*saved_local)(N_Vector, N_Vector, sunscalartype*) =
-      suby->ops->nvdotprodlocalscalar;
+      suby->ops->nvdotprodlocal;
     SUNErrCode (*saved_multi)(int, N_Vector, N_Vector*, sunscalartype*) =
       X->ops->nvdotprodmulti;
     sunscalartype dot, dots[2];
@@ -166,13 +166,12 @@ int main(int argc, char* argv[])
     N_VConst(TWO, X);
     N_VConst(SUN_RCONST(3.0), Y);
 #endif
-    suby->ops->nvdotprodscalar = NULL;
-    suby->ops->nvdotprodlocalscalar = NULL;
+    suby->ops->nvdotprod = NULL;
+    suby->ops->nvdotprodlocal = NULL;
     for (int local = 0; local < 2; local++)
     {
       dot = -ONE;
-      retval = local ? N_VDotProdLocalScalar(X, Y, &dot) :
-                       N_VDotProdScalar(X, Y, &dot);
+      retval = local ? N_VDotProdLocal(X, Y, &dot) : N_VDotProd(X, Y, &dot);
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
       fails += retval != SUN_ERR_NOT_IMPLEMENTED;
       fails += SUNCompare(dot, -ONE);
@@ -196,8 +195,8 @@ int main(int argc, char* argv[])
     fails += SUNCompare(dots[1], SUN_RCONST(6.0) * length);
 #endif
     X->ops->nvdotprodmulti = saved_multi;
-    suby->ops->nvdotprodscalar = saved_dot;
-    suby->ops->nvdotprodlocalscalar = saved_local;
+    suby->ops->nvdotprod = saved_dot;
+    suby->ops->nvdotprodlocal = saved_local;
   }
 
   /* Standard vector operation tests */
@@ -211,8 +210,8 @@ int main(int argc, char* argv[])
   fails += Test_N_VAbs(X, Z, length, 0);
   fails += Test_N_VInv(X, Z, length, 0);
   fails += Test_N_VAddConst(X, Z, length, 0);
+  fails += Test_N_VDotProdReal(X, Y, length, 0);
   fails += Test_N_VDotProd(X, Y, length, 0);
-  fails += Test_N_VDotProdScalar(X, Y, length, 0);
   fails += Test_N_VMaxNorm(X, length, 0);
   fails += Test_N_VWrmsNorm(X, Y, length, 0);
   fails += Test_N_VWrmsNormMask(X, Y, Z, length, 0);
@@ -288,8 +287,8 @@ int main(int argc, char* argv[])
   /* local reduction operations */
   printf("\nTesting local reduction operations:\n\n");
 
+  fails += Test_N_VDotProdLocalReal(X, Y, length, 0);
   fails += Test_N_VDotProdLocal(X, Y, length, 0);
-  fails += Test_N_VDotProdLocalScalar(X, Y, length, 0);
   fails += Test_N_VMaxNormLocal(X, length, 0);
   fails += Test_N_VMinLocal(X, length, 0);
   fails += Test_N_VL1NormLocal(X, length, 0);

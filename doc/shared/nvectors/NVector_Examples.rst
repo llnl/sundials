@@ -96,7 +96,9 @@ The following is a list of the example functions in ``test_nvector.c``:
 
 ** ``Test_N_VAddConst``: add constant vector: z = c + x
 
-* ``Test_N_VDotProd``: Calculate dot product of two vectors.
+* ``Test_N_VDotProd``: Calculate the scalar-typed Hermitian inner product of two vectors.
+
+* ``Test_N_VDotProdReal``: Calculate the real part of the Hermitian inner product of two vectors.
 
 * ``Test_N_VMaxNorm``: Create vector with known values, find and validate the max norm.
 
@@ -214,7 +216,9 @@ The following is a list of the example functions in ``test_nvector.c``:
 
 * ``Test_N_VLinearCombinationVectorArray``: Case 6c: Z[i] = c[0] X[0][i] + c[1] X[1][i] + c[2] X[2][i]
 
-* ``Test_N_VDotProdLocal``: Calculate MPI task-local portion of the dot product of two vectors.
+* ``Test_N_VDotProdLocal``: Calculate the scalar-typed MPI task-local Hermitian inner product of two vectors.
+
+* ``Test_N_VDotProdLocalReal``: Calculate the real part of the MPI task-local Hermitian inner product of two vectors.
 
 * ``Test_N_VMaxNormLocal``: Create vector with known values, find and validate the MPI task-local portion of the max norm.
 

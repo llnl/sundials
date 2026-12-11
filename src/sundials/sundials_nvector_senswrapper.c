@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_nvector.h>
 #include <sundials/sundials_nvector_senswrapper.h>
 
@@ -62,8 +63,8 @@ N_Vector N_VNewEmpty_SensWrapper(int nvecs, SUNContext sunctx)
   v->ops->nvabs            = N_VAbs_SensWrapper;
   v->ops->nvinv            = N_VInv_SensWrapper;
   v->ops->nvaddconst       = N_VAddConst_SensWrapper;
-  v->ops->nvdotprod        = N_VDotProd_SensWrapper;
-  v->ops->nvdotprodscalar = N_VDotProdScalar_SensWrapper;
+  v->ops->nvdotprodreal        = N_VDotProdReal_SensWrapper;
+  v->ops->nvdotprod = N_VDotProd_SensWrapper;
   v->ops->nvmaxnorm        = N_VMaxNorm_SensWrapper;
   v->ops->nvwrmsnormmask   = N_VWrmsNormMask_SensWrapper;
   v->ops->nvwrmsnorm       = N_VWrmsNorm_SensWrapper;
@@ -182,8 +183,8 @@ N_Vector N_VCloneEmpty_SensWrapper(N_Vector w)
   ops->nvabs            = w->ops->nvabs;
   ops->nvinv            = w->ops->nvinv;
   ops->nvaddconst       = w->ops->nvaddconst;
-  ops->nvdotprod        = w->ops->nvdotprod;
-  ops->nvdotprodscalar = w->ops->nvdotprodscalar;
+  ops->nvdotprodreal        = w->ops->nvdotprodreal;
+  ops->nvdotprod = w->ops->nvdotprod;
   ops->nvmaxnorm        = w->ops->nvmaxnorm;
   ops->nvwrmsnormmask   = w->ops->nvwrmsnormmask;
   ops->nvwrmsnorm       = w->ops->nvwrmsnorm;
@@ -398,22 +399,29 @@ void N_VAddConst_SensWrapper(N_Vector x, sunscalartype b, N_Vector z)
   return;
 }
 
-sunrealtype N_VDotProd_SensWrapper(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_SensWrapper(N_Vector x, N_Vector y)
 {
+  SUNErrCode retval;
   int i;
-  sunrealtype sum;
+  sunrealtype sum, contrib;
 
   sum = ZERO;
 
   for (i = 0; i < NV_NVECS_SW(x); i++)
   {
-    sum += N_VDotProd(NV_VEC_SW(x, i), NV_VEC_SW(y, i));
+    retval = N_VDotProdReal(NV_VEC_SW(x, i), NV_VEC_SW(y, i), &contrib);
+    if (retval != SUN_SUCCESS)
+    {
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, retval, x->sunctx);
+      return ZERO;
+    }
+    sum += contrib;
   }
 
   return (sum);
 }
 
-SUNErrCode N_VDotProdScalar_SensWrapper(N_Vector x, N_Vector y,
+SUNErrCode N_VDotProd_SensWrapper(N_Vector x, N_Vector y,
                                          sunscalartype* sum)
 {
   SUNErrCode retval;
@@ -424,7 +432,7 @@ SUNErrCode N_VDotProdScalar_SensWrapper(N_Vector x, N_Vector y,
 
   for (i = 0; i < NV_NVECS_SW(x); i++)
   {
-    retval = N_VDotProdScalar(NV_VEC_SW(x, i), NV_VEC_SW(y, i), &contrib);
+    retval = N_VDotProd(NV_VEC_SW(x, i), NV_VEC_SW(y, i), &contrib);
     if (retval != SUN_SUCCESS) { return (retval); }
     *sum += contrib;
   }

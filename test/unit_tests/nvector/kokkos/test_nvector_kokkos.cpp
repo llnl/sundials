@@ -69,7 +69,7 @@ static int run_all_tests(N_Vector X, N_Vector Y, N_Vector Z, sunindextype length
   fails += Test_N_VConst(X, length, 0);
   fails += Test_N_VConstrMask(X, Y, Z, length, 0);
   fails += Test_N_VDiv(X, Y, Z, length, 0);
-  fails += Test_N_VDotProd(X, Y, length, 0);
+  fails += Test_N_VDotProdReal(X, Y, length, 0);
   fails += Test_N_VInv(X, Z, length, 0);
   fails += Test_N_VInvTest(X, Z, length, 0);
   fails += Test_N_VL1Norm(X, length, 0);
@@ -98,8 +98,8 @@ static int run_all_tests(N_Vector X, N_Vector Y, N_Vector Z, sunindextype length
 
   printf("\nTesting local reduction operations:\n\n");
 
+  fails += Test_N_VDotProdLocalReal(X, Y, length, 0);
   fails += Test_N_VDotProdLocal(X, Y, length, 0);
-  fails += Test_N_VDotProdLocalScalar(X, Y, length, 0);
   fails += Test_N_VMaxNormLocal(X, length, 0);
   fails += Test_N_VMinLocal(X, length, 0);
   fails += Test_N_VL1NormLocal(X, length, 0);
@@ -194,8 +194,8 @@ int main(int argc, char* argv[])
     fails += Test_N_VConst(X, length, 0);
     fails += Test_N_VConstrMask(X, Y, Z, length, 0);
     fails += Test_N_VDiv(X, Y, Z, length, 0);
+    fails += Test_N_VDotProdReal(X, Y, length, 0);
     fails += Test_N_VDotProd(X, Y, length, 0);
-    fails += Test_N_VDotProdScalar(X, Y, length, 0);
     fails += Test_N_VInv(X, Z, length, 0);
     fails += Test_N_VInvTest(X, Z, length, 0);
     fails += Test_N_VL1Norm(X, length, 0);

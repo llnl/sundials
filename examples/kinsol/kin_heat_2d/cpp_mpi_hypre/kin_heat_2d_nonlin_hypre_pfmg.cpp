@@ -2000,12 +2000,16 @@ static int WriteOutput(N_Vector u, N_Vector f, UserData* udata)
 
   // r = \|G(u) - u\|_2
   N_VLinearSum(ONE, f, -ONE, u, udata->e);
-  sunrealtype res = N_VDotProd(udata->e, udata->e);
+  sunrealtype res;
+  retval = N_VDotProdReal(udata->e, udata->e, &res);
+  if (check_retval(&retval, "N_VDotProdReal", 1)) { return retval; }
 
   // e = \|u_exact - u\|_2
   retval = SolutionError(u, udata->e, udata);
   if (check_retval(&retval, "SolutionError", 1)) { return 1; }
-  sunrealtype err = N_VDotProd(udata->e, udata->e);
+  sunrealtype err;
+  retval = N_VDotProdReal(udata->e, udata->e, &err);
+  if (check_retval(&retval, "N_VDotProdReal", 1)) { return retval; }
 
   if (outproc)
   {

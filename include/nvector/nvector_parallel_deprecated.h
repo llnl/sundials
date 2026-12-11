@@ -106,8 +106,8 @@ SUNDIALS_DEPRECATED_EXPORT_MSG(
 void N_VAddConst_Parallel(N_Vector x, sunscalartype b, N_Vector z);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "use N_VDotProd instead; will be removed in version 8.1.0")
-sunrealtype N_VDotProd_Parallel(N_Vector x, N_Vector y);
+  "use N_VDotProdReal instead; will be removed in version 8.1.0")
+sunrealtype N_VDotProdReal_Parallel(N_Vector x, N_Vector y);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
   "use N_VMaxNorm instead; will be removed in version 8.1.0")
@@ -202,8 +202,8 @@ SUNErrCode N_VLinearCombinationVectorArray_Parallel(int nvec, int nsum,
                                                     N_Vector** X, N_Vector* Z);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "use N_VDotProdLocal instead; will be removed in version 8.1.0")
-sunrealtype N_VDotProdLocal_Parallel(N_Vector x, N_Vector y);
+  "use N_VDotProdLocalReal instead; will be removed in version 8.1.0")
+sunrealtype N_VDotProdLocalReal_Parallel(N_Vector x, N_Vector y);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
   "use N_VMaxNormLocal instead; will be removed in version 8.1.0")

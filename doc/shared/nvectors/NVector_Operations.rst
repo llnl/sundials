@@ -327,36 +327,71 @@ operations below.
       N_VAddConst(x, b, z);
 
 
-.. c:function:: sunrealtype N_VDotProd(N_Vector x, N_Vector y)
+.. c:function:: SUNErrCode N_VDotProdReal(N_Vector x, N_Vector y, sunrealtype* result)
 
-   Returns the real part of the Hermitian inner product of *x* and *y*:
+   Stores the real part of the Hermitian inner product of *x* and *y* in
+   *result* and returns a :c:type:`SUNErrCode`:
 
    .. math::
       d = \operatorname{Re}\left(\sum_{i=0}^{n-1} \overline{x}_i y_i\right).
 
    where :math:`\overline{x}_i` is the complex conjugate of :math:`x_i`
-   when ``sunscalartype`` is complex-valued.
+   when ``sunscalartype`` is complex-valued. The result type is always
+   :c:type:`sunrealtype`, in both real and complex scalar configurations.
+   Implementations provide this explicit-real operation through ``nvdotprodreal``.
+   Backend-suffixed functions (for example, ``N_VDotProdReal_Serial(x, y)``)
+   and this slot still return :c:type:`sunrealtype` directly. The generic wrapper
+   returns ``SUN_SUCCESS`` after storing the backend result in *result*.
+   If the slot is NULL, the generic wrapper has no fallback and returns
+   ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*, regardless of whether
+   error checks are enabled. Check the returned status before using *result*.
 
    Usage:
 
    .. code-block:: c
 
-      d = N_VDotProd(x, y);
+      sunrealtype d;
+      SUNErrCode retval = N_VDotProdReal(x, y, &d);
+      if (retval != SUN_SUCCESS) { return retval; }
 
-.. c:function:: sunrealtype N_VDotProdReal(N_Vector x, N_Vector y)
+   The Python adapter keeps the two-argument ``N_VDotProdReal(x, y)`` interface:
+   it returns a Python ``float`` on success and converts a non-success C status
+   to an exception, rather than returning the status or an output tuple.
 
-   Explicit alias for :c:func:`N_VDotProd`. The return type is real in both
-   real and complex scalar configurations.
-
-.. c:function:: SUNErrCode N_VDotProdScalar(N_Vector x, N_Vector y, sunscalartype* result)
+.. c:function:: SUNErrCode N_VDotProd(N_Vector x, N_Vector y, sunscalartype* result)
 
    Stores the scalar-typed Hermitian inner product in *result* and returns
    a :c:type:`SUNErrCode`. The result is real or complex according to the
    configured :c:type:`sunscalartype`. Implementations provide this operation
-   through ``nvdotprodscalar``. If that slot is NULL, real working-format
-   vectors use the exact :c:func:`N_VDotProd` fallback. Complex working-format
+   through ``nvdotprod``. If that slot is NULL, real working-format
+   vectors use the exact :c:func:`N_VDotProdReal` fallback. Complex working-format
    vectors return ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*.
    This behavior does not depend on whether error checks are enabled.
+
+   .. math::
+      d = \sum_{i=0}^{n-1} \overline{x}_i y_i.
+
+   Conjugation is applied to *x*, as in :c:func:`N_VDotProdReal`. The rename
+   preserves error propagation and leaves the caller's output sentinel unchanged
+   on the unsupported complex fallback path. Check the returned status before
+   using *result*.
+
+   Usage:
+
+   .. code-block:: c
+
+      sunscalartype d;
+      SUNErrCode retval = N_VDotProd(x, y, &d);
+
+   .. note::
+
+      This is a breaking change from the former two-argument, real-returning
+      ``N_VDotProd(x, y)``. Use :c:func:`N_VDotProdReal` with a
+      :c:type:`sunrealtype` output pointer and check its status for a real result;
+      the former ``N_VDotProdScalar`` operation now uses the unsuffixed name.
+      This scalar-typed API is distinct from a future always-complex API.
+      Norm, minimum, and maximum reductions remain real-valued and are not
+      converted to scalar-typed output-pointer interfaces.
 
 
 .. c:function:: sunrealtype N_VMaxNorm(N_Vector x)
@@ -776,33 +811,63 @@ the name, usage of the function, and a description of its mathematical
 operations below.
 
 
-.. c:function:: sunrealtype N_VDotProdLocal(N_Vector x, N_Vector y)
+.. c:function:: SUNErrCode N_VDotProdLocalReal(N_Vector x, N_Vector y, sunrealtype* result)
 
-   This routine computes the real part of the MPI task-local portion of the
-   Hermitian inner product of *x* and *y*:
+   This routine stores the real part of the MPI task-local portion of the
+   Hermitian inner product of *x* and *y* in *result* and returns a
+   :c:type:`SUNErrCode`:
 
    .. math::
       d=\operatorname{Re}\left(\sum_{i=0}^{n_{local}-1} \overline{x}_i y_i\right),
 
    where :math:`n_{local}` corresponds to the number of components in
    the vector on this MPI task (or :math:`n_{local}=n` for MPI-unaware
-   applications).
+   applications). Conjugation is applied to *x*. The result type is always
+   :c:type:`sunrealtype`, in both real and complex scalar configurations.
+   Implementations provide this explicit-real operation through ``nvdotprodlocalreal``.
+   Backend-suffixed functions (for example, ``N_VDotProdLocalReal_Parallel(x, y)``)
+   and this slot still return :c:type:`sunrealtype` directly. The generic wrapper
+   returns ``SUN_SUCCESS`` after storing the backend result in *result*.
+   If the slot is NULL, the generic wrapper has no fallback and returns
+   ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*, regardless of whether
+   error checks are enabled. Check the returned status before using *result*.
 
    Usage:
 
    .. code-block:: c
 
-      d = N_VDotProdLocal(x, y);
+      sunrealtype d;
+      SUNErrCode retval = N_VDotProdLocalReal(x, y, &d);
+      if (retval != SUN_SUCCESS) { return retval; }
 
-.. c:function:: sunrealtype N_VDotProdLocalReal(N_Vector x, N_Vector y)
+   The Python adapter keeps the two-argument ``N_VDotProdLocalReal(x, y)``
+   interface: it returns a Python ``float`` on success and converts a non-success
+   C status to an exception, rather than returning the status or an output tuple.
 
-   Explicit real-part alias for :c:func:`N_VDotProdLocal`.
-
-.. c:function:: SUNErrCode N_VDotProdLocalScalar(N_Vector x, N_Vector y, sunscalartype* result)
+.. c:function:: SUNErrCode N_VDotProdLocal(N_Vector x, N_Vector y, sunscalartype* result)
 
    Stores the scalar-typed MPI task-local Hermitian inner product in *result*
    and returns a :c:type:`SUNErrCode`. The implementation must provide
-   ``nvdotprodlocalscalar``; this operation has no generic fallback.
+   ``nvdotprodlocal``; this operation has no generic fallback. The result is
+   real or complex according to the configured :c:type:`sunscalartype`.
+
+   .. math::
+      d = \sum_{i=0}^{n_{local}-1} \overline{x}_i y_i.
+
+   Conjugation is applied to *x*. Renaming the former ``N_VDotProdLocalScalar``
+   operation preserves its error propagation and output-sentinel behavior.
+   Check the returned status before using *result*.
+
+   Usage:
+
+   .. code-block:: c
+
+      sunscalartype d;
+      SUNErrCode retval = N_VDotProdLocal(x, y, &d);
+
+   For a real result instead of the former two-argument, real-returning local
+   interface, use :c:func:`N_VDotProdLocalReal` with a :c:type:`sunrealtype`
+   output pointer and check its status.
 
 
 .. c:function:: sunrealtype N_VMaxNormLocal(N_Vector x)
@@ -1004,6 +1069,12 @@ communication will be required.
    .. code-block:: c
 
       retval = N_VDotProdMultiLocal(nv, x, Y, d);
+
+   If the fused local operation is unavailable, the generic implementation uses
+   scalar local dot products and returns the first error. It conjugates each
+   vector in *Y*, matching the fused operation. A real-local fallback is permitted
+   only for real working-format vectors; an unsupported complex fallback returns
+   ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *d*.
 
    .. note::
 

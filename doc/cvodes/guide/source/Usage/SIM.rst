@@ -1724,7 +1724,10 @@ scaling, the tolerance is modified as described in
 
        - :math:`> 0` then the provided value is used.
        - :math:`= 0` then the conversion factor is computed using the vector length, i.e., ``nrmfac = sqrt(N_VGetLength(y))`` (*default*).
-       - :math:`< 0` then the conversion factor is computed using the vector dot product, i.e., ``nrmfac = sqrt(N_VDotProd(v,v))`` where all the entries of ``v`` are one.
+       - :math:`< 0` then the conversion factor is computed using the vector dot
+         product: declare ``sunrealtype dotprod``, call
+         ``N_VDotProdReal(v, v, &dotprod)``, check the returned status, then compute
+         ``nrmfac = sqrt(dotprod)``. All entries of ``v`` are one.
 
    **Return value:**
      * ``CV_SUCCESS`` -- The optional value has been successfully set.

@@ -103,7 +103,7 @@ static void nvConst_Sycl(sunrealtype c, N_Vector z);
 static sunbooleantype nvConstrMask_Sycl(N_Vector c, N_Vector x, N_Vector m);
 static void nvDestroy_Sycl(N_Vector v);
 static void nvDiv_Sycl(N_Vector x, N_Vector y, N_Vector z);
-static sunrealtype nvDotProd_Sycl(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_Sycl(N_Vector x, N_Vector y);
 
 static inline sunrealtype* nvGetDeviceArrayPointer_Sycl(N_Vector x)
 {
@@ -227,7 +227,7 @@ N_Vector N_VNewEmpty_Sycl(SUNContext sunctx)
   v->ops->nvabs          = nvAbs_Sycl;
   v->ops->nvinv          = nvInv_Sycl;
   v->ops->nvaddconst     = nvAddConst_Sycl;
-  v->ops->nvdotprod      = nvDotProd_Sycl;
+  v->ops->nvdotprodreal      = nvDotProdReal_Sycl;
   v->ops->nvmaxnorm      = nvMaxNorm_Sycl;
   v->ops->nvmin          = nvMin_Sycl;
   v->ops->nvl1norm       = nvL1Norm_Sycl;
@@ -244,7 +244,7 @@ N_Vector N_VNewEmpty_Sycl(SUNContext sunctx)
   /* local reduction operations */
   v->ops->nvwsqrsumlocal     = nvWSqrSumLocal_Sycl;
   v->ops->nvwsqrsummasklocal = nvWSqrSumMaskLocal_Sycl;
-  v->ops->nvdotprodlocal     = nvDotProd_Sycl;
+  v->ops->nvdotprodlocalreal     = nvDotProdReal_Sycl;
   v->ops->nvmaxnormlocal     = nvMaxNorm_Sycl;
   v->ops->nvminlocal         = nvMin_Sycl;
   v->ops->nvl1normlocal      = nvL1Norm_Sycl;
@@ -1097,7 +1097,7 @@ void nvAddConst_Sycl(N_Vector x, sunrealtype b, N_Vector z)
     GRID_STRIDE_XLOOP(item, i, N) { zdata[i] = xdata[i] + b; });
 }
 
-sunrealtype nvDotProd_Sycl(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_Sycl(N_Vector x, N_Vector y)
 {
   const sunindextype N     = NVEC_SYCL_LENGTH(x);
   const sunrealtype* xdata = NVEC_SYCL_DDATAp(x);
@@ -1108,13 +1108,13 @@ sunrealtype nvDotProd_Sycl(N_Vector x, N_Vector y)
   if (InitializeReductionBuffer(x, ZERO))
   {
     SUNDIALS_DEBUG_PRINT(
-      "ERROR in nvDotProd_Sycl: InitializeReductionBuffer returned nonzero\n");
+      "ERROR in nvDotProdReal_Sycl: InitializeReductionBuffer returned nonzero\n");
   }
 
   if (GetKernelParameters(x, SUNTRUE, nthreads_total, nthreads_per_block))
   {
     SUNDIALS_DEBUG_PRINT(
-      "ERROR in nvDotProd_Sycl: GetKernelParameters returned nonzero\n");
+      "ERROR in nvDotProdReal_Sycl: GetKernelParameters returned nonzero\n");
   }
 
   /* Shortcut to the reduction buffer */
@@ -1126,7 +1126,7 @@ sunrealtype nvDotProd_Sycl(N_Vector x, N_Vector y)
 
   if (CopyReductionBufferFromDevice(x))
   {
-    SUNDIALS_DEBUG_PRINT("ERROR in nvDotProd_Sycl: "
+    SUNDIALS_DEBUG_PRINT("ERROR in nvDotProdReal_Sycl: "
                          "CopyReductionBufferFromDevice returned nonzero\n");
   }
 
@@ -2561,9 +2561,9 @@ void N_VDestroy_Sycl(N_Vector v) { nvDestroy_Sycl(v); }
 
 void N_VDiv_Sycl(N_Vector x, N_Vector y, N_Vector z) { nvDiv_Sycl(x, y, z); }
 
-sunrealtype N_VDotProd_Sycl(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Sycl(N_Vector x, N_Vector y)
 {
-  return nvDotProd_Sycl(x, y);
+  return nvDotProdReal_Sycl(x, y);
 }
 
 sunbooleantype N_VInvTest_Sycl(N_Vector x, N_Vector z)

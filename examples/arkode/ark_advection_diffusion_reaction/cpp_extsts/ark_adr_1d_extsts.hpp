@@ -414,7 +414,10 @@ static int WriteOutput(sunrealtype t, N_Vector y, UserData& udata,
   if (uopts.output)
   {
     // Compute rms norm of the state
-    sunrealtype urms = sqrt(N_VDotProd(y, y) / udata.nx);
+    sunrealtype dotprod;
+    int flag = N_VDotProdReal(y, y, &dotprod);
+    if (check_flag(flag, "N_VDotProdReal")) { return flag; }
+    sunrealtype urms = sqrt(dotprod / udata.nx);
     cout << setw(22) << t << setw(25) << urms << endl;
 
     // Write solution to disk

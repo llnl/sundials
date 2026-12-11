@@ -114,7 +114,7 @@ descriptions of these modules in :numref:`SUNLinSol` for
 additional detail on their NVECTOR requirements.
 
 The vector functions listed in :numref:`NVectors.Ops` that are *not* used by
-CVODE are: :c:func:`N_VWL2Norm`, :c:func:`N_VDotProd`, :c:func:`N_VL1Norm`,
+CVODE are: :c:func:`N_VWL2Norm`, :c:func:`N_VDotProdReal`, :c:func:`N_VL1Norm`,
 :c:func:`N_VWrmsNormMask`, and :c:func:`N_VGetCommunicator`. Therefore, a
 user-supplied NVECTOR module for CVODE could omit these functions (although
 some may be needed by SUNNONLINSOL or SUNLINSOL modules). The functions

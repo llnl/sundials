@@ -106,7 +106,7 @@ static int arkRelaxResidualJacobian(sunrealtype relax_param,
 
   /* Compute relaxation residual Jacobian */
   sunscalartype dot = ZERO;
-  SUNErrCode err    = N_VDotProdScalar(delta_y, J_relax, &dot);
+  SUNErrCode err    = N_VDotProd(delta_y, J_relax, &dot);
   if (err)
   {
     arkProcessError(ark_mem, ARK_VECTOROP_ERR, __LINE__, __func__, __FILE__,
@@ -422,11 +422,11 @@ int ARKodeSetRelaxFn(void* arkode_mem, ARKRelaxFn rfn, ARKRelaxJacFn rjac)
   }
   ark_mem = (ARKodeMem)arkode_mem;
 
-  /* Ensure that the current N_Vector supports N_VDotProd */
-  if (ark_mem->tempv1->ops->nvdotprod == NULL)
+  /* Ensure that the current N_Vector supports N_VDotProdReal */
+  if (ark_mem->tempv1->ops->nvdotprodreal == NULL)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    "N_VDotProd unimplemented (required for relaxation)");
+                    "N_VDotProdReal unimplemented (required for relaxation)");
     return (ARK_ILL_INPUT);
   }
 

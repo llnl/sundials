@@ -55,9 +55,8 @@ Thus, in user code, SUNDIALS core API functions can be checked for errors in one
   sunerr = N_VLinearCombination(...);
   if (sunerr) {  /* an error occurred, do something */ }
 
-  // Another function that does not return a SUNErrCode.
-  dotprod = N_VDotProd(...);
-  SUNContext_GetLastError(sunctx);
+  // The generic real dot product also returns a SUNErrCode.
+  sunerr = N_VDotProdReal(v, v, &dotprod);
   if (sunerr) {
    /* an error occurred, do something */
   } else {

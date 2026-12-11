@@ -166,8 +166,8 @@ int main(int argc, char* argv[])
   fails += Test_N_VAbs(X, Z, local_length, myRank);
   fails += Test_N_VInv(X, Z, local_length, myRank);
   fails += Test_N_VAddConst(X, Z, local_length, myRank);
+  fails += Test_N_VDotProdReal(X, Y, local_length, myRank);
   fails += Test_N_VDotProd(X, Y, local_length, myRank);
-  fails += Test_N_VDotProdScalar(X, Y, local_length, myRank);
   fails += Test_N_VMaxNorm(X, local_length, myRank);
   fails += Test_N_VWrmsNorm(X, Y, local_length, myRank);
   fails += Test_N_VWrmsNormMask(X, Y, Z, local_length, myRank);
@@ -182,7 +182,7 @@ int main(int argc, char* argv[])
   /* local reduction operations */
   if (myRank == 0) { printf("\nTesting local reduction operations:\n\n"); }
 
-  fails += Test_N_VDotProdLocal(X, Y, local_length, myRank);
+  fails += Test_N_VDotProdLocalReal(X, Y, local_length, myRank);
   fails += Test_N_VMaxNormLocal(X, local_length, myRank);
   fails += Test_N_VMinLocal(X, local_length, myRank);
   fails += Test_N_VL1NormLocal(X, local_length, myRank);

@@ -42,7 +42,7 @@
 #define ONEPT5 SUN_RCONST(1.5)
 
 /* Functions attached to the N_Vector */
-static SUNErrCode nvDotProdScalar_OpenMP(N_Vector x, N_Vector y,
+static SUNErrCode nvDotProd_OpenMP(N_Vector x, N_Vector y,
                                           sunscalartype* result);
 static void nvAbs_OpenMP(N_Vector x, N_Vector z);
 static void nvAddConst_OpenMP(N_Vector x, sunscalartype b, N_Vector z);
@@ -60,7 +60,7 @@ static void nvDestroy_OpenMP(N_Vector v);
 static void nvDiv_OpenMP(N_Vector x, N_Vector y, N_Vector z);
 static SUNErrCode nvDotProdMulti_OpenMP(int nvec, N_Vector x, N_Vector* Y,
                                         sunscalartype* dotprods);
-static sunrealtype nvDotProd_OpenMP(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_OpenMP(N_Vector x, N_Vector y);
 static sunscalartype* nvGetArrayPointer_OpenMP(N_Vector v);
 static sunindextype nvGetLength_OpenMP(N_Vector v);
 static N_Vector_ID nvGetVectorID_OpenMP(N_Vector v);
@@ -194,8 +194,8 @@ N_Vector N_VNewEmpty_OpenMP(sunindextype length, int num_threads,
   v->ops->nvabs            = nvAbs_OpenMP;
   v->ops->nvinv            = nvInv_OpenMP;
   v->ops->nvaddconst       = nvAddConst_OpenMP;
-  v->ops->nvdotprod        = nvDotProd_OpenMP;
-  v->ops->nvdotprodscalar = nvDotProdScalar_OpenMP;
+  v->ops->nvdotprodreal        = nvDotProdReal_OpenMP;
+  v->ops->nvdotprod = nvDotProd_OpenMP;
   v->ops->nvmaxnorm        = nvMaxNorm_OpenMP;
   v->ops->nvwrmsnormmask   = nvWrmsNormMask_OpenMP;
   v->ops->nvwrmsnorm       = nvWrmsNorm_OpenMP;
@@ -210,8 +210,8 @@ N_Vector N_VNewEmpty_OpenMP(sunindextype length, int num_threads,
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction kernels */
-  v->ops->nvdotprodlocal        = nvDotProd_OpenMP;
-  v->ops->nvdotprodlocalscalar = nvDotProdScalar_OpenMP;
+  v->ops->nvdotprodlocalreal        = nvDotProdReal_OpenMP;
+  v->ops->nvdotprodlocal = nvDotProd_OpenMP;
   v->ops->nvmaxnormlocal        = nvMaxNorm_OpenMP;
   v->ops->nvminlocal            = nvMin_OpenMP;
   v->ops->nvl1normlocal         = nvL1Norm_OpenMP;
@@ -754,7 +754,7 @@ void nvAddConst_OpenMP(N_Vector x, sunscalartype b, N_Vector z)
  * Computes the dot product of two vectors, a = sum(x[i]*y[i])
  */
 
-sunrealtype nvDotProd_OpenMP(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_OpenMP(N_Vector x, N_Vector y)
 {
   sunindextype i, N;
   sunscalartype sum, *xd, *yd;
@@ -778,7 +778,7 @@ sunrealtype nvDotProd_OpenMP(N_Vector x, N_Vector y)
  * Computes the scalar dot product of two vectors, a = sum(conj(x[i])*y[i])
  */
 
-SUNErrCode nvDotProdScalar_OpenMP(N_Vector x, N_Vector y, sunscalartype* result)
+SUNErrCode nvDotProd_OpenMP(N_Vector x, N_Vector y, sunscalartype* result)
 {
   sunindextype i, N;
   sunscalartype sum, *xd, *yd;
@@ -1335,10 +1335,10 @@ SUNErrCode nvDotProdMulti_OpenMP(int nvec, N_Vector x, N_Vector* Y,
   /* invalid number of vectors */
   SUNAssert(nvec >= 1, SUN_ERR_ARG_OUTOFRANGE);
 
-  /* should have called N_VDotProd */
+  /* should have called N_VDotProdReal */
   if (nvec == 1)
   {
-    SUNCheckCall(nvDotProdScalar_OpenMP(x, Y[0], &dotprods[0]));
+    SUNCheckCall(nvDotProd_OpenMP(x, Y[0], &dotprods[0]));
     SUNCheckLastErr();
     return SUN_SUCCESS;
   }
@@ -2711,9 +2711,9 @@ SUNErrCode N_VDotProdMulti_OpenMP(int nvec, N_Vector x, N_Vector* Y,
   return nvDotProdMulti_OpenMP(nvec, x, Y, dotprods);
 }
 
-sunrealtype N_VDotProd_OpenMP(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_OpenMP(N_Vector x, N_Vector y)
 {
-  return nvDotProd_OpenMP(x, y);
+  return nvDotProdReal_OpenMP(x, y);
 }
 
 sunscalartype* N_VGetArrayPointer_OpenMP(N_Vector v)

@@ -2478,7 +2478,10 @@ static int WriteOutput(sunrealtype t, N_Vector u, UserData* udata)
     }
 
     // Compute rms norm of the state
-    sunrealtype urms = sqrt(N_VDotProd(u, u) / udata->nx / udata->ny);
+    sunrealtype dotprod;
+    flag = N_VDotProdReal(u, u, &dotprod);
+    if (check_flag(&flag, "N_VDotProdReal", 1)) { return flag; }
+    sunrealtype urms = sqrt(dotprod / udata->nx / udata->ny);
 
     // Output current status
     if (outproc)

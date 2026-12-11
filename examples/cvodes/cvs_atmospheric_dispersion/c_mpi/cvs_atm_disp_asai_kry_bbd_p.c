@@ -944,7 +944,10 @@ static int fQ(sunrealtype t, N_Vector y, N_Vector qdot, void* user_data)
 
   dqdata = N_VGetArrayPointer(qdot);
 
-  dqdata[0] = N_VDotProd(y, y);
+  sunrealtype dotprod;
+  SUNErrCode retval = N_VDotProdReal(y, y, &dotprod);
+  if (retval != SUN_SUCCESS) { return (retval); }
+  dqdata[0] = dotprod;
   dqdata[0] *= SUN_RCONST(0.5) * (d->dOmega);
 
   return (0);

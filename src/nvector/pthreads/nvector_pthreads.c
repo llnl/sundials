@@ -58,7 +58,7 @@ static void nvDestroy_Pthreads(N_Vector v);
 static void nvDiv_Pthreads(N_Vector x, N_Vector y, N_Vector z);
 static SUNErrCode nvDotProdMulti_Pthreads(int nvec, N_Vector x, N_Vector* Y,
                                           sunrealtype* dotprods);
-static sunrealtype nvDotProd_Pthreads(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_Pthreads(N_Vector x, N_Vector y);
 static sunscalartype* nvGetArrayPointer_Pthreads(N_Vector v);
 static sunindextype nvGetLength_Pthreads(N_Vector v);
 static N_Vector_ID nvGetVectorID_Pthreads(N_Vector v);
@@ -265,7 +265,7 @@ N_Vector N_VNewEmpty_Pthreads(sunindextype length, int num_threads,
   v->ops->nvabs          = nvAbs_Pthreads;
   v->ops->nvinv          = nvInv_Pthreads;
   v->ops->nvaddconst     = nvAddConst_Pthreads;
-  v->ops->nvdotprod      = nvDotProd_Pthreads;
+  v->ops->nvdotprodreal      = nvDotProdReal_Pthreads;
   v->ops->nvmaxnorm      = nvMaxNorm_Pthreads;
   v->ops->nvwrmsnormmask = nvWrmsNormMask_Pthreads;
   v->ops->nvwrmsnorm     = nvWrmsNorm_Pthreads;
@@ -280,7 +280,7 @@ N_Vector N_VNewEmpty_Pthreads(sunindextype length, int num_threads,
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocal     = nvDotProd_Pthreads;
+  v->ops->nvdotprodlocalreal     = nvDotProdReal_Pthreads;
   v->ops->nvmaxnormlocal     = nvMaxNorm_Pthreads;
   v->ops->nvminlocal         = nvMin_Pthreads;
   v->ops->nvl1normlocal      = nvL1Norm_Pthreads;
@@ -1295,7 +1295,7 @@ static void* nvAddConstPt(void* thread_data)
  * Computes the dot product of two vectors, a = sum(x[i]*y[i])
  */
 
-sunrealtype nvDotProd_Pthreads(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_Pthreads(N_Vector x, N_Vector y)
 {
   SUNFunctionBegin(x->sunctx);
 
@@ -1353,7 +1353,7 @@ sunrealtype nvDotProd_Pthreads(N_Vector x, N_Vector y)
 }
 
 /* ----------------------------------------------------------------------------
- * Pthread companion function to N_VDotProd
+ * Pthread companion function to N_VDotProdReal
  */
 
 static void* nvDotProdPt(void* thread_data)
@@ -2673,10 +2673,10 @@ SUNErrCode nvDotProdMulti_Pthreads(int nvec, N_Vector x, N_Vector* Y,
   /* invalid number of vectors */
   SUNAssert(nvec >= 1, SUN_ERR_ARG_OUTOFRANGE);
 
-  /* should have called N_VDotProd */
+  /* should have called N_VDotProdReal */
   if (nvec == 1)
   {
-    dotprods[0] = nvDotProd_Pthreads(x, Y[0]);
+    dotprods[0] = nvDotProdReal_Pthreads(x, Y[0]);
     SUNCheckLastErr();
     return SUN_SUCCESS;
   }
@@ -5606,9 +5606,9 @@ SUNErrCode N_VDotProdMulti_Pthreads(int nvec, N_Vector x, N_Vector* Y,
   return nvDotProdMulti_Pthreads(nvec, x, Y, dotprods);
 }
 
-sunrealtype N_VDotProd_Pthreads(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Pthreads(N_Vector x, N_Vector y)
 {
-  return nvDotProd_Pthreads(x, y);
+  return nvDotProdReal_Pthreads(x, y);
 }
 
 sunscalartype* N_VGetArrayPointer_Pthreads(N_Vector v)

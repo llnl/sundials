@@ -89,7 +89,7 @@ int KINSetLinearSolver(void* kinmem, SUNLinearSolver LS, SUNMatrix A)
 
   /* check for required vector operations for KINLS interface */
   if ((kin_mem->kin_vtemp1->ops->nvconst == NULL) ||
-      (kin_mem->kin_vtemp1->ops->nvdotprod == NULL))
+      (kin_mem->kin_vtemp1->ops->nvdotprodreal == NULL))
   {
     KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
                     MSG_LS_BAD_NVECTOR);
@@ -919,7 +919,7 @@ int kinLsDQJtimes(N_Vector v, N_Vector Jv, N_Vector u,
   if (retval != KIN_SUCCESS) { return (retval); }
 
   /* ensure that NVector supplies requisite routines */
-  if ((v->ops->nvprod == NULL) || (v->ops->nvdotprod == NULL) ||
+  if ((v->ops->nvprod == NULL) || (v->ops->nvdotprodreal == NULL) ||
       (v->ops->nvl1norm == NULL) || (v->ops->nvlinearsum == NULL))
   {
     KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -934,12 +934,12 @@ int kinLsDQJtimes(N_Vector v, N_Vector Jv, N_Vector u,
   N_VProd(u, kin_mem->kin_uscale, Jv);
 
   /* compute dot product (Du*u).(Du*v) */
-  retval = N_VDotProdScalar(Jv, kin_mem->kin_vtemp1, &sutsv);
+  retval = N_VDotProd(Jv, kin_mem->kin_vtemp1, &sutsv);
   if (retval) { return KIN_VECTOROP_ERR; }
 
   /* compute dot product (Du*v).(Du*v) */
   sunscalartype dot = ZERO;
-  retval = N_VDotProdScalar(kin_mem->kin_vtemp1, kin_mem->kin_vtemp1, &dot);
+  retval = N_VDotProd(kin_mem->kin_vtemp1, kin_mem->kin_vtemp1, &dot);
   if (retval) { return KIN_VECTOROP_ERR; }
   vtv = SUN_REAL(dot);
 
@@ -1301,7 +1301,12 @@ int kinLsSolve(KINMem kin_mem, N_Vector xx, N_Vector bb, sunrealtype* sJpnorm,
     {
       N_VProd(bb, kin_mem->kin_fscale, bb);
       N_VProd(bb, kin_mem->kin_fscale, bb);
-      *sFdotJp = N_VDotProd(kin_mem->kin_fval, bb);
+      retval = N_VDotProdReal(kin_mem->kin_fval, bb, sFdotJp);
+      if (retval != SUN_SUCCESS)
+      {
+        kinls_mem->last_flag = retval;
+        return (retval);
+      }
     }
   }
 

@@ -63,8 +63,8 @@ static sunbooleantype nvConstrMaskLocal_Trilinos(N_Vector c, N_Vector x,
 static sunbooleantype nvConstrMask_Trilinos(N_Vector c, N_Vector x, N_Vector m);
 static void nvDestroy_Trilinos(N_Vector v);
 static void nvDiv_Trilinos(N_Vector x, N_Vector y, N_Vector z);
-static sunrealtype nvDotProdLocal_Trilinos(N_Vector x, N_Vector y);
-static sunrealtype nvDotProd_Trilinos(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdLocalReal_Trilinos(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_Trilinos(N_Vector x, N_Vector y);
 static SUNComm nvGetCommunicator_Trilinos(N_Vector v);
 static sunindextype nvGetLength_Trilinos(N_Vector v);
 static N_Vector_ID nvGetVectorID_Trilinos(N_Vector v);
@@ -139,7 +139,7 @@ N_Vector N_VNewEmpty_Trilinos(SUNContext sunctx)
   v->ops->nvabs          = nvAbs_Trilinos;
   v->ops->nvinv          = nvInv_Trilinos;
   v->ops->nvaddconst     = nvAddConst_Trilinos;
-  v->ops->nvdotprod      = nvDotProd_Trilinos;
+  v->ops->nvdotprodreal      = nvDotProdReal_Trilinos;
   v->ops->nvmaxnorm      = nvMaxNorm_Trilinos;
   v->ops->nvwrmsnorm     = nvWrmsNorm_Trilinos;
   v->ops->nvwrmsnormmask = nvWrmsNormMask_Trilinos;
@@ -154,7 +154,7 @@ N_Vector N_VNewEmpty_Trilinos(SUNContext sunctx)
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocal     = nvDotProdLocal_Trilinos;
+  v->ops->nvdotprodlocalreal     = nvDotProdLocalReal_Trilinos;
   v->ops->nvmaxnormlocal     = nvMaxNormLocal_Trilinos;
   v->ops->nvminlocal         = nvMinLocal_Trilinos;
   v->ops->nvl1normlocal      = nvL1NormLocal_Trilinos;
@@ -390,7 +390,7 @@ void nvAddConst_Trilinos(N_Vector x, sunrealtype b, N_Vector z)
 /*
  * Scalar product of vectors x and y
  */
-sunrealtype nvDotProd_Trilinos(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_Trilinos(N_Vector x, N_Vector y)
 {
   Teuchos::RCP<const vector_type> xv = N_VGetVector_Trilinos(x);
   Teuchos::RCP<const vector_type> yv = N_VGetVector_Trilinos(y);
@@ -511,7 +511,7 @@ sunrealtype nvMinQuotient_Trilinos(N_Vector num, N_Vector denom)
 /*
  * MPI task-local dot product
  */
-sunrealtype nvDotProdLocal_Trilinos(N_Vector x, N_Vector y)
+sunrealtype nvDotProdLocalReal_Trilinos(N_Vector x, N_Vector y)
 {
   Teuchos::RCP<const vector_type> xv = N_VGetVector_Trilinos(x);
   Teuchos::RCP<const vector_type> yv = N_VGetVector_Trilinos(y);
@@ -646,14 +646,14 @@ void N_VDiv_Trilinos(N_Vector x, N_Vector y, N_Vector z)
   nvDiv_Trilinos(x, y, z);
 }
 
-sunrealtype N_VDotProdLocal_Trilinos(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdLocalReal_Trilinos(N_Vector x, N_Vector y)
 {
-  return nvDotProdLocal_Trilinos(x, y);
+  return nvDotProdLocalReal_Trilinos(x, y);
 }
 
-sunrealtype N_VDotProd_Trilinos(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Trilinos(N_Vector x, N_Vector y)
 {
-  return nvDotProd_Trilinos(x, y);
+  return nvDotProdReal_Trilinos(x, y);
 }
 
 SUNComm N_VGetCommunicator_Trilinos(N_Vector v)

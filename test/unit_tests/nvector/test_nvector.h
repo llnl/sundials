@@ -97,8 +97,8 @@ int Test_N_VScale(N_Vector X, N_Vector Z, sunindextype local_length, int myid);
 int Test_N_VAbs(N_Vector X, N_Vector Z, sunindextype local_length, int myid);
 int Test_N_VInv(N_Vector X, N_Vector Z, sunindextype local_length, int myid);
 int Test_N_VAddConst(N_Vector X, N_Vector Z, sunindextype local_length, int myid);
+int Test_N_VDotProdReal(N_Vector X, N_Vector Y, sunindextype local_length, int myid);
 int Test_N_VDotProd(N_Vector X, N_Vector Y, sunindextype local_length, int myid);
-int Test_N_VDotProdScalar(N_Vector X, N_Vector Y, sunindextype local_length, int myid);
 int Test_N_VMaxNorm(N_Vector X, sunindextype local_length, int myid);
 int Test_N_VWrmsNorm(N_Vector X, N_Vector W, sunindextype local_length, int myid);
 int Test_N_VWrmsNormMask(N_Vector X, N_Vector W, N_Vector ID,
@@ -131,10 +131,10 @@ int Test_N_VLinearCombinationVectorArray(N_Vector X, sunindextype local_length,
                                          int myid);
 
 /* Local reduction operation tests */
+int Test_N_VDotProdLocalReal(N_Vector X, N_Vector Y, sunindextype local_length,
+                           int myid);
 int Test_N_VDotProdLocal(N_Vector X, N_Vector Y, sunindextype local_length,
-                         int myid);
-int Test_N_VDotProdLocalScalar(N_Vector X, N_Vector Y,
-                                sunindextype local_length, int myid);
+                       int myid);
 int Test_N_VMaxNormLocal(N_Vector X, sunindextype local_length, int myid);
 int Test_N_VMinLocal(N_Vector X, sunindextype local_length, int myid);
 int Test_N_VL1NormLocal(N_Vector X, sunindextype local_length, int myid);

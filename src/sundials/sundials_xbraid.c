@@ -179,12 +179,16 @@ int SUNBraidVector_Sum(SUNDIALS_MAYBE_UNUSED braid_App app, braid_Real alpha,
 int SUNBraidVector_SpatialNorm(SUNDIALS_MAYBE_UNUSED braid_App app,
                                braid_Vector u, braid_Real* norm_ptr)
 {
+  sunrealtype dotprod;
+  int flag;
   /* Check for valid wrapper */
   if (u == NULL) { return SUNBRAID_ILLINPUT; }
   if (u->y == NULL) { return SUNBRAID_MEMFAIL; }
 
   /* Compute L2 norm */
-  *norm_ptr = SUNRsqrt(N_VDotProd(u->y, u->y));
+  flag = N_VDotProdReal(u->y, u->y, &dotprod);
+  if (flag != SUN_SUCCESS) { return flag; }
+  *norm_ptr = SUNRsqrt(dotprod);
 
   return SUNBRAID_SUCCESS;
 }

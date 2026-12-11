@@ -180,12 +180,17 @@ int main(void)
   sunrealtype tret = T0;
   printf("        t      ||u||_rms\n");
   printf("   ----------------------\n");
-  printf("  %10.6" FSYM "  %10.6f\n", tret, sqrt(N_VDotProd(y, y) / udata.N));
+  sunrealtype dotprod;
+  flag = N_VDotProdReal(y, y, &dotprod);
+  if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+  printf("  %10.6" FSYM "  %10.6f\n", tret, sqrt(dotprod / udata.N));
   while (tret < Tf)
   {
     flag = ARKodeEvolve(arkode_mem, Tf, y, &tret, ARK_ONE_STEP);
     if (check_flag(&flag, "ARKodeEvolve", 1)) { return 1; }
-    printf("  %10.6" FSYM "  %10.6f\n", tret, sqrt(N_VDotProd(y, y) / udata.N));
+    flag = N_VDotProdReal(y, y, &dotprod);
+    if (check_flag(&flag, "N_VDotProdReal", 1)) { return 1; }
+    printf("  %10.6" FSYM "  %10.6f\n", tret, sqrt(dotprod / udata.N));
   }
   printf("   ----------------------\n");
 

@@ -41,7 +41,9 @@ contains
     implicit none
 
     integer(kind=myindextype) :: ival                   ! integer work value
+    integer(c_int)            :: ierr                   ! dot product status
     real(c_double)            :: rval                   ! real work value
+    real(c_double)            :: dotval                 ! real dot product output
     real(c_double)            :: x1data(N1), x2data(N2) ! vector data array
     real(c_double), pointer   :: xptr(:)                ! pointer to vector data array
     real(c_double)            :: nvarr(nv)              ! array of nv constants to go with vector array
@@ -83,7 +85,14 @@ contains
     call FN_VAbs(x, y)
     call FN_VInv(x, z)
     call FN_VAddConst(x, ONE, z)
-    rval = FN_VDotProdLocal(x, y)
+    ret = 0
+    dotval = -ONE
+    ierr = FN_VDotProdLocalReal(x, y, dotval)
+    if (ierr /= SUN_SUCCESS) then
+      ret = 1
+    else if (dotval /= real(N, c_double)) then
+      ret = 1
+    end if
     rval = FN_VMaxNormLocal(x)
     rval = FN_VWrmsNorm(x, y)
     rval = FN_VWrmsNormMask(x, y, z)
@@ -124,8 +133,6 @@ contains
     call FN_VDestroy(z)
     call FN_VDestroyVectorArray(xvecs, nv)
     call FN_VDestroyVectorArray(zvecs, nv)
-
-    ret = 0
 
   end function smoke_tests
 
@@ -231,6 +238,7 @@ program main
   !======== Declarations ========
   implicit none
   integer(c_int) :: fails = 0
+  integer(c_int) :: smoke_fails
   integer(c_int) :: myid
 
   !===== MPI Setup ====
@@ -257,8 +265,8 @@ program main
     stop 1
   end if
 
-  fails = smoke_tests()
-  if (fails /= 0) then
+  smoke_fails = smoke_tests()
+  if (smoke_fails /= 0) then
     print *, 'FAILURE: smoke tests failed, proc', myid
   else
     if (myid == 0) &
@@ -286,4 +294,5 @@ program main
     print *, 'FAILURE: MPI_FINALIZE returned nonzero, proc ', myid
     stop 1
   end if
+  if (smoke_fails /= 0) stop 1
 end program main

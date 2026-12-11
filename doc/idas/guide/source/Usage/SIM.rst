@@ -1697,8 +1697,9 @@ solver does not support scaling, the tolerance is modified as described in
         * If ``nrmfac = 0`` then the conversion factor is computed using the
           vector length i.e., ``nrmfac = sqrt(N_VGetLength(y))`` (*default*).
         * If ``nrmfac < 0`` then the conversion factor is computed using the
-          vector dot product ``nrmfac = sqrt(N_VDotProd(v,v))`` where all the
-          entries of ``v`` are one.
+          vector dot product: declare ``sunrealtype dotprod``, call
+          ``N_VDotProdReal(v, v, &dotprod)``, check the returned status, then compute
+          ``nrmfac = sqrt(dotprod)``. All entries of ``v`` are one.
 
    **Return value:**
       * ``IDA_SUCCESS`` -- The optional value has been successfully set.
@@ -1708,7 +1709,7 @@ solver does not support scaling, the tolerance is modified as described in
       This function must be called after the IDALS linear solver interface has been
       initialized through a call to :c:func:`IDASetLinearSolver`.  Prior to the
       introduction of :c:func:`N_VGetLength` in SUNDIALS v5.0.0 (IDAS v4.0.0) the
-      value of ``nrmfac`` was computed using :c:func:`N_VDotProd` i.e., the
+      value of ``nrmfac`` was computed using :c:func:`N_VDotProdReal` i.e., the
       ``nrmfac < 0`` case.
 
       This routine will be called by :c:func:`IDASetOptions`

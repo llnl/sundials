@@ -117,14 +117,14 @@ static sunbooleantype nvConstrMaskLocal_Petsc(N_Vector c, N_Vector x, N_Vector m
 static sunbooleantype nvConstrMask_Petsc(N_Vector c, N_Vector x, N_Vector m);
 static void nvDestroy_Petsc(N_Vector v);
 static void nvDiv_Petsc(N_Vector x, N_Vector y, N_Vector z);
-static sunrealtype nvDotProdLocal_Petsc(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdLocalReal_Petsc(N_Vector x, N_Vector y);
 static SUNErrCode nvDotProdMultiAllReduce_Petsc(int nvec, N_Vector x,
                                                 sunrealtype* sum);
 static SUNErrCode nvDotProdMultiLocal_Petsc(int nvec, N_Vector x, N_Vector* Y,
                                             sunrealtype* dotprods);
 static SUNErrCode nvDotProdMulti_Petsc(int nvec, N_Vector x, N_Vector* Y,
                                        sunrealtype* dotprods);
-static sunrealtype nvDotProd_Petsc(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_Petsc(N_Vector x, N_Vector y);
 static MPI_Comm nvGetCommunicator_Petsc(N_Vector v);
 static sunindextype nvGetLength_Petsc(N_Vector v);
 static N_Vector_ID nvGetVectorID_Petsc(N_Vector v);
@@ -227,7 +227,7 @@ N_Vector N_VNewEmpty_Petsc(MPI_Comm comm, sunindextype local_length,
   v->ops->nvabs          = nvAbs_Petsc;
   v->ops->nvinv          = nvInv_Petsc;
   v->ops->nvaddconst     = nvAddConst_Petsc;
-  v->ops->nvdotprod      = nvDotProd_Petsc;
+  v->ops->nvdotprodreal      = nvDotProdReal_Petsc;
   v->ops->nvmaxnorm      = nvMaxNorm_Petsc;
   v->ops->nvwrmsnormmask = nvWrmsNormMask_Petsc;
   v->ops->nvwrmsnorm     = nvWrmsNorm_Petsc;
@@ -242,7 +242,7 @@ N_Vector N_VNewEmpty_Petsc(MPI_Comm comm, sunindextype local_length,
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocal     = nvDotProdLocal_Petsc;
+  v->ops->nvdotprodlocalreal     = nvDotProdLocalReal_Petsc;
   v->ops->nvmaxnormlocal     = nvMaxNormLocal_Petsc;
   v->ops->nvminlocal         = nvMinLocal_Petsc;
   v->ops->nvl1normlocal      = nvL1NormLocal_Petsc;
@@ -586,7 +586,7 @@ void nvAddConst_Petsc(N_Vector x, sunrealtype b, N_Vector z)
   return;
 }
 
-sunrealtype nvDotProdLocal_Petsc(N_Vector x, N_Vector y)
+sunrealtype nvDotProdLocalReal_Petsc(N_Vector x, N_Vector y)
 {
   sunindextype i;
   sunindextype N = NV_LOCLENGTH_PTC(x);
@@ -604,7 +604,7 @@ sunrealtype nvDotProdLocal_Petsc(N_Vector x, N_Vector y)
   return ((sunrealtype)sum);
 }
 
-sunrealtype nvDotProd_Petsc(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_Petsc(N_Vector x, N_Vector y)
 {
   Vec xv = NV_PVEC_PTC(x);
   Vec yv = NV_PVEC_PTC(y);
@@ -1035,10 +1035,10 @@ SUNErrCode nvDotProdMulti_Petsc(int nvec, N_Vector x, N_Vector* Y,
   /* invalid number of vectors */
   if (nvec < 1) { return SUN_ERR_GENERIC; }
 
-  /* should have called N_VDotProd */
+  /* should have called N_VDotProdReal */
   if (nvec == 1)
   {
-    dotprods[0] = nvDotProd_Petsc(x, Y[0]);
+    dotprods[0] = nvDotProdReal_Petsc(x, Y[0]);
     return SUN_SUCCESS;
   }
 
@@ -1890,9 +1890,9 @@ void N_VDestroy_Petsc(N_Vector v) { nvDestroy_Petsc(v); }
 
 void N_VDiv_Petsc(N_Vector x, N_Vector y, N_Vector z) { nvDiv_Petsc(x, y, z); }
 
-sunrealtype N_VDotProdLocal_Petsc(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdLocalReal_Petsc(N_Vector x, N_Vector y)
 {
-  return nvDotProdLocal_Petsc(x, y);
+  return nvDotProdLocalReal_Petsc(x, y);
 }
 
 SUNErrCode N_VDotProdMultiAllReduce_Petsc(int nvec, N_Vector x, sunrealtype* sum)
@@ -1912,9 +1912,9 @@ SUNErrCode N_VDotProdMulti_Petsc(int nvec, N_Vector x, N_Vector* Y,
   return nvDotProdMulti_Petsc(nvec, x, Y, dotprods);
 }
 
-sunrealtype N_VDotProd_Petsc(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Petsc(N_Vector x, N_Vector y)
 {
-  return nvDotProd_Petsc(x, y);
+  return nvDotProdReal_Petsc(x, y);
 }
 
 MPI_Comm N_VGetCommunicator_Petsc(N_Vector v)

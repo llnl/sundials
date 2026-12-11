@@ -122,7 +122,7 @@ static void nvConst_Raja(sunrealtype c, N_Vector z);
 static sunbooleantype nvConstrMask_Raja(N_Vector c, N_Vector x, N_Vector m);
 static void nvDestroy_Raja(N_Vector v);
 static void nvDiv_Raja(N_Vector x, N_Vector y, N_Vector z);
-static sunrealtype nvDotProd_Raja(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_Raja(N_Vector x, N_Vector y);
 static sunrealtype* nvGetDeviceArrayPointer_Raja(N_Vector x);
 static sunrealtype* nvGetHostArrayPointer_Raja(N_Vector x);
 static sunindextype nvGetLength_Raja(N_Vector x);
@@ -207,7 +207,7 @@ N_Vector N_VNewEmpty_Raja(SUNContext sunctx)
   v->ops->nvabs          = nvAbs_Raja;
   v->ops->nvinv          = nvInv_Raja;
   v->ops->nvaddconst     = nvAddConst_Raja;
-  v->ops->nvdotprod      = nvDotProd_Raja;
+  v->ops->nvdotprodreal      = nvDotProdReal_Raja;
   v->ops->nvmaxnorm      = nvMaxNorm_Raja;
   v->ops->nvmin          = nvMin_Raja;
   v->ops->nvl1norm       = nvL1Norm_Raja;
@@ -224,7 +224,7 @@ N_Vector N_VNewEmpty_Raja(SUNContext sunctx)
   /* local reduction operations */
   v->ops->nvwsqrsumlocal     = nvWSqrSumLocal_Raja;
   v->ops->nvwsqrsummasklocal = nvWSqrSumMaskLocal_Raja;
-  v->ops->nvdotprodlocal     = nvDotProd_Raja;
+  v->ops->nvdotprodlocalreal     = nvDotProdReal_Raja;
   v->ops->nvmaxnormlocal     = nvMaxNorm_Raja;
   v->ops->nvminlocal         = nvMin_Raja;
   v->ops->nvl1normlocal      = nvL1Norm_Raja;
@@ -905,7 +905,7 @@ void nvAddConst_Raja(N_Vector X, sunrealtype b, N_Vector Z)
                                           { zdata[i] = xdata[i] + b; });
 }
 
-sunrealtype nvDotProd_Raja(N_Vector X, N_Vector Y)
+sunrealtype nvDotProdReal_Raja(N_Vector X, N_Vector Y)
 {
   const sunrealtype* xdata = NVEC_RAJA_DDATAp(X);
   const sunrealtype* ydata = NVEC_RAJA_DDATAp(Y);
@@ -2079,9 +2079,9 @@ void N_VDestroy_Raja(N_Vector v) { nvDestroy_Raja(v); }
 
 void N_VDiv_Raja(N_Vector x, N_Vector y, N_Vector z) { nvDiv_Raja(x, y, z); }
 
-sunrealtype N_VDotProd_Raja(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Raja(N_Vector x, N_Vector y)
 {
-  return nvDotProd_Raja(x, y);
+  return nvDotProdReal_Raja(x, y);
 }
 
 sunbooleantype N_VInvTest_Raja(N_Vector x, N_Vector z)

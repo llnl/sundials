@@ -57,14 +57,18 @@ def test_create_manyvector(sunctx):
     assert_allclose(3.0, zarr)
 
 
-def test_real_dot_aliases(sunctx):
+def test_real_dot_products(sunctx):
     x = N_VNew_Serial(5, sunctx)
     y = N_VNew_Serial(5, sunctx)
     N_VConst(2.0, x)
     N_VConst(3.0, y)
 
-    assert N_VDotProdReal(x, y) == N_VDotProd(x, y) == 30.0
-    assert N_VDotProdLocalReal(x, y) == N_VDotProdLocal(x, y) == 30.0
+    dot = N_VDotProdReal(x, y)
+    local_dot = N_VDotProdLocalReal(x, y)
+    assert isinstance(dot, float) and dot == 30.0
+    assert isinstance(local_dot, float) and local_dot == 30.0
+    assert "N_VDotProd" not in globals()
+    assert "N_VDotProdLocal" not in globals()
 
 
 @pytest.mark.parametrize("vector_type", ["serial"])

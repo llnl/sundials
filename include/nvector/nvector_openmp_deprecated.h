@@ -102,8 +102,8 @@ SUNDIALS_DEPRECATED_EXPORT_MSG(
 void N_VAddConst_OpenMP(N_Vector x, sunscalartype b, N_Vector z);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "use N_VDotProd instead; will be removed in version 8.1.0")
-sunrealtype N_VDotProd_OpenMP(N_Vector x, N_Vector y);
+  "use N_VDotProdReal instead; will be removed in version 8.1.0")
+sunrealtype N_VDotProdReal_OpenMP(N_Vector x, N_Vector y);
 
 SUNDIALS_DEPRECATED_EXPORT_MSG(
   "use N_VMaxNorm instead; will be removed in version 8.1.0")

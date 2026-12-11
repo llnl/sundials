@@ -90,8 +90,8 @@ N_Vector N_VNewEmpty(SUNContext sunctx)
   ops->nvabs            = NULL;
   ops->nvinv            = NULL;
   ops->nvaddconst       = NULL;
-  ops->nvdotprod        = NULL;
-  ops->nvdotprodscalar  = NULL;
+  ops->nvdotprodreal     = NULL;
+  ops->nvdotprod         = NULL;
   ops->nvmaxnorm        = NULL;
   ops->nvwrmsnorm       = NULL;
   ops->nvwrmsnormmask   = NULL;
@@ -130,8 +130,8 @@ N_Vector N_VNewEmpty(SUNContext sunctx)
   ops->nvgetlocallength = NULL;
 
   /* local reduction operations (optional) */
+  ops->nvdotprodlocalreal    = NULL;
   ops->nvdotprodlocal        = NULL;
-  ops->nvdotprodlocalscalar  = NULL;
   ops->nvmaxnormlocal        = NULL;
   ops->nvminlocal            = NULL;
   ops->nvl1normlocal         = NULL;
@@ -216,8 +216,8 @@ SUNErrCode N_VCopyOps(N_Vector w, N_Vector v)
   v->ops->nvabs            = w->ops->nvabs;
   v->ops->nvinv            = w->ops->nvinv;
   v->ops->nvaddconst       = w->ops->nvaddconst;
-  v->ops->nvdotprod        = w->ops->nvdotprod;
-  v->ops->nvdotprodscalar  = w->ops->nvdotprodscalar;
+  v->ops->nvdotprodreal     = w->ops->nvdotprodreal;
+  v->ops->nvdotprod         = w->ops->nvdotprod;
   v->ops->nvmaxnorm        = w->ops->nvmaxnorm;
   v->ops->nvwrmsnorm       = w->ops->nvwrmsnorm;
   v->ops->nvwrmsnormmask   = w->ops->nvwrmsnormmask;
@@ -254,8 +254,8 @@ SUNErrCode N_VCopyOps(N_Vector w, N_Vector v)
    */
 
   /* local reduction operations */
+  v->ops->nvdotprodlocalreal    = w->ops->nvdotprodlocalreal;
   v->ops->nvdotprodlocal        = w->ops->nvdotprodlocal;
-  v->ops->nvdotprodlocalscalar  = w->ops->nvdotprodlocalscalar;
   v->ops->nvmaxnormlocal        = w->ops->nvmaxnormlocal;
   v->ops->nvminlocal            = w->ops->nvminlocal;
   v->ops->nvl1normlocal         = w->ops->nvl1normlocal;
@@ -452,23 +452,27 @@ void N_VAddConst(N_Vector x, sunscalartype b, N_Vector z)
   return;
 }
 
-sunrealtype N_VDotProd(N_Vector x, N_Vector y)
+SUNErrCode N_VDotProdReal(N_Vector x, N_Vector y, sunrealtype* result)
 {
-  sunrealtype result;
+  if (!y->ops->nvdotprodreal)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "Real dot product is not implemented",
+                        SUN_ERR_NOT_IMPLEMENTED, x->sunctx);
+    return SUN_ERR_NOT_IMPLEMENTED;
+  }
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
-  result = ((sunrealtype)y->ops->nvdotprod(x, y));
+  *result = y->ops->nvdotprodreal(x, y);
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));
-  return (result);
+  return SUN_SUCCESS;
 }
 
-sunrealtype N_VDotProdReal(N_Vector x, N_Vector y) { return N_VDotProd(x, y); }
-
-SUNErrCode N_VDotProdScalar(N_Vector x, N_Vector y, sunscalartype* result)
+SUNErrCode N_VDotProd(N_Vector x, N_Vector y, sunscalartype* result)
 {
   SUNErrCode err = SUN_SUCCESS;
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
-  if (y->ops->nvdotprodscalar)
-  { err = y->ops->nvdotprodscalar(x, y, result); }
+  if (y->ops->nvdotprod)
+  { err = y->ops->nvdotprod(x, y, result); }
   else
   {
     /* Legacy vectors have the configured scalar kind until format queries
@@ -479,7 +483,7 @@ SUNErrCode N_VDotProdScalar(N_Vector x, N_Vector y, sunscalartype* result)
                         "Scalar dot product is not implemented for complex data",
                         err, x->sunctx);
 #else
-    *result = (sunscalartype)N_VDotProd(x, y);
+    err = N_VDotProdReal(x, y, result);
 #endif
   }
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));
@@ -647,7 +651,7 @@ SUNErrCode N_VDotProdMulti(int nvec, N_Vector x, N_Vector* Y,
     ier = SUN_SUCCESS;
     for (i = 0; i < nvec; i++)
     {
-      ier = N_VDotProdScalar(Y[i], x, &dotprods[i]);
+      ier = N_VDotProd(Y[i], x, &dotprods[i]);
       if (ier != SUN_SUCCESS) { break; }
     }
   }
@@ -873,25 +877,26 @@ SUNErrCode N_VLinearCombinationVectorArray(int nvec, int nsum, sunscalartype* c,
  * OPTIONAL local reduction kernels (no parallel communication)
  * -----------------------------------------------------------------*/
 
-sunrealtype N_VDotProdLocal(N_Vector x, N_Vector y)
+SUNErrCode N_VDotProdLocalReal(N_Vector x, N_Vector y, sunrealtype* result)
 {
-  sunrealtype result;
+  if (!y->ops->nvdotprodlocalreal)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "Real local dot product is not implemented",
+                        SUN_ERR_NOT_IMPLEMENTED, x->sunctx);
+    return SUN_ERR_NOT_IMPLEMENTED;
+  }
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
-  result = ((sunrealtype)y->ops->nvdotprodlocal(x, y));
+  *result = y->ops->nvdotprodlocalreal(x, y);
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));
-  return (result);
+  return SUN_SUCCESS;
 }
 
-sunrealtype N_VDotProdLocalReal(N_Vector x, N_Vector y)
-{
-  return N_VDotProdLocal(x, y);
-}
-
-SUNErrCode N_VDotProdLocalScalar(N_Vector x, N_Vector y, sunscalartype* result)
+SUNErrCode N_VDotProdLocal(N_Vector x, N_Vector y, sunscalartype* result)
 {
   SUNErrCode err = SUN_SUCCESS;
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
-  err = y->ops->nvdotprodlocalscalar(x, y, result);
+  err = y->ops->nvdotprodlocal(x, y, result);
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));
   return (err);
 }
@@ -981,20 +986,34 @@ SUNErrCode N_VDotProdMultiLocal(int nvec, N_Vector x, N_Vector* Y,
 
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(x));
 
-  SUNAssert(x->ops->nvdotprodmultilocal || x->ops->nvdotprodlocal,
-            SUN_ERR_NOT_IMPLEMENTED);
-
   if (x->ops->nvdotprodmultilocal)
   {
     ier = x->ops->nvdotprodmultilocal(nvec, x, Y, dotprods);
   }
   else if (x->ops->nvdotprodlocal)
   {
+    /* Multi-dot conjugates Y, unlike the scalar dot's first operand x. */
     for (i = 0; i < nvec; i++)
     {
-      dotprods[i] = x->ops->nvdotprodlocal(x, Y[i]);
+      ier = x->ops->nvdotprodlocal(Y[i], x, &dotprods[i]);
+      if (ier != SUN_SUCCESS) { break; }
     }
-    ier = SUN_SUCCESS;
+  }
+#if !defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  else if (x->ops->nvdotprodlocalreal)
+  {
+    for (i = 0; i < nvec; i++)
+    {
+      dotprods[i] = x->ops->nvdotprodlocalreal(x, Y[i]);
+    }
+  }
+#endif
+  else
+  {
+    ier = SUN_ERR_NOT_IMPLEMENTED;
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "Scalar local dot product is not implemented", ier,
+                        x->sunctx);
   }
 
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(x));

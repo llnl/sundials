@@ -36,7 +36,7 @@
 #define ONEPT5 SUN_RCONST(1.5)
 
 /* Functions attached to the N_Vector */
-static SUNErrCode nvDotProdScalar_Serial(N_Vector x, N_Vector y,
+static SUNErrCode nvDotProd_Serial(N_Vector x, N_Vector y,
                                           sunscalartype* result);
 static void nvAbs_Serial(N_Vector x, N_Vector z);
 static void nvAddConst_Serial(N_Vector x, sunscalartype b, N_Vector z);
@@ -54,7 +54,7 @@ static void nvDestroy_Serial(N_Vector v);
 static void nvDiv_Serial(N_Vector x, N_Vector y, N_Vector z);
 static SUNErrCode nvDotProdMulti_Serial(int nvec, N_Vector x, N_Vector* Y,
                                         sunscalartype* dotprods);
-static sunrealtype nvDotProd_Serial(N_Vector x, N_Vector y);
+static sunrealtype nvDotProdReal_Serial(N_Vector x, N_Vector y);
 static sunscalartype* nvGetArrayPointer_Serial(N_Vector v);
 static sunindextype nvGetLength_Serial(N_Vector v);
 static N_Vector_ID nvGetVectorID_Serial(N_Vector v);
@@ -174,8 +174,8 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   v->ops->nvabs            = nvAbs_Serial;
   v->ops->nvinv            = nvInv_Serial;
   v->ops->nvaddconst       = nvAddConst_Serial;
-  v->ops->nvdotprod        = nvDotProd_Serial;
-  v->ops->nvdotprodscalar = nvDotProdScalar_Serial;
+  v->ops->nvdotprodreal        = nvDotProdReal_Serial;
+  v->ops->nvdotprod = nvDotProd_Serial;
   v->ops->nvmaxnorm        = nvMaxNorm_Serial;
   v->ops->nvwrmsnormmask   = nvWrmsNormMask_Serial;
   v->ops->nvwrmsnorm       = nvWrmsNorm_Serial;
@@ -190,8 +190,8 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocal        = nvDotProd_Serial;
-  v->ops->nvdotprodlocalscalar = nvDotProdScalar_Serial;
+  v->ops->nvdotprodlocalreal        = nvDotProdReal_Serial;
+  v->ops->nvdotprodlocal = nvDotProd_Serial;
   v->ops->nvmaxnormlocal        = nvMaxNorm_Serial;
   v->ops->nvminlocal            = nvMin_Serial;
   v->ops->nvl1normlocal         = nvL1Norm_Serial;
@@ -670,7 +670,7 @@ void nvAddConst_Serial(N_Vector x, sunscalartype b, N_Vector z)
   return;
 }
 
-sunrealtype nvDotProd_Serial(N_Vector x, N_Vector y)
+sunrealtype nvDotProdReal_Serial(N_Vector x, N_Vector y)
 {
   sunindextype i, N;
   sunscalartype sum, *xd, *yd;
@@ -687,7 +687,7 @@ sunrealtype nvDotProd_Serial(N_Vector x, N_Vector y)
   return SUN_REAL(sum);
 }
 
-SUNErrCode nvDotProdScalar_Serial(N_Vector x, N_Vector y, sunscalartype* result)
+SUNErrCode nvDotProd_Serial(N_Vector x, N_Vector y, sunscalartype* result)
 {
   sunindextype i, N;
   sunscalartype sum, *xd, *yd;
@@ -1099,10 +1099,10 @@ SUNErrCode nvDotProdMulti_Serial(int nvec, N_Vector x, N_Vector* Y,
   /* invalid number of vectors */
   SUNAssert(nvec >= 1, SUN_ERR_ARG_OUTOFRANGE);
 
-  /* should have called N_VDotProd */
+  /* should have called N_VDotProdReal */
   if (nvec == 1)
   {
-    SUNCheckCall(nvDotProdScalar_Serial(x, Y[0], &dotprods[0]));
+    SUNCheckCall(nvDotProd_Serial(x, Y[0], &dotprods[0]));
     SUNCheckLastErr();
     return SUN_SUCCESS;
   }
@@ -2211,9 +2211,9 @@ SUNErrCode N_VDotProdMulti_Serial(int nvec, N_Vector x, N_Vector* Y,
   return nvDotProdMulti_Serial(nvec, x, Y, dotprods);
 }
 
-sunrealtype N_VDotProd_Serial(N_Vector x, N_Vector y)
+sunrealtype N_VDotProdReal_Serial(N_Vector x, N_Vector y)
 {
-  return nvDotProd_Serial(x, y);
+  return nvDotProdReal_Serial(x, y);
 }
 
 sunscalartype* N_VGetArrayPointer_Serial(N_Vector v)

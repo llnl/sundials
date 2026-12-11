@@ -69,6 +69,8 @@ program main
   type(FVec), pointer         :: U, V, W, X, Y, Z
   real(c_double), allocatable :: Udata(:, :)
   real(c_double)              :: fac
+  real(c_double)              :: dotprod
+  integer(c_int)              :: ierr
   logical                     :: failure
 
   !======= Internals ============
@@ -419,14 +421,18 @@ program main
     print *, 'PASSED test -- FN_VAddConst'
   end if
 
-  ! test FN_VDotProd
+  ! test FN_VDotProdReal
   call FN_VConst(2.d0, sX)
   call FN_VConst(0.5d0, sY)
-  if (dabs(FN_VDotProd(sX, sY) - (N*Nvar)) > 1.d-14) then
+  ierr = FN_VDotProdReal(sX, sY, dotprod)
+  if (ierr /= 0) then
     fails = fails + 1
-    print *, '>>> FAILED test -- FN_VDotProd (', FN_VDotProd(sX, sY), ' /= ', N*Nvar, ')'
+    print *, '>>> FAILED test -- FN_VDotProdReal status:', ierr
+  else if (dabs(dotprod - (N*Nvar)) > 1.d-14) then
+    fails = fails + 1
+    print *, '>>> FAILED test -- FN_VDotProdReal (', dotprod, ' /= ', N*Nvar, ')'
   else
-    print *, 'PASSED test -- FN_VDotProd'
+    print *, 'PASSED test -- FN_VDotProdReal'
   end if
 
   ! test FN_VMaxNorm
