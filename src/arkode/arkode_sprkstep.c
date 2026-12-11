@@ -554,7 +554,7 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
 
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
                "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is,
-               ark_mem->tn + ci * ark_mem->h, ark_mem->tn + chati * ark_mem->h);
+               t1, t2);
     SUNLogExtraDebugVec(ARK_LOGGER, "stage", prev_stage, "z2_%i(:) =", is);
 
     /* evaluate p' with the previous velocity */
@@ -706,18 +706,15 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
      [ \Delta Q_0 ] = [ 0 ] */
   N_VConst(ZERO, delta_Yi);
 
-  /* if user-supplied stage preprocessing or postprocessing functions,
-    * we error out since those won't work with the increment form */
-  if ((ark_mem->PreRhsFn) || (ark_mem->PostProcessStageFn) ||
-      (ark_mem->PostProcessStepFn))
+  /* Postprocessing functions are incompatible with the increment form. */
+  if (ark_mem->PostProcessStageFn || ark_mem->PostProcessStepFn)
   {
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
-               "status = failed stage stage processing, retval = %i",
-               ARK_PRERHSFN_FAIL);
+               "status = failed postprocessing, retval = %i",
+               ARK_POSTPROCESS_STAGE_FAIL);
     arkProcessError(ark_mem, ARK_POSTPROCESS_STAGE_FAIL, __LINE__, __func__,
-                    __FILE__,
-                    "Compensated summation is not compatible with stage "
-                    "Pre- or PostProcessing!\n");
+                    __FILE__, "Compensated summation is not compatible with "
+                              "PostProcessing!\n");
     return (ARK_POSTPROCESS_STAGE_FAIL);
   }
 
@@ -742,7 +739,7 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
 
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
                "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is,
-               ark_mem->tn + ci * ark_mem->h, ark_mem->tn + chati * ark_mem->h);
+               t1, t2);
 
     /* [     ] + [            ]
        [ q_n ] + [ \Delta Q_i ] */
@@ -755,6 +752,19 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
       /* Evaluate p' with the previous velocity */
       N_VConst(ZERO, step_mem->sdata); /* either have to do this or ask user to
                                           set other outputs to zero */
+
+      /* call the user-supplied pre-RHS function (if supplied) */
+      if (ark_mem->PreRhsFn)
+      {
+        retval = ark_mem->PreRhsFn(t1, yn_plus_delta_Yi, ark_mem->user_data);
+        if (retval != 0)
+        {
+          SUNLogInfo(ARK_LOGGER, "end-stages-list",
+                     "status = failed preprocess rhs, retval = %i", retval);
+          return (ARK_PRERHSFN_FAIL);
+        }
+      }
+
       retval = sprkStep_f1(step_mem, t1, yn_plus_delta_Yi, step_mem->sdata,
                            ark_mem->user_data);
 
@@ -788,6 +798,19 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
       /* Evaluate q' with the current positions */
       N_VConst(ZERO, step_mem->sdata); /* either have to do this or ask user to
                                           set other outputs to zero */
+
+      /* call the user-supplied pre-RHS function (if supplied) */
+      if (ark_mem->PreRhsFn)
+      {
+        retval = ark_mem->PreRhsFn(t2, yn_plus_delta_Yi, ark_mem->user_data);
+        if (retval != 0)
+        {
+          SUNLogInfo(ARK_LOGGER, "end-stages-list",
+                     "status = failed preprocess rhs, retval = %i", retval);
+          return (ARK_PRERHSFN_FAIL);
+        }
+      }
+
       retval = sprkStep_f2(step_mem, t2, yn_plus_delta_Yi, step_mem->sdata,
                            ark_mem->user_data);
 

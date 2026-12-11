@@ -33,12 +33,6 @@
 #include "nvector/nvector_serial.h"
 #include "sundials/sundials_math.h"
 
-#if defined(SUNDIALS_EXTENDED_PRECISION)
-#define GSYM "Lg"
-#else
-#define GSYM "g"
-#endif
-
 /* Precision specific math function macros */
 #if defined(SUNDIALS_DOUBLE_PRECISION)
 #define SIN(x) (sin((x)))
@@ -55,6 +49,17 @@
 #endif
 
 /* y = [p, q] */
+
+static int prerhs_count = 0;
+
+static int prerhs(sunrealtype t, N_Vector y, void* user_data)
+{
+  (void)t;
+  (void)y;
+  (void)user_data;
+  prerhs_count++;
+  return 0;
+}
 
 /* f1 = -dV/dq updates momentum. The time-dependent term makes the solution
  * sensitive to the stage times used for force evaluations. User data selects
@@ -97,6 +102,7 @@ static int solve(ARKODE_SPRKMethodID id, sunrealtype h, int compensated,
   sunrealtype energy0;
   N_Vector y = N_VNew_Serial(2, ctx);
   if (!y) { return 1; }
+  prerhs_count = 0;
 
   N_VGetArrayPointer(y)[0] = SUN_RCONST(0.3);
   N_VGetArrayPointer(y)[1] = SUN_RCONST(1.1);
@@ -120,6 +126,7 @@ static int solve(ARKODE_SPRKMethodID id, sunrealtype h, int compensated,
 
   flag = SPRKStepSetMethod(arkode_mem, tab);
   if (!flag) { flag = ARKodeSetUserData(arkode_mem, &conservation); }
+  if (!flag && compensated) { flag = ARKodeSetPreRhsFn(arkode_mem, prerhs); }
   if (!flag) { flag = ARKodeSetFixedStep(arkode_mem, h); }
   /* Stop at the test endpoint rather than measuring an interpolated state. */
   if (!flag) { flag = ARKodeSetStopTime(arkode_mem, tf); }
@@ -155,6 +162,8 @@ static int solve(ARKODE_SPRKMethodID id, sunrealtype h, int compensated,
              SUNRabs(N_VGetArrayPointer(y)[1] - q_ref);
     }
   }
+
+  if (flag >= 0 && compensated && prerhs_count == 0) { flag = -1; }
 
   ARKodeSPRKTable_Free(tab);
   ARKodeFree(&arkode_mem);
@@ -194,13 +203,6 @@ int main(int argc, char* argv[])
 
   const int ntests = (int)(sizeof(tests) / sizeof(tests[0]));
 
-#if defined(SUNDIALS_SINGLE_PRECISION)
-  /* High-order truncation errors reach roundoff too early in single precision
-   * to support reliable step-refinement ratios across all methods. */
-  printf("SKIPPED in single precision\n");
-  return 0;
-#endif
-
   if (SUNContext_Create(SUN_COMM_NULL, &ctx)) { return 1; }
 
   /* Check solution and conservation order independently for every table,
@@ -230,7 +232,7 @@ int main(int argc, char* argv[])
        * coarse-grid error no longer reliably measures truncation-error order. */
       if (e1 < SUN_RCONST(1.0e3) * SUN_UNIT_ROUNDOFF)
       {
-        printf("  %s: error %" GSYM " at roundoff, order not checked\n",
+        printf("  %s: error " SUN_FORMAT_G " at roundoff, order not checked\n",
                tests[i].name, e1);
         continue;
       }
@@ -240,8 +242,8 @@ int main(int argc, char* argv[])
        * estimates and lower orders with a nonzero test exit status. */
       sunrealtype order = LOG(e0 / e1) / LOG(SUN_RCONST(2.0));
       int ok = (order > tests[i].q - SUN_RCONST(0.5)) && isfinite(order);
-      printf("  %s: expected order %d, observed %.2" GSYM "%s\n", tests[i].name,
-             tests[i].q, order, ok ? "" : " FAIL");
+      printf("  %s: expected order %d, observed " SUN_FORMAT_G "%s\n",
+             tests[i].name, tests[i].q, order, ok ? "" : " FAIL");
       if (!ok) { fails++; }
     }
   }
