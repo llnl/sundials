@@ -258,6 +258,13 @@ module fsundials_core_mod
   type(C_FUNPTR), public :: nvbufunpack
   type(C_FUNPTR), public :: nvprint
   type(C_FUNPTR), public :: nvprintfile
+  type(C_FUNPTR), public :: nvgetprecision
+  type(C_FUNPTR), public :: nvclonewithprecision
+  type(C_FUNPTR), public :: nvconvert
+  type(C_FUNPTR), public :: nvgetarraypointerraw
+  type(C_FUNPTR), public :: nvgetdevicearraypointerraw
+  type(C_FUNPTR), public :: nvsetarraypointerraw
+  type(C_FUNPTR), public :: nvsetdevicearraypointerraw
  end type N_Vector_Ops
  ! struct struct N_Vector_
  type, bind(C), public :: N_Vector
@@ -361,6 +368,10 @@ module fsundials_core_mod
   type(C_FUNPTR), public :: matvecsetup
   type(C_FUNPTR), public :: matvec
   type(C_FUNPTR), public :: mathermitiantransposevec
+  type(C_FUNPTR), public :: getprecision
+  type(C_FUNPTR), public :: clonewithprecision
+  type(C_FUNPTR), public :: convert
+  type(C_FUNPTR), public :: getdataraw
  end type SUNMatrix_Ops
  ! struct struct SUNMatrix_
  type, bind(C), public :: SUNMatrix

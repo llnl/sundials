@@ -39,6 +39,26 @@ static sunbooleantype compatibleMatrices(SUNMatrix A, SUNMatrix B);
 static sunbooleantype compatibleMatrixAndVectors(SUNMatrix A, N_Vector x,
                                                  N_Vector y);
 
+static void* SUNMatGetDataRaw_Dense(SUNMatrix A)
+{
+  return SUNDenseMatrix_Data(A);
+}
+
+static SUNErrCode SUNMatConvert_Dense(SUNMatrix A, SUNMatrix B)
+{
+  /* Only a matrix with this backend's own operations converts here. A custom
+     matrix may not define getid, so do not call SUNMatGetID on it. The copy
+     function checks the shapes only with optional checks on, so check them
+     before writing. */
+  if (A->ops->getid != SUNMatGetID_Dense || B->ops->getid != SUNMatGetID_Dense ||
+      SUNMatGetPrecision(A) != SUNMatGetPrecision(B))
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  if (!compatibleMatrices(A, B)) { return SUN_ERR_ARG_DIMSMISMATCH; }
+  return SUNMatCopy_Dense(A, B);
+}
+
 /*
  * -----------------------------------------------------------------
  * exported functions
@@ -70,10 +90,12 @@ SUNMatrix SUNDenseMatrix(sunindextype M, sunindextype N, SUNContext sunctx)
   A->ops->destroy                  = SUNMatDestroy_Dense;
   A->ops->zero                     = SUNMatZero_Dense;
   A->ops->copy                     = SUNMatCopy_Dense;
+  A->ops->convert                  = SUNMatConvert_Dense;
   A->ops->scaleadd                 = SUNMatScaleAdd_Dense;
   A->ops->scaleaddi                = SUNMatScaleAddI_Dense;
   A->ops->matvec                   = SUNMatMatvec_Dense;
   A->ops->mathermitiantransposevec = SUNMatHermitianTransposeVec_Dense;
+  A->ops->getdataraw               = SUNMatGetDataRaw_Dense;
 
   /* Create content */
   content = NULL;

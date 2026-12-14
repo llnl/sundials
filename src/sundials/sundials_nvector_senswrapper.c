@@ -165,6 +165,10 @@ N_Vector N_VCloneEmpty_SensWrapper(N_Vector w)
     return (NULL);
   }
 
+  /* Start from a table with every slot NULL. Optional slots added to
+     N_Vector_Ops_ stay NULL unless a wrapper sets them. */
+  memset(ops, 0, sizeof *ops);
+
   ops->nvgetvectorid           = w->ops->nvgetvectorid;
   ops->nvclone                 = w->ops->nvclone;
   ops->nvcloneempty            = w->ops->nvcloneempty;

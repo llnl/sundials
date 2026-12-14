@@ -44,7 +44,8 @@ below.
 
    Creates a new ``SUNMatrix`` of the same type as an existing
    matrix *A* and sets the *ops* field.  It does not copy the matrix values,
-   but rather allocates storage for the new matrix.
+   but rather allocates storage for the new matrix. Returns ``NULL`` if
+   the backend clone fails.
 
    Usage:
 
@@ -173,3 +174,63 @@ below.
    .. code-block:: c
 
       retval = SUNMatHermitianTransposeVec(A, x, y);
+
+
+.. _SUNMatrix.Ops.Precision:
+
+Storage precision operations
+----------------------------
+
+These operations use :c:type:`SUNPrecision` format IDs from the
+:ref:`precision format registry <SUNDIALS.SUNContext.PrecisionRegistry>`.
+A descriptor does not imply that a matrix backend supports the format.
+The new APIs expose scalar data only by pointer and do not change the
+by-value scalar ABI. The optional operation slots (``getprecision``,
+``clonewithprecision``, ``convert``, and ``getdataraw``) are appended to
+``SUNMatrix_Ops_``. Existing members retain their offsets, but the table
+size changes. Rebuild custom implementations against the new headers. Use
+:c:func:`SUNMatNewEmpty` to allocate a table with the optional slots
+initialized to ``NULL`` and :c:func:`SUNMatCopyOps` to copy the full table
+in clone routines.
+
+.. c:function:: SUNPrecision SUNMatGetPrecision(SUNMatrix A)
+
+   Returns the matrix's storage format ID. If *A* or its operations table
+   is ``NULL``, returns ``SUN_PRECISION_NONE``. Otherwise, if
+   ``getprecision`` is absent, returns ``SUN_PRECISION_WORKING``.
+
+.. c:function:: SUNMatrix SUNMatCloneWithPrecision(SUNMatrix A, SUNPrecision precision)
+
+   Clones the matrix structure with the requested storage format and the
+   same context, without copying entries. The target format must have a
+   descriptor in *A*'s context. If ``clonewithprecision`` is absent, the
+   wrapper uses :c:func:`SUNMatClone` only when the target ID matches the
+   source storage ID and the legacy clone slot is available.
+
+   Returns ``NULL`` on failure. A matrix without an operations table records
+   ``SUN_ERR_ARG_CORRUPT`` if its context is available. An unregistered target or no applicable clone
+   operation is reported as ``SUN_ERR_ARG_INCOMPATIBLE``. A dispatched clone
+   reports its own errors.
+
+.. c:function:: SUNErrCode SUNMatConvert(SUNMatrix source, SUNMatrix destination)
+
+   Converts entries from *source* into the existing *destination*. The
+   wrapper returns ``SUN_ERR_ARG_CORRUPT`` for a missing matrix, context, or
+   operations table, and ``SUN_ERR_ARG_INCOMPATIBLE`` for an unregistered
+   storage ID. After these checks, converting a matrix to itself returns
+   ``SUN_SUCCESS`` without dispatch.
+
+   For distinct matrices, the wrapper calls the destination's ``convert``
+   with the source first and returns its status. If that slot is absent, the
+   wrapper returns ``SUN_ERR_ARG_INCOMPATIBLE``. The dispatched backend checks
+   dimensions and storage compatibility before it modifies the destination,
+   even when optional error checks are disabled. The built-in dense, band, and
+   sparse matrices convert between compatible matrices in working storage.
+
+.. c:function:: void* SUNMatGetDataRaw(SUNMatrix A)
+
+   Returns a borrowed pointer to the backend's data, or ``NULL`` if *A*,
+   its operations table, the ``getdataraw`` slot, or the data is unavailable.
+   The pointer type, memory space, layout, and lifetime are backend-specific.
+   The built-in dense, band, and sparse matrices return their value arrays
+   (not index arrays for sparse matrices).

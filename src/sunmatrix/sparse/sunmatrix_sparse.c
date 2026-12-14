@@ -49,6 +49,26 @@ static SUNErrCode MatTransposeVec_SparseCSC(SUNMatrix A, N_Vector x, N_Vector y)
 static SUNErrCode MatTransposeVec_SparseCSR(SUNMatrix A, N_Vector x, N_Vector y);
 static SUNErrCode format_convert(const SUNMatrix A, SUNMatrix B);
 
+static void* SUNMatGetDataRaw_Sparse(SUNMatrix A)
+{
+  return SUNSparseMatrix_Data(A);
+}
+
+static SUNErrCode SUNMatConvert_Sparse(SUNMatrix A, SUNMatrix B)
+{
+  /* Only a matrix with this backend's own operations converts here. A custom
+     matrix may not define getid, so do not call SUNMatGetID on it. The copy
+     function checks the shapes only with optional checks on, so check them
+     before writing. */
+  if (A->ops->getid != SUNMatGetID_Sparse || B->ops->getid != SUNMatGetID_Sparse ||
+      SUNMatGetPrecision(A) != SUNMatGetPrecision(B))
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  if (!compatibleMatrices(A, B)) { return SUN_ERR_ARG_DIMSMISMATCH; }
+  return SUNMatCopy_Sparse(A, B);
+}
+
 /*
  * -----------------------------------------------------------------
  * exported functions
@@ -89,10 +109,12 @@ SUNMatrix SUNSparseMatrix(sunindextype M, sunindextype N, sunindextype NNZ,
   A->ops->destroy                  = SUNMatDestroy_Sparse;
   A->ops->zero                     = SUNMatZero_Sparse;
   A->ops->copy                     = SUNMatCopy_Sparse;
+  A->ops->convert                  = SUNMatConvert_Sparse;
   A->ops->scaleadd                 = SUNMatScaleAdd_Sparse;
   A->ops->scaleaddi                = SUNMatScaleAddI_Sparse;
   A->ops->matvec                   = SUNMatMatvec_Sparse;
   A->ops->mathermitiantransposevec = SUNMatHermitianTransposeVec_Sparse;
+  A->ops->getdataraw               = SUNMatGetDataRaw_Sparse;
 
   /* Create content */
   content = NULL;

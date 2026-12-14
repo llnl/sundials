@@ -21,6 +21,12 @@
 #include "sundials/sundials_matrix.h"
 %}
 
+// Keep the ops layout, but defer the storage precision API in Fortran.
+%ignore SUNMatGetPrecision;
+%ignore SUNMatCloneWithPrecision;
+%ignore SUNMatConvert;
+%ignore SUNMatGetDataRaw;
+
 // Process and wrap functions in the following files
 %include "sundials/sundials_matrix.h"
 

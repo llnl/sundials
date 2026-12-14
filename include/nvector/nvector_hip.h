@@ -71,6 +71,15 @@ SUNDIALS_EXPORT N_Vector N_VMake_Hip(sunindextype length, sunrealtype* h_vdata_1
 SUNDIALS_EXPORT N_Vector N_VMakeManaged_Hip(sunindextype length,
                                             sunrealtype* vdata_1d,
                                             SUNContext sunctx);
+/* Borrow buffers; only real builds with SUN_PRECISION_WORKING are supported. */
+SUNDIALS_EXPORT
+N_Vector N_VMakeWithPrecision_Hip(sunindextype length, SUNPrecision precision,
+                                  void* h_vdata, void* d_vdata,
+                                  SUNContext sunctx);
+SUNDIALS_EXPORT
+N_Vector N_VMakeManagedWithPrecision_Hip(sunindextype length,
+                                         SUNPrecision precision, void* vdata,
+                                         SUNContext sunctx);
 SUNDIALS_EXPORT sunbooleantype N_VIsManagedMemory_Hip(N_Vector x);
 /* Borrowed streaming policy; invalidated by policy replacement or destruction. */
 SUNDIALS_EXPORT SUNHipExecPolicy* N_VGetKernelExecPolicy_Hip(N_Vector x);

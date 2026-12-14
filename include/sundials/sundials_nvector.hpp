@@ -33,6 +33,61 @@ namespace impl {
 using BaseNVector = BaseObject<N_Vector_, N_Vector_Ops_>;
 } // namespace impl
 
+// The typed C getters require an exact storage precision match.
+template<class T>
+T* GetArrayPointer(N_Vector) = delete;
+
+template<>
+inline float* GetArrayPointer<float>(N_Vector v)
+{
+  return N_VGetArrayPointerSingle(v);
+}
+
+template<>
+inline double* GetArrayPointer<double>(N_Vector v)
+{
+  return N_VGetArrayPointerDouble(v);
+}
+
+template<>
+inline suncomplexfloat* GetArrayPointer<suncomplexfloat>(N_Vector v)
+{
+  return N_VGetArrayPointerComplexSingle(v);
+}
+
+template<>
+inline suncomplexdouble* GetArrayPointer<suncomplexdouble>(N_Vector v)
+{
+  return N_VGetArrayPointerComplexDouble(v);
+}
+
+template<class T>
+T* GetDeviceArrayPointer(N_Vector) = delete;
+
+template<>
+inline float* GetDeviceArrayPointer<float>(N_Vector v)
+{
+  return N_VGetDeviceArrayPointerSingle(v);
+}
+
+template<>
+inline double* GetDeviceArrayPointer<double>(N_Vector v)
+{
+  return N_VGetDeviceArrayPointerDouble(v);
+}
+
+template<>
+inline suncomplexfloat* GetDeviceArrayPointer<suncomplexfloat>(N_Vector v)
+{
+  return N_VGetDeviceArrayPointerComplexSingle(v);
+}
+
+template<>
+inline suncomplexdouble* GetDeviceArrayPointer<suncomplexdouble>(N_Vector v)
+{
+  return N_VGetDeviceArrayPointerComplexDouble(v);
+}
+
 namespace experimental {
 
 struct N_VectorDeleter

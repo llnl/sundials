@@ -80,7 +80,15 @@ SUNDIALS_EXPORT N_Vector N_VMakeManaged_Cuda(sunindextype length,
 SUNDIALS_EXPORT SUNErrCode N_VReplaceArrayPointer_Cuda(sunrealtype* h_data,
                                                      sunrealtype* d_data,
                                                         N_Vector v);
-SUNDIALS_EXPORT sunbooleantype N_VIsManagedMemory_Cuda(N_Vector x);
+/* Borrow buffers; only real builds with SUN_PRECISION_WORKING are supported. */
+SUNDIALS_EXPORT
+N_Vector N_VMakeWithPrecision_Cuda(sunindextype length, SUNPrecision precision,
+                                   void* h_vdata, void* d_vdata,
+                                   SUNContext sunctx);
+SUNDIALS_EXPORT
+N_Vector N_VMakeManagedWithPrecision_Cuda(sunindextype length,
+                                          SUNPrecision precision, void* vdata,
+                                          SUNContext sunctx);SUNDIALS_EXPORT sunbooleantype N_VIsManagedMemory_Cuda(N_Vector x);
 /* Borrowed streaming policy, valid until policy replacement or destruction. */
 SUNDIALS_EXPORT SUNCudaExecPolicy* N_VGetKernelExecPolicy_Cuda(N_Vector x);
 SUNDIALS_EXPORT
