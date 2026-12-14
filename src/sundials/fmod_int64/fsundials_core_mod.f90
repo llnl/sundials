@@ -265,6 +265,22 @@ module fsundials_core_mod
   type(C_FUNPTR), public :: nvgetdevicearraypointerraw
   type(C_FUNPTR), public :: nvsetarraypointerraw
   type(C_FUNPTR), public :: nvsetdevicearraypointerraw
+  type(C_FUNPTR), public :: nvlinearsumcomplex
+  type(C_FUNPTR), public :: nvscalecomplex
+  type(C_FUNPTR), public :: nvconstcomplex
+  type(C_FUNPTR), public :: nvaddconstcomplex
+  type(C_FUNPTR), public :: nvdotprodcomplex
+  type(C_FUNPTR), public :: nvdotprodlocalcomplex
+  type(C_FUNPTR), public :: nvdotprodmulticomplex
+  type(C_FUNPTR), public :: nvdotprodmultilocalcomplex
+  type(C_FUNPTR), public :: nvdotprodmultiallreducecomplex
+  type(C_FUNPTR), public :: nvlinearcombinationcomplex
+  type(C_FUNPTR), public :: nvscaleaddmulticomplex
+  type(C_FUNPTR), public :: nvlinearsumvectorarraycomplex
+  type(C_FUNPTR), public :: nvscalevectorarraycomplex
+  type(C_FUNPTR), public :: nvconstvectorarraycomplex
+  type(C_FUNPTR), public :: nvscaleaddmultivectorarraycomplex
+  type(C_FUNPTR), public :: nvlinearcombinationvectorarraycomplex
  end type N_Vector_Ops
  ! struct struct N_Vector_
  type, bind(C), public :: N_Vector
@@ -372,6 +388,8 @@ module fsundials_core_mod
   type(C_FUNPTR), public :: clonewithprecision
   type(C_FUNPTR), public :: convert
   type(C_FUNPTR), public :: getdataraw
+  type(C_FUNPTR), public :: scaleaddcomplex
+  type(C_FUNPTR), public :: scaleaddicomplex
  end type SUNMatrix_Ops
  ! struct struct SUNMatrix_
  type, bind(C), public :: SUNMatrix

@@ -27,6 +27,10 @@
 %ignore SUNMatConvert;
 %ignore SUNMatGetDataRaw;
 
+// Keep the ops layout, but defer the complex coefficient API in Fortran.
+%ignore SUNMatScaleAddComplex;
+%ignore SUNMatScaleAddIComplex;
+
 // Process and wrap functions in the following files
 %include "sundials/sundials_matrix.h"
 

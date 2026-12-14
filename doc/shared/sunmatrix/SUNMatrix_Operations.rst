@@ -176,6 +176,44 @@ below.
       retval = SUNMatHermitianTransposeVec(A, x, y);
 
 
+.. _SUNMatrix.Ops.Complex:
+
+Complex operations
+------------------
+
+These operations are declared in ``sundials/sundials_matrix.h`` and take
+:c:type:`SUNComplexCoefficient` by value in both REAL and COMPLEX builds.
+The corresponding regular operations are unchanged.
+
+The dedicated slot in *A*'s operation table (``scaleaddcomplex`` or
+``scaleaddicomplex``) takes precedence, and its status is returned without
+retrying the regular operation. If the dedicated slot is absent, COMPLEX
+builds call the regular operation with the coefficient unchanged. REAL builds
+use the regular operation only if every matrix operand has a registered
+storage format in the real domain. This fallback uses the real part of *c*
+and logs a warning when it discards a nonzero imaginary part and
+:cmakeop:`SUNDIALS_ENABLE_ERROR_CHECKS` is enabled. The wrapper propagates the
+regular operation's status. If that operation is unavailable or a REAL
+fallback operand has an unsupported or unregistered domain, the wrapper returns
+``SUN_ERR_NOT_IMPLEMENTED`` without modifying either matrix, regardless of
+whether error checks are enabled.
+
+The two optional slots are appended to ``SUNMatrix_Ops_``; existing member
+offsets are unchanged, but the table is larger. Rebuild custom modules against
+the new headers and use :c:func:`SUNMatNewEmpty` to allocate and initialize the
+table and :c:func:`SUNMatCopyOps` to copy it when cloning.
+
+.. c:function:: SUNErrCode SUNMatScaleAddComplex(SUNComplexCoefficient c, SUNMatrix A, SUNMatrix B)
+
+   Computes :math:`A \gets cA + B` for matrices of the same dimensions,
+   as in :c:func:`SUNMatScaleAdd`.
+
+.. c:function:: SUNErrCode SUNMatScaleAddIComplex(SUNComplexCoefficient c, SUNMatrix A)
+
+   Computes :math:`A \gets cA + I` for a square matrix,
+   as in :c:func:`SUNMatScaleAddI`.
+
+
 .. _SUNMatrix.Ops.Precision:
 
 Storage precision operations

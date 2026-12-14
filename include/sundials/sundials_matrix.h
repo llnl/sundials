@@ -107,6 +107,8 @@ struct SUNMatrix_Ops_
   SUNMatrix (*clonewithprecision)(SUNMatrix, SUNPrecision);
   SUNErrCode (*convert)(SUNMatrix source, SUNMatrix destination);
   void* (*getdataraw)(SUNMatrix);
+  SUNErrCode (*scaleaddcomplex)(SUNComplexCoefficient, SUNMatrix, SUNMatrix);
+  SUNErrCode (*scaleaddicomplex)(SUNComplexCoefficient, SUNMatrix);
 };
 
 /* A matrix is a structure with an implementation-dependent
@@ -152,6 +154,21 @@ SUNErrCode SUNMatScaleAdd(sunscalartype c, SUNMatrix A, SUNMatrix B);
 
 SUNDIALS_EXPORT
 SUNErrCode SUNMatScaleAddI(sunscalartype c, SUNMatrix A);
+
+/* Complex-coefficient variants of SUNMatScaleAdd and SUNMatScaleAddI. A
+   dedicated operation takes precedence over the corresponding regular one.
+   Complex builds forward c unchanged. In real builds, fallback requires
+   all operands to have registered real precision domains and uses only the
+   real component of c. Discarding a nonzero imaginary component logs a
+   warning when error checks are enabled.
+   If no applicable operation exists, returns SUN_ERR_NOT_IMPLEMENTED without
+   modifying the matrices. */
+SUNDIALS_EXPORT
+SUNErrCode SUNMatScaleAddComplex(SUNComplexCoefficient c, SUNMatrix A,
+                                 SUNMatrix B);
+
+SUNDIALS_EXPORT
+SUNErrCode SUNMatScaleAddIComplex(SUNComplexCoefficient c, SUNMatrix A);
 
 SUNDIALS_EXPORT
 SUNErrCode SUNMatMatvecSetup(SUNMatrix A);

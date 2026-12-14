@@ -196,6 +196,29 @@ typedef double _Complex suncomplexdouble;
 
 #endif /* !__cplusplus */
 
+/* C-compatible carrier for new by-value complex API parameters. The C++
+   arithmetic type (suncomplextype) is not a portable by-value C ABI. */
+#if !defined(__cplusplus)
+typedef suncomplextype SUNComplexCoefficient;
+#elif defined(_MSC_VER)
+#include <complex.h>
+#if defined(SUNDIALS_SINGLE_PRECISION)
+typedef _Fcomplex SUNComplexCoefficient;
+#elif defined(SUNDIALS_DOUBLE_PRECISION)
+typedef _Dcomplex SUNComplexCoefficient;
+#else
+typedef _Lcomplex SUNComplexCoefficient;
+#endif
+#else
+#if defined(SUNDIALS_SINGLE_PRECISION)
+__extension__ typedef float _Complex SUNComplexCoefficient;
+#elif defined(SUNDIALS_DOUBLE_PRECISION)
+__extension__ typedef double _Complex SUNComplexCoefficient;
+#else
+__extension__ typedef long double _Complex SUNComplexCoefficient;
+#endif
+#endif
+
 /*
  *------------------------------------------------------------------
  * Type sunscalartype

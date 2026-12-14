@@ -64,6 +64,29 @@ target_link_libraries(
                                       sundials_sunmatrixdense)
 add_test(NAME test_sundials_precision_api COMMAND test_sundials_precision_api)
 
+add_executable(test_sundials_complex_api test_sundials_complex_api.c
+                                         test_sundials_complex_api.cpp)
+# Keep the C and C++ ABI callers in separate translation units.
+set_target_properties(
+  test_sundials_complex_api
+  PROPERTIES C_EXTENSIONS OFF CXX_EXTENSIONS OFF
+             INTERPROCEDURAL_OPTIMIZATION OFF UNITY_BUILD OFF)
+target_link_libraries(
+  test_sundials_complex_api PRIVATE sundials_core sundials_nvecserial
+                                    sundials_sunmatrixdense)
+add_test(NAME test_sundials_complex_api COMMAND test_sundials_complex_api)
+
+if(TARGET sundials_nvecparallel AND MPIEXEC_EXECUTABLE)
+  add_executable(test_sundials_complex_api_mpi test_sundials_complex_api_mpi.c)
+  target_link_libraries(test_sundials_complex_api_mpi
+                        PRIVATE sundials_nvecparallel)
+  add_test(NAME test_sundials_complex_api_mpi
+           COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+                   ${MPIEXEC_PREFLAGS} $<TARGET_FILE:test_sundials_complex_api_mpi>
+                   ${MPIEXEC_POSTFLAGS})
+  set_tests_properties(test_sundials_complex_api_mpi PROPERTIES PROCESSORS 2)
+endif()
+
 add_executable(test_sundials_format_guards test_sundials_format_guards.c)
 target_include_directories(test_sundials_format_guards
                            PRIVATE ${PROJECT_SOURCE_DIR}/src/sundials)

@@ -402,7 +402,7 @@ operations below.
       ``N_VDotProd(x, y)``. Use :c:func:`N_VDotProdReal` with a
       :c:type:`sunrealtype` output pointer and check its status for a real result;
       the former ``N_VDotProdScalar`` operation now uses the unsuffixed name.
-      This scalar-typed API is distinct from a future always-complex API.
+      Use :c:func:`N_VDotProdComplex` for a complex result in either scalar build.
       Norm, minimum, and maximum reductions remain real-valued and are not
       converted to scalar-typed output-pointer interfaces.
 
@@ -1230,6 +1230,136 @@ communication will be required.
    .. code-block:: c
 
       retval = N_VDotProdMultiAllReduce(nv, x, d);
+
+
+.. _NVectors.Ops.Complex:
+
+Complex operations
+------------------
+
+These operations are declared in ``sundials/sundials_nvector.h`` and are
+available in both REAL and COMPLEX builds. They return :c:type:`SUNErrCode`
+and use :c:type:`SUNComplexCoefficient` for by-value coefficients and
+``suncomplextype*`` for coefficient arrays and results, independent of
+:c:type:`sunscalartype`. The corresponding regular operations are unchanged.
+
+A dedicated complex operation slot takes precedence over fallback, and its
+status is returned without retrying the regular operation. The optional slots
+are appended to ``N_Vector_Ops_``; existing member offsets are unchanged, but
+the table is larger. Rebuild custom modules against the new headers and use
+:c:func:`N_VNewEmpty` to allocate and initialize the table and
+:c:func:`N_VCopyOps` to copy it when cloning.
+
+Without a dedicated slot, COMPLEX builds use the corresponding regular
+operation with complex values unchanged. In REAL builds, fallback is available
+only when every vector operand (including outputs and array entries) has a
+registered storage format in the real domain. Unsupported or unregistered
+domains return ``SUN_ERR_NOT_IMPLEMENTED`` before any vector or result buffer
+is modified, even when error checks are disabled. The real-domain check does
+not replace the regular operation's format compatibility requirements.
+Fallback uses only the real part of each coefficient; discarding a nonzero
+imaginary part logs a warning when :cmakeop:`SUNDIALS_ENABLE_ERROR_CHECKS` is
+enabled. If there is no applicable regular operation, the wrapper returns
+``SUN_ERR_NOT_IMPLEMENTED``. Status-returning fallback operations propagate
+their status.
+
+Elementwise and fused operations
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. c:function:: SUNErrCode N_VLinearSumComplex(SUNComplexCoefficient a, N_Vector x, SUNComplexCoefficient b, N_Vector y, N_Vector z)
+
+   Computes :math:`z \gets ax + by` as in :c:func:`N_VLinearSum`.
+
+.. c:function:: SUNErrCode N_VScaleComplex(SUNComplexCoefficient c, N_Vector x, N_Vector z)
+
+   Computes :math:`z \gets cx` as in :c:func:`N_VScale`.
+
+.. c:function:: SUNErrCode N_VConstComplex(SUNComplexCoefficient c, N_Vector z)
+
+   Fills *z* with *c* as in :c:func:`N_VConst`.
+
+.. c:function:: SUNErrCode N_VAddConstComplex(N_Vector x, SUNComplexCoefficient b, N_Vector z)
+
+   Adds *b* to every entry of *x*, storing the result in *z*, as in
+   :c:func:`N_VAddConst`.
+
+.. c:function:: SUNErrCode N_VLinearCombinationComplex(int nvec, suncomplextype* c_1d, N_Vector* X_1d, N_Vector z)
+
+   Combines *nvec* input vectors using *nvec* coefficients, as in
+   :c:func:`N_VLinearCombination`.
+
+.. c:function:: SUNErrCode N_VScaleAddMultiComplex(int nvec, suncomplextype* a_1d, N_Vector x, N_Vector* Y_1d, N_Vector* Z_1d)
+
+   Computes ``Z_1d[j] = a_1d[j] * x + Y_1d[j]`` for *nvec* coefficients and
+   vector pairs, as in :c:func:`N_VScaleAddMulti`.
+
+Dot products and reductions
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Dot-product wrappers write their results only on ``SUN_SUCCESS``. In REAL
+fallback, computed dot products are promoted to :c:type:`suncomplextype`
+with zero imaginary part. The allreduce instead preserves both components of
+the supplied local contributions.
+
+.. c:function:: SUNErrCode N_VDotProdComplex(N_Vector x, N_Vector y, suncomplextype* result)
+
+   Stores one global Hermitian inner product, conjugating *x* as in
+   :c:func:`N_VDotProd`.
+
+.. c:function:: SUNErrCode N_VDotProdLocalComplex(N_Vector x, N_Vector y, suncomplextype* result)
+
+   Stores one task-local Hermitian inner product without a collective,
+   conjugating *x* as in :c:func:`N_VDotProdLocal`.
+
+.. c:function:: SUNErrCode N_VDotProdMultiComplex(int nvec, N_Vector x, N_Vector* Y_1d, suncomplextype* dotprods_1d)
+
+   Stores *nvec* global inner products for the *nvec* vectors in *Y_1d*.
+   Conjugates each ``Y_1d[j]``, not *x*, as in :c:func:`N_VDotProdMulti`.
+
+.. c:function:: SUNErrCode N_VDotProdMultiLocalComplex(int nvec, N_Vector x, N_Vector* Y_1d, suncomplextype* dotprods_1d)
+
+   Stores *nvec* task-local inner products without a collective. Conjugates
+   each ``Y_1d[j]``, not *x*, as in :c:func:`N_VDotProdMultiLocal`.
+
+.. c:function:: SUNErrCode N_VDotProdMultiAllReduceComplex(int nvec_total, N_Vector x, suncomplextype* sum_1d)
+
+   Sums the *nvec_total* complex entries of *sum_1d* across the communicator
+   associated with *x*, replacing them on success as in
+   :c:func:`N_VDotProdMultiAllReduce`. This operation does not compute dot
+   products or apply conjugation. In REAL fallback it uses a single real
+   collective with count ``2 * nvec_total`` to reduce both components, even
+   when the local imaginary parts are zero. If the doubled count would
+   exceed ``INT_MAX``, it returns ``SUN_ERR_ARG_OUTOFRANGE`` before reducing.
+
+Vector-array operations
+~~~~~~~~~~~~~~~~~~~~~~~
+
+One-dimensional vector arrays contain *nvec* vectors. Two-dimensional vector
+arrays are indexed ``[sum][vector]`` and contain *nsum* arrays of *nvec* vectors.
+
+.. c:function:: SUNErrCode N_VLinearSumVectorArrayComplex(int nvec, SUNComplexCoefficient a, N_Vector* X_1d, SUNComplexCoefficient b, N_Vector* Y_1d, N_Vector* Z_1d)
+
+   Applies :c:func:`N_VLinearSumVectorArray` with the same *a* and *b* for
+   all vector pairs.
+
+.. c:function:: SUNErrCode N_VScaleVectorArrayComplex(int nvec, suncomplextype* c_1d, N_Vector* X_1d, N_Vector* Z_1d)
+
+   Applies :c:func:`N_VScaleVectorArray` with one coefficient per vector.
+
+.. c:function:: SUNErrCode N_VConstVectorArrayComplex(int nvec, SUNComplexCoefficient c, N_Vector* Z_1d)
+
+   Applies :c:func:`N_VConstVectorArray` with the same constant for all vectors.
+
+.. c:function:: SUNErrCode N_VScaleAddMultiVectorArrayComplex(int nvec, int nsum, suncomplextype* a_1d, N_Vector* X_1d, N_Vector** Y_2d, N_Vector** Z_2d)
+
+   Uses *nsum* coefficients, one per row of *Y_2d* and *Z_2d*, as in
+   :c:func:`N_VScaleAddMultiVectorArray`.
+
+.. c:function:: SUNErrCode N_VLinearCombinationVectorArrayComplex(int nvec, int nsum, suncomplextype* c_1d, N_Vector** X_2d, N_Vector* Z_1d)
+
+   Combines the rows of *X_2d* into *Z_1d* using *nsum* coefficients, as in
+   :c:func:`N_VLinearCombinationVectorArray`. If *Z_1d* aliases an input row,
+   it must be the first row.
 
 
 .. _NVectors.Ops.Exchange:
