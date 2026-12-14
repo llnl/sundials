@@ -59,6 +59,7 @@ set(sundials_HEADERS
     sundials_nonlinearsolver.hpp
     sundials_nvector.h
     sundials_nvector.hpp
+    sundials_precision.h
     sundials_profiler.h
     sundials_profiler.hpp
     sundials_stepper.h
@@ -114,6 +115,7 @@ set(sundials_SOURCES
     sundials_nonlinearsolver.c
     sundials_nvector_senswrapper.c
     sundials_nvector.c
+    sundials_precision.c
     sundials_stepper.c
     sundials_profiler.c
     sundials_sparse_dq.c

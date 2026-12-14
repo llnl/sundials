@@ -47,6 +47,16 @@ endif()
 
 
 ### REMAINING TESTS ###
+add_executable(test_sundials_precision_registry test_sundials_precision_registry.c)
+target_link_libraries(test_sundials_precision_registry PRIVATE sundials_core)
+add_test(NAME test_sundials_precision_registry
+         COMMAND test_sundials_precision_registry)
+
+add_executable(test_sundials_precision_header test_sundials_precision_header.cpp)
+target_link_libraries(test_sundials_precision_header PRIVATE sundials_core)
+add_test(NAME test_sundials_precision_header
+         COMMAND test_sundials_precision_header)
+
 # List of test tuples of the form "name\;args"
 set(unit_tests "test_sundials_QRfactorization\;" 
                "test_sundials_GramSchmidt\;ClassicalGS\;"

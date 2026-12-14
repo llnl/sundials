@@ -41,7 +41,10 @@ struct SUNContext_
   SUNErrCode last_err;
   SUNErrHandler err_handler;
   SUNComm comm;
+  struct SUNPrecisionRegistryEntry_* precision_registry;
 };
+
+void sunPrecisionRegistry_Destroy(SUNContext sunctx);
 
 #ifdef __cplusplus
 }

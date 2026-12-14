@@ -33,6 +33,7 @@
 #include <sundials/sundials_memory.h>
 #include <sundials/sundials_nonlinearsolver.h>
 #include <sundials/sundials_nvector.h>
+#include <sundials/sundials_precision.h>
 #include <sundials/sundials_profiler.h>
 #include <sundials/sundials_stepper.h>
 #include <sundials/sundials_types.h>
