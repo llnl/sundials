@@ -139,7 +139,6 @@ int main(int argc, char* argv[])
   fails += Test_SUNLinSolGetType(LS, SUNLINEARSOLVER_DIRECT, 0);
   fails += Test_SUNLinSolGetID(LS, SUNLINEARSOLVER_KLU, 0);
   fails += Test_SUNLinSolLastFlag(LS, 0);
-  fails += Test_SUNLinSolSpace(LS, 0);
 
   /* Test 'Get' routines */
   symbolic = SUNLinSol_KLUGetSymbolic(LS);
@@ -171,11 +170,11 @@ int main(int argc, char* argv[])
     printf("\nA =\n");
     SUNSparseMatrix_Print(A, stdout);
     printf("\nx (original) =\n");
-    N_VPrint_Serial(y);
+    N_VPrint(y);
     printf("\nb =\n");
-    N_VPrint_Serial(b);
+    N_VPrint(b);
     printf("\nx (computed) =\n");
-    N_VPrint_Serial(x);
+    N_VPrint(x);
   }
   else { printf("SUCCESS: SUNLinSol module passed all tests \n \n"); }
 
@@ -202,7 +201,7 @@ int check_vector(N_Vector X, N_Vector Y, sunrealtype tol)
 
   Xdata        = N_VGetArrayPointer(X);
   Ydata        = N_VGetArrayPointer(Y);
-  local_length = N_VGetLength_Serial(X);
+  local_length = N_VGetLength(X);
 
   /* check vector data */
   for (i = 0; i < local_length; i++)
@@ -229,4 +228,4 @@ int check_vector(N_Vector X, N_Vector Y, sunrealtype tol)
   else { return (0); }
 }
 
-void sync_device() {}
+void sync_device(void) {}

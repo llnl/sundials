@@ -43,7 +43,7 @@ using namespace problems::kpr;
 // can call ARKodeGetLastTime etc in the step and stage pre/postprocessing
 // callback functions below.  This would normally be stored in user_data, but
 // here we reuse problem definitions from other tests.
-void* arkode_mem = nullptr;
+static void* arkode_mem = nullptr;
 static int pre_step(sunrealtype t, N_Vector y, long int step, int attempt,
                     void* user_data);
 static int post_step(sunrealtype t, N_Vector y, long int step, void* user_data);
@@ -96,8 +96,8 @@ int main(int argc, char* argv[])
   if (check_flag(flag, "ARKodeSStolerances")) { return 1; }
 
   MRIStepInnerStepper stepper = nullptr;
-  flag = ARKStepCreateMRIStepInnerStepper(inner_arkode_mem, &stepper);
-  if (check_flag(flag, "ARKStepCreateMRIStepInnerStepper")) { return 1; }
+  flag = ARKodeCreateMRIStepInnerStepper(inner_arkode_mem, &stepper);
+  if (check_flag(flag, "ARKodeCreateMRIStepInnerStepper")) { return 1; }
 
   // Create MRIStep memory structure
   if (method_type == 0)

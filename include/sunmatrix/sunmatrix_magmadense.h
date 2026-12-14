@@ -38,7 +38,7 @@
 extern "C" {
 #endif
 
-struct _SUNMatrixContent_MagmaDense
+struct SUNMatrixContent_MagmaDense_
 {
   int last_flag;           /* last error code returned by magma  */
   int device_id;           /* device ID used by magma            */
@@ -54,7 +54,7 @@ struct _SUNMatrixContent_MagmaDense
   magma_queue_t q;         /* operation queue (i.e. stream)      */
 };
 
-typedef struct _SUNMatrixContent_MagmaDense* SUNMatrixContent_MagmaDense;
+typedef struct SUNMatrixContent_MagmaDense_* SUNMatrixContent_MagmaDense;
 
 /* ---------------------------------------
  * Implementation specific functions
@@ -123,9 +123,6 @@ SUNDIALS_EXPORT SUNErrCode SUNMatScaleAddI_MagmaDense(sunrealtype c, SUNMatrix A
 SUNDIALS_EXPORT SUNErrCode SUNMatMatvecSetup_MagmaDense(SUNMatrix A);
 SUNDIALS_EXPORT SUNErrCode SUNMatMatvec_MagmaDense(SUNMatrix A, N_Vector x,
                                                    N_Vector y);
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNMatSpace_MagmaDense(SUNMatrix A, long int* lenrw, long int* leniw);
 
 #ifdef __cplusplus
 }

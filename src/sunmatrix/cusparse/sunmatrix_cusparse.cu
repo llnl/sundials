@@ -98,7 +98,7 @@ static cusparseStatus_t CreateSpMatDescr(SUNMatrix, cusparseSpMatDescr_t*);
 class SUNCuSparseMatrixExecPolicy : public ExecPolicy
 {
 public:
-  SUNCuSparseMatrixExecPolicy(const cudaStream_t stream = 0)
+  SUNCuSparseMatrixExecPolicy(const cudaStream_t stream = nullptr)
     : ExecPolicy(stream)
   {}
 

@@ -46,7 +46,7 @@ extern "C" {
 
 /* Hermite interpolation structure */
 
-struct _ARKInterpContent_Hermite
+struct ARKInterpContent_Hermite_
 {
   int degree;       /* maximum interpolant degree to use           */
   N_Vector fold;    /* f(t,y) at beginning of last successful step */
@@ -58,7 +58,7 @@ struct _ARKInterpContent_Hermite
   sunrealtype h;    /* last successful step size                   */
 };
 
-typedef struct _ARKInterpContent_Hermite* ARKInterpContent_Hermite;
+typedef struct ARKInterpContent_Hermite_* ARKInterpContent_Hermite;
 
 /* Hermite structure accessor macros */
 
@@ -77,9 +77,8 @@ typedef struct _ARKInterpContent_Hermite* ARKInterpContent_Hermite;
 ARKInterp arkInterpCreate_Hermite(ARKodeMem ark_mem, int degree);
 int arkInterpResize_Hermite(ARKodeMem ark_mem, ARKInterp interp,
                             ARKVecResizeFn resize, void* resize_data,
-                            sunindextype lrw_diff, sunindextype liw_diff,
                             N_Vector tmpl);
-void arkInterpFree_Hermite(ARKodeMem ark_mem, ARKInterp interp);
+void arkInterpFree_Hermite(ARKInterp interp);
 void arkInterpPrintMem_Hermite(ARKInterp interp, FILE* outfile);
 int arkInterpSetDegree_Hermite(ARKodeMem ark_mem, ARKInterp interp, int degree);
 int arkInterpInit_Hermite(ARKodeMem ark_mem, ARKInterp interp, sunrealtype tnew);
@@ -94,7 +93,7 @@ int arkInterpEvaluate_Hermite(ARKodeMem ark_mem, ARKInterp interp,
 
 /* Lagrange interpolation structure */
 
-struct _ARKInterpContent_Lagrange
+struct ARKInterpContent_Lagrange_
 {
   int nmax;           /* number of previous solutions to use      */
   int nmaxalloc;      /* vectors allocated for previous solutions */
@@ -104,7 +103,7 @@ struct _ARKInterpContent_Lagrange
   sunrealtype tround; /* unit roundoff for 't' values             */
 };
 
-typedef struct _ARKInterpContent_Lagrange* ARKInterpContent_Lagrange;
+typedef struct ARKInterpContent_Lagrange_* ARKInterpContent_Lagrange;
 
 /* Lagrange structure accessor macros */
 
@@ -123,9 +122,8 @@ typedef struct _ARKInterpContent_Lagrange* ARKInterpContent_Lagrange;
 ARKInterp arkInterpCreate_Lagrange(ARKodeMem ark_mem, int degree);
 int arkInterpResize_Lagrange(ARKodeMem ark_mem, ARKInterp interp,
                              ARKVecResizeFn resize, void* resize_data,
-                             sunindextype lrw_diff, sunindextype liw_diff,
                              N_Vector tmpl);
-void arkInterpFree_Lagrange(ARKodeMem ark_mem, ARKInterp interp);
+void arkInterpFree_Lagrange(ARKInterp interp);
 void arkInterpPrintMem_Lagrange(ARKInterp interp, FILE* outfile);
 int arkInterpSetDegree_Lagrange(ARKodeMem ark_mem, ARKInterp interp, int degree);
 int arkInterpInit_Lagrange(ARKodeMem ark_mem, ARKInterp interp, sunrealtype tnew);

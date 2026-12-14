@@ -79,8 +79,7 @@ int IDABBDPrecInit(void* ida_mem, sunindextype Nlocal, sunindextype mudq,
   IDAMem IDA_mem;
   IDALsMem idals_mem;
   IBBDPrecData pdata;
-  sunindextype muk, mlk, storage_mu, lrw1, liw1;
-  long int lrw, liw;
+  sunindextype muk, mlk, storage_mu;
   int flag;
 
   if (ida_mem == NULL)
@@ -275,31 +274,7 @@ int IDABBDPrecInit(void* ida_mem, sunindextype Nlocal, sunindextype mudq,
   /* Set work space sizes and initialize nge. */
   pdata->rpwsize = 0;
   pdata->ipwsize = 0;
-  if (IDA_mem->ida_tempv1->ops->nvspace)
-  {
-    N_VSpace(IDA_mem->ida_tempv1, &lrw1, &liw1);
-    pdata->rpwsize += 4 * lrw1;
-    pdata->ipwsize += 4 * liw1;
-  }
-  if (pdata->rlocal->ops->nvspace)
-  {
-    N_VSpace(pdata->rlocal, &lrw1, &liw1);
-    pdata->rpwsize += 2 * lrw1;
-    pdata->ipwsize += 2 * liw1;
-  }
-  if (pdata->PP->ops->space)
-  {
-    flag = SUNMatSpace(pdata->PP, &lrw, &liw);
-    pdata->rpwsize += lrw;
-    pdata->ipwsize += liw;
-  }
-  if (pdata->LS->ops->space)
-  {
-    flag = SUNLinSolSpace(pdata->LS, &lrw, &liw);
-    pdata->rpwsize += lrw;
-    pdata->ipwsize += liw;
-  }
-  pdata->nge = 0;
+  pdata->nge     = 0;
 
   /* make sure pdata is free from any previous allocations */
   if (idals_mem->pfree) { idals_mem->pfree(IDA_mem); }
@@ -366,42 +341,6 @@ int IDABBDPrecReInit(void* ida_mem, sunindextype mudq, sunindextype mldq,
 }
 
 /*-------------------------------------------------------------*/
-int IDABBDPrecGetWorkSpace(void* ida_mem, long int* lenrwBBDP, long int* leniwBBDP)
-{
-  IDAMem IDA_mem;
-  IDALsMem idals_mem;
-  IBBDPrecData pdata;
-
-  if (ida_mem == NULL)
-  {
-    IDAProcessError(NULL, IDALS_MEM_NULL, __LINE__, __func__, __FILE__,
-                    MSGBBD_MEM_NULL);
-    return (IDALS_MEM_NULL);
-  }
-  IDA_mem = (IDAMem)ida_mem;
-
-  if (IDA_mem->ida_lmem == NULL)
-  {
-    IDAProcessError(IDA_mem, IDALS_LMEM_NULL, __LINE__, __func__, __FILE__,
-                    MSGBBD_LMEM_NULL);
-    return (IDALS_LMEM_NULL);
-  }
-  idals_mem = (IDALsMem)IDA_mem->ida_lmem;
-
-  if (idals_mem->pdata == NULL)
-  {
-    IDAProcessError(IDA_mem, IDALS_PMEM_NULL, __LINE__, __func__, __FILE__,
-                    MSGBBD_PMEM_NULL);
-    return (IDALS_PMEM_NULL);
-  }
-  pdata = (IBBDPrecData)idals_mem->pdata;
-
-  *lenrwBBDP = pdata->rpwsize;
-  *leniwBBDP = pdata->ipwsize;
-
-  return (IDALS_SUCCESS);
-}
-
 /*-------------------------------------------------------------*/
 int IDABBDPrecGetNumGfnEvals(void* ida_mem, long int* ngevalsBBDP)
 {
@@ -496,7 +435,7 @@ static int IDABBDPrecSetup(sunrealtype tt, N_Vector yy, N_Vector yp,
   if (retval > 0) { return (1); }
 
   /* Do LU factorization of matrix and return error flag */
-  retval = SUNLinSolSetup_Band(pdata->LS, pdata->PP);
+  retval = SUNLinSolSetup(pdata->LS, pdata->PP);
   return (retval);
 }
 
@@ -737,49 +676,14 @@ int IDABBDPrecInitB(void* ida_mem, int which, sunindextype NlocalB,
                     sunindextype mlkeepB, sunrealtype dq_rel_yyB,
                     IDABBDLocalFnB glocalB, IDABBDCommFnB gcommB)
 {
-  IDAMem IDA_mem;
-  IDAadjMem IDAADJ_mem;
-  IDABMem IDAB_mem;
-  IDABBDPrecDataB idabbdB_mem;
-  void* ida_memB;
-  int flag;
+  IDAMem IDA_mem       = NULL;
+  IDAadjMem IDAADJ_mem = NULL;
+  IDABMem IDAB_mem     = NULL;
+  void* ida_memB       = NULL;
 
-  /* Check if ida_mem is all right. */
-  if (ida_mem == NULL)
-  {
-    IDAProcessError(NULL, IDALS_MEM_NULL, __LINE__, __func__, __FILE__,
-                    MSG_LS_IDAMEM_NULL);
-    return (IDALS_MEM_NULL);
-  }
-  IDA_mem = (IDAMem)ida_mem;
-
-  /* Is ASA initialized? */
-  if (IDA_mem->ida_adjMallocDone == SUNFALSE)
-  {
-    IDAProcessError(IDA_mem, IDALS_NO_ADJ, __LINE__, __func__, __FILE__,
-                    MSG_LS_NO_ADJ);
-    return (IDALS_NO_ADJ);
-  }
-  IDAADJ_mem = IDA_mem->ida_adj_mem;
-
-  /* Check the value of which */
-  if (which >= IDAADJ_mem->ia_nbckpbs)
-  {
-    IDAProcessError(IDA_mem, IDALS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_LS_BAD_WHICH);
-    return (IDALS_ILL_INPUT);
-  }
-
-  /* Find the IDABMem entry in the linked list corresponding to 'which'. */
-  IDAB_mem = IDAADJ_mem->IDAB_mem;
-  while (IDAB_mem != NULL)
-  {
-    if (which == IDAB_mem->ida_index) { break; }
-    /* advance */
-    IDAB_mem = IDAB_mem->ida_next;
-  }
-  /* ida_mem corresponding to 'which' problem. */
-  ida_memB = (void*)IDAB_mem->IDA_mem;
+  int flag = idaaGetMem(ida_mem, which, &IDA_mem, &IDAADJ_mem, &IDAB_mem,
+                        &ida_memB);
+  if (flag != IDA_SUCCESS) { return flag; }
 
   /* Initialize the BBD preconditioner for this backward problem. */
   flag = IDABBDPrecInit(ida_memB, NlocalB, mudqB, mldqB, mukeepB, mlkeepB,
@@ -788,8 +692,8 @@ int IDABBDPrecInitB(void* ida_mem, int which, sunindextype NlocalB,
 
   /* Allocate memory for IDABBDPrecDataB to store the user-provided
      functions which will be called from the wrappers */
-  idabbdB_mem = NULL;
-  idabbdB_mem = (IDABBDPrecDataB)malloc(sizeof(*idabbdB_mem));
+  IDABBDPrecDataB idabbdB_mem = NULL;
+  idabbdB_mem                 = (IDABBDPrecDataB)malloc(sizeof(*idabbdB_mem));
   if (idabbdB_mem == NULL)
   {
     IDAProcessError(IDA_mem, IDALS_MEM_FAIL, __LINE__, __func__, __FILE__,
@@ -812,52 +716,17 @@ int IDABBDPrecInitB(void* ida_mem, int which, sunindextype NlocalB,
 int IDABBDPrecReInitB(void* ida_mem, int which, sunindextype mudqB,
                       sunindextype mldqB, sunrealtype dq_rel_yyB)
 {
-  IDAMem IDA_mem;
-  IDAadjMem IDAADJ_mem;
-  IDABMem IDAB_mem;
-  void* ida_memB;
-  int flag;
+  IDAMem IDA_mem       = NULL;
+  IDAadjMem IDAADJ_mem = NULL;
+  IDABMem IDAB_mem     = NULL;
+  void* ida_memB       = NULL;
 
-  /* Check if ida_mem is all right. */
-  if (ida_mem == NULL)
-  {
-    IDAProcessError(NULL, IDALS_MEM_NULL, __LINE__, __func__, __FILE__,
-                    MSG_LS_IDAMEM_NULL);
-    return (IDALS_MEM_NULL);
-  }
-  IDA_mem = (IDAMem)ida_mem;
-
-  /* Is ASA initialized? */
-  if (IDA_mem->ida_adjMallocDone == SUNFALSE)
-  {
-    IDAProcessError(IDA_mem, IDALS_NO_ADJ, __LINE__, __func__, __FILE__,
-                    MSG_LS_NO_ADJ);
-    return (IDALS_NO_ADJ);
-  }
-  IDAADJ_mem = IDA_mem->ida_adj_mem;
-
-  /* Check the value of which */
-  if (which >= IDAADJ_mem->ia_nbckpbs)
-  {
-    IDAProcessError(IDA_mem, IDALS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_LS_BAD_WHICH);
-    return (IDALS_ILL_INPUT);
-  }
-
-  /* Find the IDABMem entry in the linked list corresponding to 'which'. */
-  IDAB_mem = IDAADJ_mem->IDAB_mem;
-  while (IDAB_mem != NULL)
-  {
-    if (which == IDAB_mem->ida_index) { break; }
-    /* advance */
-    IDAB_mem = IDAB_mem->ida_next;
-  }
-  /* ida_mem corresponding to 'which' backward problem. */
-  ida_memB = (void*)IDAB_mem->IDA_mem;
+  int flag = idaaGetMem(ida_mem, which, &IDA_mem, &IDAADJ_mem, &IDAB_mem,
+                        &ida_memB);
+  if (flag != IDA_SUCCESS) { return flag; }
 
   /* ReInitialize the BBD preconditioner for this backward problem. */
-  flag = IDABBDPrecReInit(ida_memB, mudqB, mldqB, dq_rel_yyB);
-  return (flag);
+  return IDABBDPrecReInit(ida_memB, mudqB, mldqB, dq_rel_yyB);
 }
 
 /*-------------------------------------------------------------*/

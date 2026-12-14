@@ -318,7 +318,7 @@ SUNErrCode SUNMemoryHelper_CopyAsync_Cuda(SUNMemoryHelper helper, SUNMemory dst,
 {
   int retval          = SUN_SUCCESS;
   cudaError_t cuerr   = cudaSuccess;
-  cudaStream_t stream = 0;
+  cudaStream_t stream = nullptr;
 
   if (queue != NULL) { stream = *((cudaStream_t*)queue); }
   else if (helper->queue != NULL) { stream = *((cudaStream_t*)helper->queue); }

@@ -56,13 +56,13 @@ typedef enum SUNAdaptController_Type SUNAdaptController_Type;
  * ----------------------------------------------------------------- */
 
 /* Forward reference for pointer to SUNAdaptController_Ops object */
-typedef _SUNDIALS_STRUCT_ _generic_SUNAdaptController_Ops* SUNAdaptController_Ops;
+typedef SUNDIALS_STRUCT SUNAdaptController_Ops_* SUNAdaptController_Ops;
 
 /* Forward reference for pointer to SUNAdaptController object */
-typedef _SUNDIALS_STRUCT_ _generic_SUNAdaptController* SUNAdaptController;
+typedef SUNDIALS_STRUCT SUNAdaptController_* SUNAdaptController;
 
 /* Structure containing function pointers to controller operations  */
-struct _generic_SUNAdaptController_Ops
+struct SUNAdaptController_Ops_
 {
   /* REQUIRED of all controller implementations. */
   SUNAdaptController_Type (*gettype)(SUNAdaptController C);
@@ -89,13 +89,12 @@ struct _generic_SUNAdaptController_Ops
   SUNErrCode (*updatemrihtol)(SUNAdaptController C, sunrealtype H,
                               sunrealtype tolfac, sunrealtype DSM,
                               sunrealtype dsm);
-  SUNErrCode (*space)(SUNAdaptController C, long int* lenrw, long int* leniw);
 };
 
 /* A SUNAdaptController is a structure with an implementation-dependent
    'content' field, and a pointer to a structure of
    operations corresponding to that implementation. */
-struct _generic_SUNAdaptController
+struct SUNAdaptController_
 {
   void* content;
   SUNAdaptController_Ops ops;
@@ -194,11 +193,6 @@ SUNErrCode SUNAdaptController_UpdateMRIHTol(SUNAdaptController C, sunrealtype H,
                                             sunrealtype dsm);
 
 /* Function to return the memory requirements of the controller object. */
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNAdaptController_Space(SUNAdaptController C, long int* lenrw,
-                                    long int* leniw);
-
 #ifdef __cplusplus
 }
 #endif

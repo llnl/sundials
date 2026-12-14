@@ -35,7 +35,7 @@ extern "C" {
  * ARKUserControl implementation of SUNAdaptController
  * --------------------------------------------------- */
 
-struct _ARKUserControlContent
+struct ARKUserControlContent_
 {
   sunrealtype hp;    /* h from previous step */
   sunrealtype hpp;   /* h from 2 steps ago */
@@ -46,7 +46,7 @@ struct _ARKUserControlContent
   void* hadapt_data; /* user-provided data pointer */
 };
 
-typedef struct _ARKUserControlContent* ARKUserControlContent;
+typedef struct ARKUserControlContent_* ARKUserControlContent;
 
 /* ------------------
  * Exported Functions
@@ -72,10 +72,6 @@ SUNDIALS_EXPORT
 SUNErrCode SUNAdaptController_UpdateH_ARKUserControl(SUNAdaptController C,
                                                      sunrealtype h,
                                                      sunrealtype dsm);
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_Space_ARKUserControl(SUNAdaptController C,
-                                                   long int* lenrw,
-                                                   long int* leniw);
 
 #ifdef __cplusplus
 }

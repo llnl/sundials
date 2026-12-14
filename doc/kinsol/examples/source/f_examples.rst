@@ -25,7 +25,7 @@ written using the Fortran 2003 standard, use double precision arithmetic, and
 the KINSOL User Documentation for details.
 
 A serial example: kin_diagonal_kry_f2003
--------------------------------------
+----------------------------------------
 
 The ``kin_diagonal_kry_f2003`` program solves the problem
 
@@ -105,7 +105,7 @@ The following is sample output from ``kin_diagonal_kry_f2003``.
    :language: none
 
 A parallel example: kin_diagonal_kry_p_f2003
-----------------------------------------
+--------------------------------------------
 
 The program ``kin_diagonal_kry_p_f2003`` is a straightforward modification of
 ``kin_diagonal_kry_f2003`` to use the MPI vector.
