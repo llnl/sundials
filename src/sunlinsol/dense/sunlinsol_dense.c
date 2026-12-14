@@ -28,6 +28,7 @@
 
 #include "sundials_logger_impl.h"
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 #define ONE SUN_RCONST(1.0)
 
@@ -72,14 +73,16 @@ static int sunLinSolSolve_Dense(SUNLinearSolver S, SUNMatrix A, N_Vector x,
  * Function to create a new dense linear solver
  */
 
-SUNLinearSolver SUNLinSol_Dense(SUNDIALS_MAYBE_UNUSED N_Vector y, SUNMatrix A,
-                                SUNContext sunctx)
+SUNLinearSolver SUNLinSol_Dense(N_Vector y, SUNMatrix A, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
   SUNLinearSolver S;
   SUNLinearSolverContent_Dense content;
   sunindextype MatrixRows;
 
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A) && sunVectorHasWorkingStorage(y),
+                   "Dense solver requires working matrix and vector storage",
+                   NULL);
   SUNAssertNull(SUNMatGetID(A) == SUNMATRIX_DENSE, SUN_ERR_ARG_WRONGTYPE);
   SUNAssertNull(SUNDenseMatrix_Rows(A) == SUNDenseMatrix_Columns(A),
                 SUN_ERR_ARG_DIMSMISMATCH);
@@ -153,6 +156,9 @@ int sunLinSolSetup_Dense(SUNLinearSolver S, SUNMatrix A)
 
   SUNAssert(A, SUN_ERR_ARG_CORRUPT);
   SUNAssert(SUNMatGetID(A) == SUNMATRIX_DENSE, SUN_ERR_ARG_WRONGTYPE);
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A),
+                   "Dense setup requires working matrix storage",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   /* access data pointers (return with failure on NULL) */
   A_cols = NULL;
@@ -177,6 +183,12 @@ int sunLinSolSolve_Dense(SUNLinearSolver S, SUNMatrix A, N_Vector x, N_Vector b,
   SUNFunctionBegin(S->sunctx);
   sunscalartype **A_cols, *xdata;
   sunindextype* pivots;
+
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A) &&
+                     sunVectorHasWorkingStorage(x) &&
+                     sunVectorHasWorkingStorage(b),
+                   "Dense solve requires working matrix and vector storage",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   /* copy b into x */
   N_VScale(ONE, b, x);

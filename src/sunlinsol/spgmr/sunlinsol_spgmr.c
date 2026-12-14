@@ -31,6 +31,7 @@
 
 #include "sundials_cli.h"
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 #define ZERO SUN_RCONST(0.0)
 #define ONE  SUN_RCONST(1.0)
@@ -105,6 +106,8 @@ SUNLinearSolver SUNLinSol_SPGMR(N_Vector y, int pretype, int maxl,
                                 SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
+  SUNRequireFormat(sunVectorSupportsScalar(y),
+                   "SPGMR template requires a compatible scalar domain", NULL);
   SUNLinearSolver S;
   SUNLinearSolverContent_SPGMR content;
 
@@ -453,6 +456,11 @@ SUNErrCode sunLinSolSetPreconditioner_SPGMR(SUNLinearSolver S, void* PData,
 SUNErrCode sunLinSolSetScalingVectors_SPGMR(SUNLinearSolver S, N_Vector s1,
                                             N_Vector s2)
 {
+  SUNFunctionBegin(S->sunctx);
+  SUNRequireFormat(sunVectorSupportsScalar(s1) && sunVectorSupportsScalar(s2),
+                   "Incompatible scaling vector scalar domain",
+                   SUN_ERR_ARG_INCOMPATIBLE);
+
   /* set N_Vector pointers to integrator-supplied scaling vectors,
      and return with success */
   SPGMR_CONTENT(S)->s1 = s1;
@@ -498,6 +506,10 @@ int sunLinSolSolve_SPGMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
                          N_Vector x, N_Vector b, sunrealtype delta)
 {
   SUNFunctionBegin(S->sunctx);
+
+  SUNRequireFormat(sunVectorSupportsScalar(x) && sunVectorSupportsScalar(b),
+                   "Incompatible solve vector scalar domain",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   /* local data and shortcut variables */
   N_Vector *V, xcor, vtemp, s1, s2;

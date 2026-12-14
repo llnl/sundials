@@ -31,6 +31,7 @@
 
 #include "sundials_logger_impl.h"
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 /* Content structure accessibility macros */
 #define AUTO_CONTENT(S) ((SUNNonlinearSolverContent_Auto)(S->content))
@@ -138,6 +139,9 @@ SUNNonlinearSolver SUNNonlinSol_Auto(N_Vector y, int m,
   SUNFunctionBegin(sunctx);
   SUNNonlinearSolver NLS                 = NULL;
   SUNNonlinearSolverContent_Auto content = NULL;
+
+  SUNRequireFormat(sunVectorSupportsScalar(y),
+                   "Auto template has an incompatible scalar domain", NULL);
 
   NLS = SUNNonlinSolNewEmpty(sunctx);
   SUNCheckLastErrNull();
@@ -261,6 +265,11 @@ int sunNonlinSolSolve_Auto(SUNNonlinearSolver NLS, N_Vector y0, N_Vector ycor,
   SUNNonlinearSolver subsolver;
   SUNNonlinearSolverContent_Auto C = AUTO_CONTENT(NLS);
   SUNNonlinSolAutoType solve_solver_type;
+
+  SUNRequireFormat(sunVectorSupportsScalar(y0) &&
+                     sunVectorSupportsScalar(ycor) && sunVectorSupportsScalar(w),
+                   "Incompatible solve vector scalar domain",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   C->num_iters      = 0;
   C->num_conv_fails = 0;

@@ -114,6 +114,15 @@ SUNLinearSolver SUNLinSol_MagmaDense(N_Vector y, SUNMatrix Amat, SUNContext sunc
 
   if (y->ops == NULL || Amat->ops == NULL) { return (NULL); }
 
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "matrix and vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
+
   if (y->ops->nvgetlength == NULL || y->ops->nvgetdevicearraypointer == NULL ||
       Amat->ops->getid == NULL)
   {
@@ -337,7 +346,8 @@ int sunLinSolSetup_MagmaDense(SUNLinearSolver S, SUNMatrix A)
   }
 
   /* Ensure that A is a magma dense matrix */
-  if (SUNMatGetID(A) != SUNMATRIX_MAGMADENSE)
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetID(A) != SUNMATRIX_MAGMADENSE)
   {
     LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
     return SUN_ERR_ARG_INCOMPATIBLE;
@@ -407,6 +417,14 @@ int sunLinSolSolve_MagmaDense(SUNLinearSolver S, SUNMatrix A, N_Vector x,
   {
     LASTFLAG(S) = SUN_ERR_ARG_CORRUPT;
     return SUN_ERR_ARG_CORRUPT;
+  }
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
   }
 
   /* Ensure that A is a magma dense matrix */

@@ -293,10 +293,10 @@ int lsrkStep_ReInit_Commons(void* arkode_mem, ARKRhsFn rhs, sunrealtype t0,
   }
 
   /* Check for legal input parameters */
-  if (y0 == NULL)
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_ARK_NULL_Y0);
+                    y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
     return ARK_ILL_INPUT;
   }
 

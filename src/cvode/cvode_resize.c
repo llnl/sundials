@@ -230,43 +230,34 @@ int CVodeResizeHistory(void* cvode_mem, sunrealtype* t_hist, N_Vector* y_hist,
 
   /* Check that the input history is sufficient for the current (next) order */
   int n_hist = SUNMIN(cv_mem->cv_q + 1, cv_mem->cv_qmax);
+  int n_y    = (cv_mem->cv_lmm == CV_ADAMS) ? 2 : n_hist;
+  int n_f    = (cv_mem->cv_lmm == CV_ADAMS) ? n_hist : 2;
 
-  if (cv_mem->cv_lmm == CV_ADAMS)
+  if (num_y_hist < n_y || num_f_hist < n_f)
   {
-    if (num_y_hist < 2)
+    cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   num_y_hist < n_y ? "Insufficient solution history"
+                                    : "Insufficient right-hand side history");
+    return CV_ILL_INPUT;
+  }
+
+  for (int i = 0; i < n_y; i++)
+  {
+    if (N_VGetPrecision(y_hist[i]) != SUN_PRECISION_WORKING)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "Insufficient solution history");
+                     "y_hist[%d] must use working precision.", i);
       return CV_ILL_INPUT;
-    }
-
-    for (int i = 0; i < n_hist; i++)
-    {
-      if (!f_hist[i])
-      {
-        cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                       "Insufficient right-hand side history");
-        return CV_ILL_INPUT;
-      }
     }
   }
-  else
+
+  for (int i = 0; i < n_f; i++)
   {
-    if (num_f_hist < 2)
+    if (N_VGetPrecision(f_hist[i]) != SUN_PRECISION_WORKING)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "Insufficient right-hand side history");
+                     "f_hist[%d] must use working precision.", i);
       return CV_ILL_INPUT;
-    }
-
-    for (int i = 0; i < n_hist; i++)
-    {
-      if (!y_hist[i])
-      {
-        cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                       "Insufficient solution history");
-        return CV_ILL_INPUT;
-      }
     }
   }
 

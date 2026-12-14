@@ -128,6 +128,10 @@ products. Arithmetic and fallback behavior are unchanged.
 
 >>>>>>> 03c6a9e65 (NVector: Finalize scalar and real dot-product APIs)
 
+Added format checks at package initialization and solver boundaries. Package
+state inputs and third-party backends require the working format. In REAL
+builds the built-in iterative solvers and vector QR routines reject complex
+templates and operands rather than applying real scalar arithmetic to them.
 Added per-backend mixed-precision format requests and compile-time half and
 bfloat16 capability probes. Requested formats are reported separately from
 formats implemented by the current kernels.Added a :ref:`precision format registry <SUNDIALS.SUNContext.PrecisionRegistry>`

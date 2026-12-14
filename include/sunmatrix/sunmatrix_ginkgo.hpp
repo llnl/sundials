@@ -67,7 +67,7 @@ template<typename GkoMatType>
 void Matvec(Matrix<GkoMatType>& A, GkoVecType* x, GkoVecType* y);
 
 template<typename GkoMatType>
-void Matvec(Matrix<GkoMatType>& A, N_Vector x, N_Vector y);
+SUNErrCode Matvec(Matrix<GkoMatType>& A, N_Vector x, N_Vector y);
 
 template<typename GkoMatType>
 void ScaleAdd(const sunrealtype c, Matrix<GkoMatType>& A, Matrix<GkoMatType>& B);
@@ -121,6 +121,12 @@ SUNErrCode SUNMatZero_Ginkgo(SUNMatrix A)
 template<typename GkoMatType>
 SUNErrCode SUNMatCopy_Ginkgo(SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{static_cast<Matrix<GkoMatType>*>(A->content)};
   auto B_mat{static_cast<Matrix<GkoMatType>*>(B->content)};
   impl::Copy(*A_mat, *B_mat);
@@ -130,6 +136,12 @@ SUNErrCode SUNMatCopy_Ginkgo(SUNMatrix A, SUNMatrix B)
 template<typename GkoMatType>
 SUNErrCode SUNMatScaleAdd_Ginkgo(sunrealtype c, SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{static_cast<Matrix<GkoMatType>*>(A->content)};
   auto B_mat{static_cast<Matrix<GkoMatType>*>(B->content)};
   impl::ScaleAdd(c, *A_mat, *B_mat);
@@ -139,6 +151,11 @@ SUNErrCode SUNMatScaleAdd_Ginkgo(sunrealtype c, SUNMatrix A, SUNMatrix B)
 template<typename GkoMatType>
 SUNErrCode SUNMatScaleAddI_Ginkgo(sunrealtype c, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{static_cast<Matrix<GkoMatType>*>(A->content)};
   impl::ScaleAddI(c, *A_mat);
   return SUN_SUCCESS;
@@ -147,9 +164,15 @@ SUNErrCode SUNMatScaleAddI_Ginkgo(sunrealtype c, SUNMatrix A)
 template<typename GkoMatType>
 SUNErrCode SUNMatMatvec_Ginkgo(SUNMatrix A, N_Vector x, N_Vector y)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{static_cast<Matrix<GkoMatType>*>(A->content)};
-  impl::Matvec(*A_mat, x, y);
-  return SUN_SUCCESS;
+  return impl::Matvec(*A_mat, x, y);
 }
 
 } // namespace impl
@@ -164,6 +187,9 @@ template<typename GkoMatType>
 class Matrix : public sundials::impl::BaseMatrix,
                public sundials::ConvertibleTo<SUNMatrix>
 {
+  static_assert(std::is_same_v<typename GkoMatType::value_type, sunrealtype>,
+                "Ginkgo matrices must use working format");
+
 public:
   /// Default constructor - means the matrix must be copied or moved to
   Matrix() = default;
@@ -319,8 +345,15 @@ void Matvec(Matrix<GkoMatType>& A, GkoVecType* x, GkoVecType* y)
 }
 
 template<typename GkoMatType>
-void Matvec(Matrix<GkoMatType>& A, N_Vector x, N_Vector y)
+SUNErrCode Matvec(Matrix<GkoMatType>& A, N_Vector x, N_Vector y)
 {
+  if (SUNMatGetPrecision(A.get()) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (x != y)
   {
     auto x_vec{WrapConstVector(A.GkoExec(), x)};
@@ -336,6 +369,7 @@ void Matvec(Matrix<GkoMatType>& A, N_Vector x, N_Vector y)
     // x = Ax
     A.GkoMtx()->apply(x_vec.get(), x_vec.get());
   }
+  return SUN_SUCCESS;
 }
 
 template<typename GkoMatType>

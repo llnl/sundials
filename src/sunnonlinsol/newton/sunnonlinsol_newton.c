@@ -31,6 +31,7 @@
 #include "sundials/sundials_types.h"
 #include "sundials_logger_impl.h"
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 /* Content structure accessibility macros  */
 #define NEWTON_CONTENT(S) ((SUNNonlinearSolverContent_Newton)(S->content))
@@ -114,6 +115,8 @@ static SUNErrCode GetUpdateNorm_Newton(SUNNonlinearSolver NLS, N_Vector delta,
 SUNNonlinearSolver SUNNonlinSol_Newton(N_Vector y, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
+  SUNRequireFormat(sunVectorSupportsScalar(y),
+                   "Newton template requires a compatible scalar domain", NULL);
   SUNNonlinearSolver NLS;
   SUNNonlinearSolverContent_Newton content;
 
@@ -190,6 +193,10 @@ SUNNonlinearSolver SUNNonlinSol_NewtonSens(int count, N_Vector y,
   SUNNonlinearSolver NLS;
   N_Vector w;
 
+  SUNRequireFormat(sunVectorSupportsScalar(y),
+                   "Incompatible Newton sensitivity template scalar domain",
+                   NULL);
+
   /* create sensitivity vector wrapper */
   w = N_VNew_SensWrapper(count, y);
   SUNCheckLastErrNull();
@@ -263,12 +270,16 @@ SUNErrCode sunNonlinSolInitialize_Newton(SUNNonlinearSolver NLS)
   Note return values beginning with * are package specific values returned by
   the Sys, LSetup, and LSolve functions provided to the nonlinear solver.
   ----------------------------------------------------------------------------*/
-int sunNonlinSolSolve_Newton(SUNNonlinearSolver NLS,
-                             SUNDIALS_MAYBE_UNUSED N_Vector y0, N_Vector ycor,
+int sunNonlinSolSolve_Newton(SUNNonlinearSolver NLS, N_Vector y0, N_Vector ycor,
                              N_Vector w, sunrealtype tol,
                              sunbooleantype callLSetup, void* mem)
 {
   SUNFunctionBegin(NLS->sunctx);
+  SUNRequireFormat(sunVectorSupportsScalar(y0) &&
+                     sunVectorSupportsScalar(ycor) && sunVectorSupportsScalar(w),
+                   "Incompatible solve vector scalar domain",
+                   SUN_ERR_ARG_INCOMPATIBLE);
+
   /* local variables */
   int retval;
   sunbooleantype jbad;

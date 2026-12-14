@@ -31,6 +31,7 @@
 
 #include "sundials_cli.h"
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 #define ZERO SUN_RCONST(0.0)
 #define ONE  SUN_RCONST(1.0)
@@ -107,6 +108,8 @@ SUNLinearSolver SUNLinSol_SPBCGS(N_Vector y, int pretype, int maxl,
                                  SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
+  SUNRequireFormat(sunVectorSupportsScalar(y),
+                   "SPBCGS template requires a compatible scalar domain", NULL);
   SUNLinearSolver S;
   SUNLinearSolverContent_SPBCGS content;
 
@@ -383,6 +386,10 @@ SUNErrCode sunLinSolSetScalingVectors_SPBCGS(SUNLinearSolver S, N_Vector s1,
                                              N_Vector s2)
 {
   SUNFunctionBegin(S->sunctx);
+  SUNRequireFormat(sunVectorSupportsScalar(s1) && sunVectorSupportsScalar(s2),
+                   "Incompatible scaling vector scalar domain",
+                   SUN_ERR_ARG_INCOMPATIBLE);
+
   /* set N_Vector pointers to integrator-supplied scaling vectors,
      and return with success */
   SPBCGS_CONTENT(S)->s1 = s1;
@@ -431,6 +438,10 @@ int sunLinSolSolve_SPBCGS(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
                           N_Vector x, N_Vector b, sunrealtype delta)
 {
   SUNFunctionBegin(S->sunctx);
+
+  SUNRequireFormat(sunVectorSupportsScalar(x) && sunVectorSupportsScalar(b),
+                   "Incompatible solve vector scalar domain",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   /* local data and shortcut variables */
   sunscalartype alpha, beta, omega, omega_denom, beta_denom, beta_num;

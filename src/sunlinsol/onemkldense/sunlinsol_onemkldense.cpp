@@ -28,6 +28,7 @@ using namespace oneapi::mkl::lapack;
 #include <sunmatrix/sunmatrix_onemkldense.h>
 
 // SUNDIALS private headers
+#include <sundials/priv/sundials_errors_impl.h>
 #include "sundials_debug.h"
 
 // Check for a valid precision and index size
@@ -106,6 +107,15 @@ SUNLinearSolver SUNLinSol_OneMklDense(N_Vector y, SUNMatrix Amat,
   if (!(y->ops) || !(Amat->ops))
   {
     SUNDIALS_DEBUG_ERROR("Illegal input, y->ops or A->ops is NULL\n");
+    return NULL;
+  }
+
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "matrix and vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
     return NULL;
   }
 
@@ -316,6 +326,12 @@ int sunLinSolSetup_OneMklDense(SUNLinearSolver S, SUNMatrix A)
     return SUN_ERR_ARG_CORRUPT;
   }
 
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    LS_LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   // Ensure that A is a oneMKL dense matrix
   if (SUNMatGetID(A) != SUNMATRIX_ONEMKLDENSE)
   {
@@ -473,6 +489,14 @@ int sunLinSolSolve_OneMklDense(SUNLinearSolver S, SUNMatrix A, N_Vector x,
     SUNDIALS_DEBUG_ERROR("A, x, or b is NULL\n");
     LS_LASTFLAG(S) = SUN_ERR_ARG_CORRUPT;
     return SUN_ERR_ARG_CORRUPT;
+  }
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    LS_LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
   }
 
   // Ensure that A is a onemkl dense matrix

@@ -21,6 +21,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <sundials/priv/sundials_errors_impl.h>
 #include <sunlinsol/sunlinsol_cusolversp_batchqr_deprecated.h>
 #include <sunmatrix/sunmatrix_cusparse.h>
 
@@ -99,6 +100,14 @@ SUNLinearSolver SUNLinSol_cuSolverSp_batchQR(N_Vector y, SUNMatrix A,
   }
 
   /* Check compatibility with supplied SUNMatrix and N_Vector */
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "matrix and vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
   if (SUNMatGetID(A) != SUNMATRIX_CUSPARSE ||
       y->ops->nvgetdevicearraypointer == NULL)
   {
@@ -217,6 +226,11 @@ int sunLinSolSetup_cuSolverSp_batchQR(SUNLinearSolver S, SUNMatrix A)
   cudaError_t cuerr;
   cusolverStatus_t status;
 
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (SUN_CUSP_LASTFLAG(S) != SUN_SUCCESS) { return SUN_CUSP_LASTFLAG(S); }
 
   if (SUN_CUSP_FIRSTFACTORIZE(S))
@@ -299,6 +313,13 @@ int sunLinSolSolve_cuSolverSp_batchQR(SUNLinearSolver S, SUNMatrix A,
   if ((S == NULL) || (A == NULL) || (x == NULL) || (b == NULL))
   {
     return SUN_ERR_ARG_CORRUPT;
+  }
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
   }
 
   SUN_CUSP_LASTFLAG(S) = SUN_SUCCESS;

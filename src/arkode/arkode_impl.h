@@ -721,6 +721,7 @@ void arkode_user_supplied_fn_table_destroy(void* ptr);
 #define MSG_ARK_BAD_RABSTOL    "rabstol has negative component(s) (illegal)."
 #define MSG_ARK_NULL_RABSTOL   "rabstol = NULL illegal."
 #define MSG_ARK_NULL_Y0        "y0 = NULL illegal."
+#define MSG_ARK_PRECISION_Y0   "y0 must use working precision."
 #define MSG_ARK_Y0_FAIL_CONSTR "y0 fails to satisfy constraints."
 #define MSG_ARK_NULL_F         "Must specify at least one of fe, fi (both NULL)."
 #define MSG_ARK_NULL_G         "g = NULL illegal."

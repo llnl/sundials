@@ -24,6 +24,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 
+#include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_math.h>
 #include <sundials/sundials_mpi_types.h>
 #include <sunmatrix/sunmatrix_slunrloc.h>
@@ -110,11 +111,14 @@ SUNMatrix SUNMatrix_SLUNRloc(SuperMatrix* A_super, gridinfo_t* grid,
   /* Check for valid inputs */
   if (A_super == NULL || grid == NULL) { return (NULL); }
 
-  if (A_super->Stype != SLU_NR_loc || A_super->Dtype != SLU_X ||
-      A_super->Mtype != SLU_GE)
+  if (A_super->Dtype != SLU_X)
   {
-    return (NULL);
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "SuperMatrix must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
   }
+  if (A_super->Stype != SLU_NR_loc || A_super->Mtype != SLU_GE) { return NULL; }
 
   /* Create an empty matrix object */
   A = NULL;
@@ -287,6 +291,12 @@ SUNErrCode SUNMatZero_SLUNRloc(SUNMatrix A)
 
 SUNErrCode SUNMatCopy_SLUNRloc(SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   /* call SuperLU-DIST copy function */
   xCopy_CompRowLoc_Matrix_dist(SM_SUPERMATRIX_SLUNRLOC(A),
                                SM_SUPERMATRIX_SLUNRLOC(B));
@@ -295,6 +305,12 @@ SUNErrCode SUNMatCopy_SLUNRloc(SUNMatrix A, SUNMatrix B)
 
 SUNErrCode SUNMatScaleAdd_SLUNRloc(sunrealtype c, SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   /* check that B can be added into A */
   if (!SMCompatible_SLUNRloc(A, B)) { return (SUN_ERR_ARG_INCOMPATIBLE); }
 
@@ -306,6 +322,11 @@ SUNErrCode SUNMatScaleAdd_SLUNRloc(sunrealtype c, SUNMatrix A, SUNMatrix B)
 
 SUNErrCode SUNMatScaleAddI_SLUNRloc(sunrealtype c, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   /* call SuperLU-DIST ScaleAddI function */
   xScaleAddId_CompRowLoc_Matrix_dist(SM_SUPERMATRIX_SLUNRLOC(A), c);
   return (SUN_SUCCESS);
@@ -315,6 +336,13 @@ SUNErrCode SUNMatMatvec_SLUNRloc(SUNMatrix A, N_Vector x, N_Vector y)
 {
   SuperMatrix* ACS;
   sunrealtype *xdata, *ydata;
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
 
   /* Extract the column-sorted A */
   ACS = SM_COLSORTED_SLUNRLOC(A);
@@ -342,6 +370,11 @@ SUNErrCode SUNMatMatvecSetup_SLUNRloc(SUNMatrix A)
   sunindextype* temp;
   sunindextype nprocs;
   sunindextype i, j;
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
 
   SuperMatrix* ACS = SM_COLSORTED_SLUNRLOC(A);
 

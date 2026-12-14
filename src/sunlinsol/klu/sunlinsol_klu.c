@@ -99,6 +99,14 @@ SUNLinearSolver SUNLinSol_KLU(N_Vector y, SUNMatrix A, SUNContext sunctx)
   int flag;
 
   /* Check compatibility with supplied SUNMatrix and N_Vector */
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "matrix and vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
   if (SUNMatGetID(A) != SUNMATRIX_SPARSE) { return (NULL); }
 
   if (SUNSparseMatrix_Rows(A) != SUNSparseMatrix_Columns(A)) { return (NULL); }
@@ -183,7 +191,11 @@ SUNErrCode SUNLinSol_KLUReInit(SUNLinearSolver S, SUNMatrix A, sunindextype nnz,
   if ((S == NULL) || (A == NULL)) { return SUN_ERR_ARG_CORRUPT; }
 
   /* Check for valid SUNMatrix */
-  if (SUNMatGetID(A) != SUNMATRIX_SPARSE) { return SUN_ERR_ARG_INCOMPATIBLE; }
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetID(A) != SUNMATRIX_SPARSE)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
 
   /* Check for valid reinit_type */
   if ((reinit_type != SUNKLU_REINIT_FULL) &&
@@ -346,7 +358,8 @@ int sunLinSolSetup_KLU(SUNLinearSolver S, SUNMatrix A)
   uround_twothirds = SUNRpowerR(SUN_UNIT_ROUNDOFF, TWOTHIRDS);
 
   /* Ensure that A is a sparse matrix */
-  if (SUNMatGetID(A) != SUNMATRIX_SPARSE)
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetID(A) != SUNMATRIX_SPARSE)
   {
     LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
     return (LASTFLAG(S));
@@ -452,6 +465,14 @@ int sunLinSolSolve_KLU(SUNLinearSolver S, SUNMatrix A, N_Vector x, N_Vector b,
   if ((A == NULL) || (S == NULL) || (x == NULL) || (b == NULL))
   {
     return SUN_ERR_ARG_CORRUPT;
+  }
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
   }
 
   /* copy b into x */

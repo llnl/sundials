@@ -27,6 +27,7 @@
 #include <sunlinsol/sunlinsol_band_deprecated.h>
 
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 #define ONE SUN_RCONST(1.0)
 
@@ -71,14 +72,16 @@ static int sunLinSolSolve_Band(SUNLinearSolver S, SUNMatrix A, N_Vector x,
  * Function to create a new band linear solver
  */
 
-SUNLinearSolver SUNLinSol_Band(SUNDIALS_MAYBE_UNUSED N_Vector y, SUNMatrix A,
-                               SUNContext sunctx)
+SUNLinearSolver SUNLinSol_Band(N_Vector y, SUNMatrix A, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
   SUNLinearSolver S;
   SUNLinearSolverContent_Band content;
   sunindextype MatrixRows;
 
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A) && sunVectorHasWorkingStorage(y),
+                   "Band solver requires working matrix and vector storage",
+                   NULL);
   SUNAssertNull(SUNMatGetID(A) == SUNMATRIX_BAND, SUN_ERR_ARG_WRONGTYPE);
   SUNAssertNull(SUNBandMatrix_Rows(A) == SUNBandMatrix_Columns(A),
                 SUN_ERR_ARG_DIMSMISMATCH);
@@ -157,6 +160,9 @@ int sunLinSolSetup_Band(SUNLinearSolver S, SUNMatrix A)
 
   SUNAssert(A, SUN_ERR_ARG_CORRUPT);
   SUNAssert(SUNMatGetID(A) == SUNMATRIX_BAND, SUN_ERR_ARG_WRONGTYPE);
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A),
+                   "Band setup requires working matrix storage",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   /* access data pointers (return with failure on NULL) */
   A_cols = NULL;
@@ -187,6 +193,12 @@ int sunLinSolSolve_Band(SUNLinearSolver S, SUNMatrix A, N_Vector x, N_Vector b,
   SUNFunctionBegin(S->sunctx);
   sunscalartype **A_cols, *xdata;
   sunindextype* pivots;
+
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A) &&
+                     sunVectorHasWorkingStorage(x) &&
+                     sunVectorHasWorkingStorage(b),
+                   "Band solve requires working matrix and vector storage",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   /* copy b into x */
   N_VScale(ONE, b, x);

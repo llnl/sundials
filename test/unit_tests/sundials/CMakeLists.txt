@@ -64,6 +64,36 @@ target_link_libraries(
                                       sundials_sunmatrixdense)
 add_test(NAME test_sundials_precision_api COMMAND test_sundials_precision_api)
 
+add_executable(test_sundials_format_guards test_sundials_format_guards.c)
+target_include_directories(test_sundials_format_guards
+                           PRIVATE ${PROJECT_SOURCE_DIR}/src/sundials)
+target_link_libraries(
+  test_sundials_format_guards
+  PRIVATE sundials_core
+          sundials_nvecserial
+          sundials_sunlinsoldense
+          sundials_sunlinsolpcg
+          sundials_sunlinsolspbcgs
+          sundials_sunlinsolspfgmr
+          sundials_sunlinsolspgmr
+          sundials_sunlinsolsptfqmr
+          sundials_sunnonlinsolauto
+          sundials_sunnonlinsolfixedpoint
+          sundials_sunnonlinsolnewton)
+add_test(NAME test_sundials_format_guards COMMAND test_sundials_format_guards)
+
+# CVODE/CVODES and IDA/IDAS export the same init symbols.
+foreach(package arkode cvode cvodes ida idas kinsol)
+  if(TARGET sundials_${package})
+    set(test test_sundials_format_guards_${package})
+    string(TOUPPER "${package}" package_upper)
+    add_executable(${test} test_sundials_format_guards.c)
+    target_compile_definitions(${test} PRIVATE TEST_${package_upper})
+    target_link_libraries(${test} PRIVATE sundials_${package} sundials_nvecserial)
+    add_test(NAME ${test} COMMAND ${test})
+  endif()
+endforeach()
+
 # Probe the compiler's C-compatible carrier independently of SUNDIALS scalar
 # configuration. On MSVC-compatible toolchains use the CRT complex structs.
 if(MSVC OR (NOT WIN32

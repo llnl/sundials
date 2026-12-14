@@ -389,10 +389,10 @@ int CVodeInit(void* cvode_mem, CVRhsFn f, sunrealtype t0, N_Vector y0)
 
   /* Check for legal input parameters */
 
-  if (y0 == NULL)
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   MSGCV_NULL_Y0);
+                   y0 ? "y0 must use working precision." : MSGCV_NULL_Y0);
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }
@@ -572,10 +572,10 @@ int CVodeReInit(void* cvode_mem, sunrealtype t0, N_Vector y0)
 
   /* Check for legal input parameters */
 
-  if (y0 == NULL)
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   MSGCV_NULL_Y0);
+                   y0 ? "y0 must use working precision." : MSGCV_NULL_Y0);
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }

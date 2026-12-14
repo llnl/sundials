@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_math.h>
 #include <sunlinsol/sunlinsol_superludist_deprecated.h>
 #include <sunmatrix/sunmatrix_slunrloc.h>
@@ -107,6 +108,14 @@ SUNLinearSolver SUNLinSol_SuperLUDIST(N_Vector y, SUNMatrix A, gridinfo_t* grid,
   }
 
   /* Check compatibility with supplied SUNMatrix and N_Vector */
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "matrix and vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
   if (SUNMatGetID(A) != SUNMATRIX_SLUNRLOC) { return (NULL); }
 
   Asuper = SUNMatrix_SLUNRloc_SuperMatrix(A);
@@ -221,9 +230,14 @@ SUNErrCode sunLinSolInitialize_SuperLUDIST(SUNLinearSolver S)
   return (SLU_LASTFLAG(S));
 }
 
-int sunLinSolSetup_SuperLUDIST(SUNLinearSolver S,
-                               SUNDIALS_MAYBE_UNUSED SUNMatrix A)
+int sunLinSolSetup_SuperLUDIST(SUNLinearSolver S, SUNMatrix A)
 {
+  if (A && SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    SLU_LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (SLU_FIRSTFACTORIZE(S))
   {
     /* Force factorization on next solve. */
@@ -258,6 +272,14 @@ int sunLinSolSolve_SuperLUDIST(SUNLinearSolver S, SUNMatrix A, N_Vector x,
   if ((S == NULL) || (A == NULL) || (x == NULL) || (b == NULL))
   {
     return SUN_ERR_ARG_CORRUPT;
+  }
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    SLU_LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
   }
 
   Asuper = SUNMatrix_SLUNRloc_SuperMatrix(A);
