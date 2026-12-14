@@ -79,6 +79,18 @@
  */
 @SCALAR_TYPE@
 
+/* Requested formats are not necessarily compiled into a module. */
+@SUNDIALS_CONFIGH_PRECISIONS@
+/* Low-precision arithmetic capabilities and resolved compute formats.
+ * Compute format values are IDs from sundials_precision.h and do not imply
+ * that any module implements storage in those formats.
+ */
+#cmakedefine SUNDIALS_HOST_HAVE_NATIVE_HALF 1
+#cmakedefine SUNDIALS_HOST_HAVE_NATIVE_BFLOAT16 1
+#cmakedefine SUNDIALS_CUDA_HAVE_NATIVE_HALF 1
+#cmakedefine SUNDIALS_CUDA_HAVE_NATIVE_BFLOAT16 1
+@SUNDIALS_CONFIGH_COMPUTE_PRECISIONS@
+
 /* Define type of vector indices in SUNDIALS 'sunindextype'.
  * Depending on user choice of index type, one of the following
  * two macros will be defined:

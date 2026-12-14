@@ -183,6 +183,7 @@ include(SundialsBuildOptionsPre)
 # ===============================================================
 
 include(SundialsTPLOptions)
+include(SundialsPrecisionOptions)
 
 # ===============================================================
 # Options for examples
@@ -207,6 +208,7 @@ include(SundialsSetupTPLs)
 # ===============================================================
 
 include(SundialsBuildOptionsPost)
+include(SundialsSetupPrecision)
 
 # ===============================================================
 # At this point all the configuration options are set. Setup the

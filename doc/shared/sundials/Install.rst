@@ -319,6 +319,25 @@ are appended to the user-specified compiler flags. See section
 
    Default: ``Debug``, ``Release``, ``RelWithDebInfo``, and ``MinSizeRel``
 
+Mixed-Precision Format Requests
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``SUNDIALS_SERIAL_PRECISIONS``, ``SUNDIALS_CUDA_PRECISIONS``, and
+``SUNDIALS_SUNMATRIX_{DENSE,BAND,SPARSE}_PRECISIONS`` accept semicolon-separated
+format requests, such as ``WORKING;SINGLE;COMPLEX_SINGLE``. ``WORKING`` is the
+default and is always included. ``ESSENTIAL`` requests single and double in
+both scalar kinds, plus half and complex half for CUDA, omitting entries wider
+than the working precision. Explicit requests for wider formats are errors.
+
+The generated header distinguishes requests (``REQUEST_PRECISION``) from
+compiled storage (``HAVE_PRECISION``). Requesting additional formats does not
+enable kernels that are not implemented. Complex builds do not support the
+HIP, SYCL, RAJA, or Kokkos options or the current real-only CUDA vector.
+
+Host and CUDA native half and bfloat16 support is checked at compile time.
+``SUNDIALS_TEST_FORCE_LOW_PRECISION_FALLBACK=ON`` selects single-precision
+compute for testing without changing the reported native capabilities.
+
 .. _Installation.Options.Compilers:
 
 Compilers and Compiler Flags

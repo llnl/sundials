@@ -77,6 +77,10 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Added per-backend mixed-precision format requests and compile-time half and
+bfloat16 capability probes. Requested formats are reported separately from
+formats implemented by the current kernels.
+
 Added a `SUNContext` precision format registry in `sundials/sundials_precision.h`
 for looking up built-in format descriptors and registering custom descriptors.
 The registry provides metadata only: it does not imply backend format support,

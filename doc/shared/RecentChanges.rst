@@ -78,6 +78,10 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Added per-backend mixed-precision format requests and compile-time half and
+bfloat16 capability probes. Requested formats are reported separately from
+formats implemented by the current kernels.
+
 Added a :ref:`precision format registry <SUNDIALS.SUNContext.PrecisionRegistry>`
 to :c:type:`SUNContext`. The C API looks up built-in format descriptors and
 registers custom descriptors. The registry provides metadata only: it does not

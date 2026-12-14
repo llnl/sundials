@@ -65,7 +65,8 @@ endif()
 
 sundials_option(
   SUNDIALS_ENABLE_CUDA_EXAMPLES BOOL "Build SUNDIALS CUDA examples" ON
-  DEPENDS_ON SUNDIALS_ENABLE_CUDA DEPRECATED_NAMES EXAMPLES_ENABLE_CUDA)
+  DEPENDS_ON SUNDIALS_ENABLE_CUDA _SUNDIALS_REAL_SCALAR
+  DEPRECATED_NAMES EXAMPLES_ENABLE_CUDA)
 
 # -----------------------------------------------------------------------------
 # Options for installing examples
