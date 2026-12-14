@@ -43,6 +43,12 @@ set(ARKODE_unit_tests
     "ark_test_tstop\;"
     "ark_test_controller_memory\;")
 
+# High-order truncation errors reach roundoff too early in single precision.
+if(NOT SUNDIALS_PRECISION MATCHES "SINGLE")
+  list(APPEND ARKODE_unit_tests "ark_test_sprkstep_timedep\;0"
+       "ark_test_sprkstep_timedep\;1")
+endif()
+
 # Add the build and install targets for each test
 foreach(test_tuple ${ARKODE_unit_tests})
 

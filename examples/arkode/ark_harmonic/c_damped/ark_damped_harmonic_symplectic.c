@@ -105,7 +105,7 @@ int main(int argc, char* argv[])
   ydata[1] = 1; /* \ddot{q} = \dot{p} */
 
   /* Create SPRKStep integrator */
-  arkode_mem = SPRKStepCreate(qdot, pdot, T0, y, sunctx);
+  arkode_mem = SPRKStepCreate(pdot, qdot, T0, y, sunctx);
 
   retval = ARKodeSetOrder(arkode_mem, order);
   if (check_retval(&retval, "ARKodeSetOrder", 1)) { return 1; }
