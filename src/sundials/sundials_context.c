@@ -107,6 +107,8 @@ SUNErrCode SUNContext_Create(SUNComm comm, SUNContext* sunctx_out)
     sunctx->last_err     = SUN_SUCCESS;
     sunctx->err_handler  = eh;
     sunctx->comm         = comm;
+
+    sunctx->precision_registry = NULL;
   }
   while (0);
 
@@ -306,6 +308,7 @@ SUNErrCode SUNContext_Free(SUNContext* sunctx)
 #endif
   (*sunctx)->python = NULL;
 
+  sunPrecisionRegistry_Destroy(*sunctx);
   free(*sunctx);
   *sunctx = NULL;
 

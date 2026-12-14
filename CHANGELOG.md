@@ -69,6 +69,11 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Added a `SUNContext` precision format registry in `sundials/sundials_precision.h`
+for looking up built-in format descriptors and registering custom descriptors.
+The registry provides metadata only: it does not imply backend format support,
+change vectors, or provide host conversion hooks.
+
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles

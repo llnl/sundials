@@ -181,6 +181,92 @@ The :c:type:`SUNContext` API further consists of the following functions:
    .. versionadded:: 6.2.0
 
 
+.. _SUNDIALS.SUNContext.PrecisionRegistry:
+
+Precision Format Registry
+-------------------------
+
+The C API in ``<sundials/sundials_precision.h>`` provides a format metadata
+registry through :c:type:`SUNContext`. Built-in descriptors are static,
+read-only constants visible in every valid context without registration.
+Finding a descriptor does not imply that any particular backend supports the
+format. The registry does not change vector APIs or behavior and does not
+provide host conversion hooks.
+
+.. c:type:: SUNPrecision
+
+   An integer format ID. Built-in numeric IDs include ``SUN_PRECISION_HALF``,
+   ``SUN_PRECISION_BFLOAT16``, ``SUN_PRECISION_SINGLE``,
+   ``SUN_PRECISION_DOUBLE``, ``SUN_PRECISION_EXTENDED``, ``SUN_PRECISION_QUAD``,
+   ``SUN_PRECISION_COMPLEX_HALF``, ``SUN_PRECISION_COMPLEX_SINGLE``,
+   ``SUN_PRECISION_COMPLEX_DOUBLE``, and ``SUN_PRECISION_COMPLEX_EXTENDED``.
+   ``SUN_PRECISION_WORKING`` aliases the ID for the configured precision and
+   real or complex kind of :c:type:`sunscalartype`; it is not a separate format.
+   ``SUN_PRECISION_COMPOSITE`` has a metadata descriptor but no scalar
+   representation. ``SUN_PRECISION_NONE`` is a sentinel for an absent or
+   inapplicable format, not a descriptor ID.
+
+.. c:type:: SUNPrecisionDescriptor
+
+   Describes a format's ID, name, :c:type:`SUNPrecisionDomain`, component ID,
+   bytes per element, alignment, mantissa digits, normal exponent range (using
+   the C ``<float.h>`` convention), and round-to-nearest unit roundoff
+   (half the machine epsilon for built-in numeric formats). For complex formats,
+   ``component`` identifies the real component format and the numerical limits
+   describe that component. Use ``SUN_PRECISION_NONE`` when the component is
+   inapplicable.
+
+   The ``native_compute`` and ``fallback_compute`` fields identify the allowed
+   native and fallback compute formats. ``scalar_minimum`` identifies the
+   minimum compute precision for operations that take scalar coefficients.
+   These fields describe compute requirements; they do not select a backend
+   implementation. For a custom numeric format, specify ``scalar_minimum`` and
+   at least one of ``native_compute`` or ``fallback_compute``. Use
+   ``SUN_PRECISION_NONE`` for an omitted native or fallback format. Each
+   compute reference may name the custom format itself or an existing numeric
+   descriptor in the same domain in that context.
+
+   Custom formats must have a nonempty name, positive element size and mantissa
+   digits, a power-of-two alignment that divides the element size, distinct
+   ordered exponent bounds, and finite unit roundoff between zero and one.
+   A complex format must reference a registered real format, use twice its
+   element size, meet or exceed its alignment, and match its numerical limits.
+
+.. c:type:: SUNPrecisionDomain
+
+   The descriptor's domain: ``SUN_PRECISION_DOMAIN_REAL``,
+   ``SUN_PRECISION_DOMAIN_COMPLEX``, or ``SUN_PRECISION_DOMAIN_COMPOSITE``.
+
+.. c:function:: SUNErrCode SUNPrecision_Register(SUNContext sunctx, const SUNPrecisionDescriptor* desc)
+
+   Registers a descriptor in ``sunctx`` using the ID supplied in ``desc``.
+   New custom IDs must be at least ``SUN_PRECISION_USER_MIN`` (1024). The
+   context copies the descriptor and its name, so the caller may release the
+   originals after registration. A different descriptor at an existing ID
+   returns ``SUN_ERR_ARG_INCOMPATIBLE``. Registering an identical descriptor
+   succeeds without changing the registry, including for a built-in ID.
+   Invalid metadata returns ``SUN_ERR_ARG_INCOMPATIBLE``; an unused reserved
+   ID returns ``SUN_ERR_ARG_OUTOFRANGE``. A null context or descriptor returns
+   ``SUN_ERR_SUNCTX_CORRUPT`` or ``SUN_ERR_ARG_CORRUPT``, respectively.
+
+   Registration is not thread-safe. Complete registration before concurrent
+   lookups in the same context, and use the registry read-only thereafter.
+
+   :param sunctx: a valid :c:type:`SUNContext` object.
+   :param desc: the descriptor to register.
+   :return: :c:type:`SUNErrCode` indicating success or failure.
+
+.. c:function:: const SUNPrecisionDescriptor* SUNPrecision_GetDescriptor(SUNContext sunctx, SUNPrecision id)
+
+   Looks up a built-in or custom descriptor. The returned descriptor and its
+   name are immutable and remain valid until the context is freed.
+
+   :param sunctx: the context to look up the format in.
+   :param id: the format ID to look up.
+   :return: a pointer to the descriptor, or ``NULL`` for an unknown ID or a
+            ``NULL`` context.
+
+
 .. _SUNDIALS.SUNContext.Threads:
 
 Implications for task-based programming and multi-threading
