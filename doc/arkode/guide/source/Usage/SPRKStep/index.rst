@@ -69,10 +69,21 @@ SPRKStep initialization function
    .. warning::
 
       SPRKStep requires a partitioned problem where ``f1`` should only modify
-      the q variables and ``f2`` should only modify the p variables (or vice
-      versa). However, the vector passed to these functions is the full vector
-      with both p and q. The ordering of the variables is determined implicitly
-      by the user when they set the initial conditions.
+      the :math:`p` (momentum or velocity) entries of its output vector and
+      ``f2`` should only modify the :math:`q` (position) entries. However, the
+      vector passed to these functions is the full vector with both :math:`p`
+      and :math:`q`. The layout of the variables within the vector is
+      determined implicitly by the user when they set the initial conditions.
+
+   .. warning::
+
+      The roles of ``f1`` and ``f2`` must not be swapped. ``f1`` must be the
+      force, :math:`-\partial V/\partial q`, and ``f2`` the velocity,
+      :math:`\partial T/\partial p`. Some methods, e.g.,
+      :c:enumerator:`ARKODE_SPRK_MCLACHLAN_4_4` and
+      :c:enumerator:`ARKODE_SPRK_MCLACHLAN_5_6`, are only of their stated order
+      with this assignment (and with :math:`T` quadratic in :math:`p`); with
+      the functions swapped they reduce to third order.
 
 .. _ARKODE.Usage.SPRKStep.OptionalInputs:
 
