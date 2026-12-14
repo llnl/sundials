@@ -74,6 +74,9 @@ Fixed a bug in SPRKStep where uninitialized data could be used, producing NaNs,
 with methods whose first ``ahat`` coefficient is zero (e.g.,
 :c:enumerator:`ARKODE_SPRK_LEAPFROG_2_2` and :c:enumerator:`ARKODE_SPRK_CANDY_ROZMUS_4_4`).
 
+Added missing :c:type:`ARKPreRhsFn` callbacks in SPRKStep when using the
+compensated summation form of the algorithm.
+
 Corrected the SPRKStep harmonic oscillator examples, which passed the force and
 velocity functions to :c:func:`SPRKStepCreate` in the opposite order from the
 documentation. With the functions swapped, :c:enumerator:`ARKODE_SPRK_MCLACHLAN_4_4` and
