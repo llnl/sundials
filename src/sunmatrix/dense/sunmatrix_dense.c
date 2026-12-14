@@ -39,6 +39,11 @@ static sunbooleantype compatibleMatrices(SUNMatrix A, SUNMatrix B);
 static sunbooleantype compatibleMatrixAndVectors(SUNMatrix A, N_Vector x,
                                                  N_Vector y);
 
+static void* SUNMatGetDataRaw_Dense(SUNMatrix A)
+{
+  return SUNDenseMatrix_Data(A);
+}
+
 /*
  * -----------------------------------------------------------------
  * exported functions
@@ -74,6 +79,7 @@ SUNMatrix SUNDenseMatrix(sunindextype M, sunindextype N, SUNContext sunctx)
   A->ops->scaleaddi                = SUNMatScaleAddI_Dense;
   A->ops->matvec                   = SUNMatMatvec_Dense;
   A->ops->mathermitiantransposevec = SUNMatHermitianTransposeVec_Dense;
+  A->ops->getdataraw               = SUNMatGetDataRaw_Dense;
 
   /* Create content */
   content = NULL;

@@ -49,6 +49,11 @@ static SUNErrCode MatTransposeVec_SparseCSC(SUNMatrix A, N_Vector x, N_Vector y)
 static SUNErrCode MatTransposeVec_SparseCSR(SUNMatrix A, N_Vector x, N_Vector y);
 static SUNErrCode format_convert(const SUNMatrix A, SUNMatrix B);
 
+static void* SUNMatGetDataRaw_Sparse(SUNMatrix A)
+{
+  return SUNSparseMatrix_Data(A);
+}
+
 /*
  * -----------------------------------------------------------------
  * exported functions
@@ -93,6 +98,7 @@ SUNMatrix SUNSparseMatrix(sunindextype M, sunindextype N, sunindextype NNZ,
   A->ops->scaleaddi                = SUNMatScaleAddI_Sparse;
   A->ops->matvec                   = SUNMatMatvec_Sparse;
   A->ops->mathermitiantransposevec = SUNMatHermitianTransposeVec_Sparse;
+  A->ops->getdataraw               = SUNMatGetDataRaw_Sparse;
 
   /* Create content */
   content = NULL;

@@ -42,6 +42,11 @@ static sunbooleantype compatibleMatrixAndVectors(SUNMatrix A, N_Vector x,
                                                  N_Vector y);
 static SUNErrCode SMScaleAddNew_Band(sunscalartype c, SUNMatrix A, SUNMatrix B);
 
+static void* SUNMatGetDataRaw_Band(SUNMatrix A)
+{
+  return SUNBandMatrix_Data(A);
+}
+
 /*
  * -----------------------------------------------------------------
  * exported functions
@@ -89,6 +94,7 @@ SUNMatrix SUNBandMatrixStorage(sunindextype N, sunindextype mu, sunindextype ml,
   A->ops->scaleaddi                = SUNMatScaleAddI_Band;
   A->ops->matvec                   = SUNMatMatvec_Band;
   A->ops->mathermitiantransposevec = SUNMatHermitianTransposeVec_Band;
+  A->ops->getdataraw               = SUNMatGetDataRaw_Band;
 
   /* Create content */
   content = NULL;

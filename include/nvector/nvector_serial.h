@@ -96,6 +96,11 @@ SUNDIALS_EXPORT
 N_Vector N_VMake_Serial(sunindextype vec_length, sunscalartype* v_data_1d,
                         SUNContext sunctx);
 
+/* Borrows v_data, which must have SUN_PRECISION_WORKING storage. */
+SUNDIALS_EXPORT
+N_Vector N_VMakeWithPrecision_Serial(sunindextype length, SUNPrecision precision,
+                                     void* v_data, SUNContext sunctx);
+
 /*
  * -----------------------------------------------------------------
  * Enable / disable fused vector operations

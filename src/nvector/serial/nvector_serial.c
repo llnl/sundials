@@ -286,6 +286,20 @@ N_Vector N_VMake_Serial(sunindextype length, sunscalartype* v_data,
   return (v);
 }
 
+N_Vector N_VMakeWithPrecision_Serial(sunindextype length, SUNPrecision precision,
+                                     void* v_data, SUNContext sunctx)
+{
+  if (precision != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "Serial vectors require working precision storage",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
+
+  return N_VMake_Serial(length, (sunscalartype*)v_data, sunctx);
+}
+
 /* ----------------------------------------------------------------
  * Returns vector type ID. Used to identify vector implementation
  * from abstract N_Vector interface.

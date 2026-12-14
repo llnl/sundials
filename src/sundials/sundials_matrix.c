@@ -67,6 +67,10 @@ SUNMatrix SUNMatNewEmpty(SUNContext sunctx)
   ops->matvecsetup              = NULL;
   ops->matvec                   = NULL;
   ops->mathermitiantransposevec = NULL;
+  ops->getprecision             = NULL;
+  ops->clonewithprecision       = NULL;
+  ops->convert                  = NULL;
+  ops->getdataraw               = NULL;
 
   /* attach ops and initialize content to NULL */
   A->ops     = ops;
@@ -105,15 +109,7 @@ SUNErrCode SUNMatCopyOps(SUNMatrix A, SUNMatrix B)
   SUNAssert(B && B->ops, SUN_ERR_ARG_CORRUPT);
 
   /* Copy ops from A to B */
-  B->ops->getid       = A->ops->getid;
-  B->ops->clone       = A->ops->clone;
-  B->ops->destroy     = A->ops->destroy;
-  B->ops->zero        = A->ops->zero;
-  B->ops->copy        = A->ops->copy;
-  B->ops->scaleadd    = A->ops->scaleadd;
-  B->ops->scaleaddi   = A->ops->scaleaddi;
-  B->ops->matvecsetup = A->ops->matvecsetup;
-  B->ops->matvec      = A->ops->matvec;
+  *B->ops = *A->ops;
   return (0);
 }
 
@@ -132,8 +128,8 @@ SUNMatrix SUNMatClone(SUNMatrix A)
 {
   SUNMatrix B = NULL;
   SUNDIALS_MARK_FUNCTION_BEGIN(getSUNProfiler(A));
-  B         = A->ops->clone(A);
-  B->sunctx = A->sunctx;
+  B = A->ops->clone(A);
+  if (B) { B->sunctx = A->sunctx; }
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(A));
   return (B);
 }
@@ -235,4 +231,74 @@ SUNErrCode SUNMatHermitianTransposeVec(SUNMatrix A, N_Vector x, N_Vector y)
   else { ier = SUN_ERR_NOT_IMPLEMENTED; }
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(A));
   return (ier);
+}
+
+SUNPrecision SUNMatGetPrecision(SUNMatrix A)
+{
+  if (!A || !A->ops || !A->sunctx) { return SUN_PRECISION_NONE; }
+  if (A->ops->getprecision) { return A->ops->getprecision(A); }
+  return SUN_PRECISION_WORKING;
+}
+
+SUNMatrix SUNMatCloneWithPrecision(SUNMatrix A, SUNPrecision precision)
+{
+  if (!A || !A->sunctx) { return NULL; }
+  if (!A->ops)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, "Invalid matrix operations",
+                        SUN_ERR_ARG_CORRUPT, A->sunctx);
+    return NULL;
+  }
+
+  if (SUNPrecision_GetDescriptor(A->sunctx, precision))
+  {
+    if (A->ops->clonewithprecision)
+    {
+      SUNMatrix B = A->ops->clonewithprecision(A, precision);
+      if (B) { B->sunctx = A->sunctx; }
+      return B;
+    }
+    if (A->ops->clone && precision == SUNMatGetPrecision(A))
+    {
+      return SUNMatClone(A);
+    }
+  }
+
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                      "unregistered or unsupported matrix clone precision",
+                      SUN_ERR_ARG_INCOMPATIBLE, A->sunctx);
+  return NULL;
+}
+
+SUNErrCode SUNMatConvert(SUNMatrix source, SUNMatrix destination)
+{
+  if (!source || !source->ops || !source->sunctx || !destination ||
+      !destination->ops || !destination->sunctx)
+  {
+    return SUN_ERR_ARG_CORRUPT;
+  }
+  SUNPrecision src_precision = SUNMatGetPrecision(source);
+  SUNPrecision dst_precision = SUNMatGetPrecision(destination);
+  if (!SUNPrecision_GetDescriptor(source->sunctx, src_precision) ||
+      !SUNPrecision_GetDescriptor(destination->sunctx, dst_precision))
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  if (source == destination) { return SUN_SUCCESS; }
+  if (destination->ops->convert)
+  {
+    return destination->ops->convert(source, destination);
+  }
+  if (source->ops->copy && source->ops->copy == destination->ops->copy &&
+      src_precision == dst_precision)
+  {
+    return SUNMatCopy(source, destination);
+  }
+  return SUN_ERR_ARG_INCOMPATIBLE;
+}
+
+void* SUNMatGetDataRaw(SUNMatrix A)
+{
+  if (!A || !A->ops || !A->ops->getdataraw) { return NULL; }
+  return A->ops->getdataraw(A);
 }

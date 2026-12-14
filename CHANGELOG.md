@@ -26,16 +26,24 @@ real wrappers return `SUN_SUCCESS` after storing the backend result, or
 when the corresponding slot is missing, even when error checks are disabled.
 Callers of all four generic APIs must pass an output pointer and check the
 returned status. Arithmetic and operand conjugation are preserved, as are
-scalar-API error propagation and output-sentinel behavior, including `SUN_ERR_NOT_IMPLEMENTED`
-without changing the output when the complex working-format scalar operation
-is missing. Real working-format vectors retain the exact `N_VDotProdReal`
-fallback; the local scalar operation has no generic fallback. These scalar-typed
+scalar-API error propagation and output-sentinel behavior. Without a scalar
+operation, the global wrapper falls back to `N_VDotProdReal` only for matching
+real storage formats; the local scalar operation has no generic fallback.
+An unavailable fallback returns `SUN_ERR_NOT_IMPLEMENTED` without changing
+the output. These scalar-typed
 APIs remain separate from a future always-complex API. Norm, minimum, and
 maximum reductions are not converted to scalar-typed output-pointer interfaces.
 This generic-real wrapper change does not alter the unsuffixed scalar APIs.
 The Python `N_VDotProdReal(x, y)` and `N_VDotProdLocalReal(x, y)` adapters
 preserve their two-argument interfaces and Python `float` returns, converting
 non-success C status codes to exceptions rather than exposing status/output tuples.
+
+Optional storage-precision slots were appended to `N_Vector_Ops_` and
+`SUNMatrix_Ops_`. Existing member offsets are unchanged, but the tables are
+larger. Rebuild custom modules against the new headers and use `N_VNewEmpty`
+and `SUNMatNewEmpty` to allocate and initialize the tables, and `N_VCopyOps`
+and `SUNMatCopyOps` to copy them when cloning. The new storage-precision APIs
+expose scalar data only through pointers and make no by-value scalar ABI changes.
 
 Building SUNDIALS now requires a C++17-capable compiler in every configuration,
 including builds with C++ examples and optional C++ libraries disabled.
@@ -74,6 +82,20 @@ for looking up built-in format descriptors and registering custom descriptors.
 The registry provides metadata only: it does not imply backend format support,
 change vectors, or provide host conversion hooks.
 
+Added generic NVECTOR and SUNMatrix APIs to query storage formats, clone at a
+requested format without copying values, convert into an existing destination,
+and access raw storage. Conversion dispatches to the destination backend; the
+generic APIs do not expand backend format support. NVECTOR also has raw host
+and device setters and exact-match typed getters for `float`, `double`,
+`suncomplexfloat`, and `suncomplexdouble`, with matching C++ helpers. Storage
+pointer getters can return `NULL`, even for a supported format.
+
+Added `N_VMakeWithPrecision_Serial`, `N_VMakeWithPrecision_Cuda`,
+`N_VMakeManagedWithPrecision_Cuda`, `N_VMakeWithPrecision_Hip`, and
+`N_VMakeManagedWithPrecision_Hip`. These constructors borrow the supplied
+storage and accept only the configured working format; CUDA and HIP remain
+real-only.
+
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles
@@ -101,12 +123,12 @@ previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 
 ### Bug Fixes
 
-The scalar dot product now reports `SUN_ERR_NOT_IMPLEMENTED` when a complex
-working-format vector lacks its scalar-dot operation, instead of silently
-discarding imaginary contributions. Real working-format vectors retain the
-exact real-dot fallback. Multi-dot and ManyVector forwarding propagate these
-errors even when error checks are disabled; collective subvector fallbacks
-are called by all participating ranks.
+Scalar dot products no longer fall back to real-dot operations for complex
+or mismatched storage formats. `N_VDotProdMultiLocal` checks every input
+format before using the real-local fallback, returning `SUN_ERR_NOT_IMPLEMENTED`
+without writing any results if the fallback is unsupported. Multi-dot and
+ManyVector forwarding propagate scalar-dot errors even when error checks are
+disabled; collective subvector fallbacks are called by all participating ranks.
 
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes

@@ -53,6 +53,7 @@
 #include <sundials/sundials_config.h>
 #include <sundials/sundials_context.h>
 #include <sundials/sundials_errors.h>
+#include <sundials/sundials_precision.h>
 #include <sundials/sundials_types.h>
 
 #ifdef __cplusplus /* wrapper to enable C++ usage */
@@ -199,6 +200,16 @@ struct N_Vector_Ops_
   /* Debugging functions (called when SUNDIALS_DEBUG_PRINTVEC is defined). */
   void (*nvprint)(N_Vector);
   void (*nvprintfile)(N_Vector, FILE*);
+
+  /* Optional storage precision operations. Conversion dispatches on the
+     destination, but takes the source as its first argument. */
+  SUNPrecision (*nvgetprecision)(N_Vector);
+  N_Vector (*nvclonewithprecision)(N_Vector, SUNPrecision);
+  SUNErrCode (*nvconvert)(N_Vector, N_Vector);
+  void* (*nvgetarraypointerraw)(N_Vector);
+  void* (*nvgetdevicearraypointerraw)(N_Vector);
+  SUNErrCode (*nvsetarraypointerraw)(void*, N_Vector);
+  SUNErrCode (*nvsetdevicearraypointerraw)(void*, N_Vector);
 };
 
 /* A vector is a structure with an implementation-dependent
@@ -235,6 +246,26 @@ SUNDIALS_EXPORT void N_VSetDeviceArrayPointer(sunscalartype* d_vdata_1d,
 SUNDIALS_EXPORT SUNComm N_VGetCommunicator(N_Vector v);
 SUNDIALS_EXPORT sunindextype N_VGetLength(N_Vector v);
 SUNDIALS_EXPORT sunindextype N_VGetLocalLength(N_Vector v);
+
+/* Storage precision operations. Legacy vectors default to working precision. */
+SUNDIALS_EXPORT SUNPrecision N_VGetPrecision(N_Vector v);
+SUNDIALS_EXPORT N_Vector N_VCloneWithPrecision(N_Vector v,
+                                               SUNPrecision precision);
+SUNDIALS_EXPORT SUNErrCode N_VConvert(N_Vector source, N_Vector destination);
+SUNDIALS_EXPORT void* N_VGetArrayPointerRaw(N_Vector v);
+SUNDIALS_EXPORT void* N_VGetDeviceArrayPointerRaw(N_Vector v);
+SUNDIALS_EXPORT SUNErrCode N_VSetArrayPointerRaw(void* data, N_Vector v);
+SUNDIALS_EXPORT SUNErrCode N_VSetDeviceArrayPointerRaw(void* data, N_Vector v);
+
+/* Typed getters require an exact storage precision match. */
+SUNDIALS_EXPORT float* N_VGetArrayPointerSingle(N_Vector v);
+SUNDIALS_EXPORT double* N_VGetArrayPointerDouble(N_Vector v);
+SUNDIALS_EXPORT suncomplexfloat* N_VGetArrayPointerComplexSingle(N_Vector v);
+SUNDIALS_EXPORT suncomplexdouble* N_VGetArrayPointerComplexDouble(N_Vector v);
+SUNDIALS_EXPORT float* N_VGetDeviceArrayPointerSingle(N_Vector v);
+SUNDIALS_EXPORT double* N_VGetDeviceArrayPointerDouble(N_Vector v);
+SUNDIALS_EXPORT suncomplexfloat* N_VGetDeviceArrayPointerComplexSingle(N_Vector v);
+SUNDIALS_EXPORT suncomplexdouble* N_VGetDeviceArrayPointerComplexDouble(N_Vector v);
 
 /* standard vector operations */
 SUNDIALS_EXPORT void N_VLinearSum(sunscalartype a, N_Vector x, sunscalartype b,

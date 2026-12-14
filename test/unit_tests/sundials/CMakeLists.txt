@@ -57,6 +57,27 @@ target_link_libraries(test_sundials_precision_header PRIVATE sundials_core)
 add_test(NAME test_sundials_precision_header
          COMMAND test_sundials_precision_header)
 
+add_executable(test_sundials_precision_api test_sundials_precision_api.c
+                                           test_sundials_precision_api.cpp)
+target_link_libraries(
+  test_sundials_precision_api PRIVATE sundials_core sundials_nvecserial
+                                      sundials_sunmatrixdense)
+add_test(NAME test_sundials_precision_api COMMAND test_sundials_precision_api)
+
+# Probe the compiler's C-compatible carrier independently of SUNDIALS scalar
+# configuration. On MSVC-compatible toolchains use the CRT complex structs.
+if(MSVC OR (NOT WIN32
+            AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$"
+            AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$"))
+  add_executable(test_sundials_complex_abi test_sundials_complex_abi.c
+                                          test_sundials_complex_abi.cpp)
+  set_target_properties(
+    test_sundials_complex_abi
+    PROPERTIES C_EXTENSIONS OFF CXX_EXTENSIONS OFF
+               INTERPROCEDURAL_OPTIMIZATION OFF UNITY_BUILD OFF)
+  add_test(NAME test_sundials_complex_abi COMMAND test_sundials_complex_abi)
+endif()
+
 # List of test tuples of the form "name\;args"
 set(unit_tests "test_sundials_QRfactorization\;" 
                "test_sundials_GramSchmidt\;ClassicalGS\;"

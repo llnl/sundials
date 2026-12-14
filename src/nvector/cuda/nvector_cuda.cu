@@ -507,6 +507,50 @@ N_Vector N_VMakeManaged_Cuda(sunindextype length, sunrealtype* vdata,
   return (v);
 }
 
+N_Vector N_VMakeWithPrecision_Cuda(sunindextype length, SUNPrecision precision,
+                                   void* h_vdata, void* d_vdata,
+                                   SUNContext sunctx)
+{
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  (void)length;
+  (void)precision;
+  (void)h_vdata;
+  (void)d_vdata;
+#else
+  if (precision == SUN_PRECISION_WORKING)
+  {
+    return N_VMake_Cuda(length, static_cast<sunrealtype*>(h_vdata),
+                        static_cast<sunrealtype*>(d_vdata), sunctx);
+  }
+#endif
+
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                      "CUDA vectors require real working precision storage",
+                      SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+  return NULL;
+}
+
+N_Vector N_VMakeManagedWithPrecision_Cuda(sunindextype length,
+                                          SUNPrecision precision, void* vdata,
+                                          SUNContext sunctx)
+{
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  (void)length;
+  (void)precision;
+  (void)vdata;
+#else
+  if (precision == SUN_PRECISION_WORKING)
+  {
+    return N_VMakeManaged_Cuda(length, static_cast<sunrealtype*>(vdata), sunctx);
+  }
+#endif
+
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                      "CUDA vectors require real working precision storage",
+                      SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+  return NULL;
+}
+
 /* ----------------------------------------------------------------------------
  * Set pointer to the raw host data. Does not free the existing pointer.
  */
