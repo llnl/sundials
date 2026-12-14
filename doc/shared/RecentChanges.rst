@@ -29,17 +29,17 @@ scalar-API error propagation and output-sentinel behavior. Without a scalar
 operation, the global wrapper falls back to :c:func:`N_VDotProdReal` only for
 matching real storage formats; the local scalar operation has no generic
 fallback. An unavailable fallback returns ``SUN_ERR_NOT_IMPLEMENTED`` without
-changing the output. These scalar-typed
-APIs remain separate from a future always-complex API. Norm, minimum, and
+changing the output. These scalar-typed APIs remain separate from the
+:ref:`always-complex APIs <NVectors.Ops.Complex>`. Norm, minimum, and
 maximum reductions are not converted to scalar-typed output-pointer interfaces.
 This generic-real wrapper change does not alter the unsuffixed scalar APIs.
 The Python ``N_VDotProdReal(x, y)`` and ``N_VDotProdLocalReal(x, y)`` adapters
 preserve their two-argument interfaces and Python ``float`` returns, converting
 non-success C status codes to exceptions rather than exposing status/output tuples.
 
-Optional storage-precision slots were appended to ``N_Vector_Ops_`` and
-``SUNMatrix_Ops_``. Existing member offsets are unchanged, but the tables are
-larger. Rebuild custom modules against the new headers and use
+Optional storage-precision and complex operation slots were appended to
+``N_Vector_Ops_`` and ``SUNMatrix_Ops_``. Existing member offsets are unchanged,
+but the tables are larger. Rebuild custom modules against the new headers and use
 :c:func:`N_VNewEmpty` and :c:func:`SUNMatNewEmpty` to allocate and initialize
 the tables, and :c:func:`N_VCopyOps` and :c:func:`SUNMatCopyOps` to copy them
 when cloning. The new storage-precision APIs expose scalar data only through
@@ -128,6 +128,18 @@ products. Arithmetic and fallback behavior are unchanged.
 
 >>>>>>> 03c6a9e65 (NVector: Finalize scalar and real dot-product APIs)
 
+Added 16 :ref:`NVECTOR <NVectors.Ops.Complex>` and two
+:ref:`SUNMatrix <SUNMatrix.Ops.Complex>` complex operations in both REAL and
+COMPLEX builds, without changing the regular operations. By-value coefficients
+use :c:type:`SUNComplexCoefficient`, and coefficient arrays and results use
+``suncomplextype*``. Dedicated slots take precedence and return their status.
+Otherwise, COMPLEX builds use the regular operations unchanged. REAL fallback
+requires registered real storage formats; unsupported domains return
+``SUN_ERR_NOT_IMPLEMENTED`` before modifying outputs. The fallback projects
+coefficients to their real parts, warns when error checks are enabled and a
+nonzero imaginary part is discarded, and promotes dot products with zero
+imaginary part. The complex allreduce instead preserves both components
+using a single real collective with twice the complex entry count.
 Added format checks at package initialization and solver boundaries. Package
 state inputs and third-party backends require the working format. In REAL
 builds the built-in iterative solvers and vector QR routines reject complex

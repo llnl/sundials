@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_core.h>
+#include <sundials/sundials_math.h>
 
 #include "sundials/sundials_errors.h"
 #include "sundials/sundials_types.h"
@@ -71,6 +72,8 @@ SUNMatrix SUNMatNewEmpty(SUNContext sunctx)
   ops->clonewithprecision       = NULL;
   ops->convert                  = NULL;
   ops->getdataraw               = NULL;
+  ops->scaleaddcomplex          = NULL;
+  ops->scaleaddicomplex         = NULL;
 
   /* attach ops and initialize content to NULL */
   A->ops     = ops;
@@ -200,6 +203,68 @@ SUNErrCode SUNMatScaleAddI(sunscalartype c, SUNMatrix A)
   ier = A->ops->scaleaddi(c, A);
   SUNDIALS_MARK_FUNCTION_END(getSUNProfiler(A));
   return (ier);
+}
+
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+static sunbooleantype sunMatHasRealPrecision(SUNMatrix A)
+{
+  const SUNPrecisionDescriptor* desc =
+    SUNPrecision_GetDescriptor(A->sunctx, SUNMatGetPrecision(A));
+  return desc && desc->domain == SUN_PRECISION_DOMAIN_REAL;
+}
+
+static sunrealtype sunMatProjectCoefficient(SUNComplexCoefficient c,
+                                            SUNContext sunctx,
+                                            const char* function)
+{
+#if defined(SUNDIALS_ENABLE_ERROR_CHECKS)
+  if (SUN_CIMAG(c) != SUN_RCONST(0.0))
+  {
+    SUNLogger logger;
+    if (SUNContext_GetLogger(sunctx, &logger) == SUN_SUCCESS && logger)
+    {
+      SUNLogger_QueueMsg(logger, SUN_LOGLEVEL_WARNING, __FILE__, function,
+                         "Discarding imaginary part of matrix coefficient");
+    }
+  }
+#else
+  (void)sunctx;
+  (void)function;
+#endif
+  return SUN_CREAL(c);
+}
+#endif
+
+SUNErrCode SUNMatScaleAddComplex(SUNComplexCoefficient c, SUNMatrix A, SUNMatrix B)
+{
+  if (!A || !A->ops || !A->sunctx || !B || !B->ops || !B->sunctx)
+  {
+    return SUN_ERR_ARG_CORRUPT;
+  }
+  if (A->ops->scaleaddcomplex) { return A->ops->scaleaddcomplex(c, A, B); }
+  if (!A->ops->scaleadd) { return SUN_ERR_NOT_IMPLEMENTED; }
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  if (!sunMatHasRealPrecision(A) || !sunMatHasRealPrecision(B))
+  {
+    return SUN_ERR_NOT_IMPLEMENTED;
+  }
+  return SUNMatScaleAdd(sunMatProjectCoefficient(c, A->sunctx, __func__), A, B);
+#else
+  return SUNMatScaleAdd(c, A, B);
+#endif
+}
+
+SUNErrCode SUNMatScaleAddIComplex(SUNComplexCoefficient c, SUNMatrix A)
+{
+  if (!A || !A->ops || !A->sunctx) { return SUN_ERR_ARG_CORRUPT; }
+  if (A->ops->scaleaddicomplex) { return A->ops->scaleaddicomplex(c, A); }
+  if (!A->ops->scaleaddi) { return SUN_ERR_NOT_IMPLEMENTED; }
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  if (!sunMatHasRealPrecision(A)) { return SUN_ERR_NOT_IMPLEMENTED; }
+  return SUNMatScaleAddI(sunMatProjectCoefficient(c, A->sunctx, __func__), A);
+#else
+  return SUNMatScaleAddI(c, A);
+#endif
 }
 
 SUNErrCode SUNMatMatvecSetup(SUNMatrix A)

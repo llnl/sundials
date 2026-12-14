@@ -115,6 +115,7 @@ set(sundials_SOURCES
     sundials_nonlinearsolver.c
     sundials_nvector_senswrapper.c
     sundials_nvector.c
+    sundials_nvector_complex.c
     sundials_precision.c
     sundials_stepper.c
     sundials_profiler.c

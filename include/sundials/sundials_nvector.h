@@ -210,6 +210,34 @@ struct N_Vector_Ops_
   void* (*nvgetdevicearraypointerraw)(N_Vector);
   SUNErrCode (*nvsetarraypointerraw)(void*, N_Vector);
   SUNErrCode (*nvsetdevicearraypointerraw)(void*, N_Vector);
+
+  /* Optional complex-coefficient and complex-result operations. */
+  SUNErrCode (*nvlinearsumcomplex)(SUNComplexCoefficient, N_Vector,
+                                   SUNComplexCoefficient, N_Vector, N_Vector);
+  SUNErrCode (*nvscalecomplex)(SUNComplexCoefficient, N_Vector, N_Vector);
+  SUNErrCode (*nvconstcomplex)(SUNComplexCoefficient, N_Vector);
+  SUNErrCode (*nvaddconstcomplex)(N_Vector, SUNComplexCoefficient, N_Vector);
+  SUNErrCode (*nvdotprodcomplex)(N_Vector, N_Vector, suncomplextype*);
+  SUNErrCode (*nvdotprodlocalcomplex)(N_Vector, N_Vector, suncomplextype*);
+  SUNErrCode (*nvdotprodmulticomplex)(int, N_Vector, N_Vector*, suncomplextype*);
+  SUNErrCode (*nvdotprodmultilocalcomplex)(int, N_Vector, N_Vector*,
+                                           suncomplextype*);
+  SUNErrCode (*nvdotprodmultiallreducecomplex)(int, N_Vector, suncomplextype*);
+  SUNErrCode (*nvlinearcombinationcomplex)(int, suncomplextype*, N_Vector*,
+                                           N_Vector);
+  SUNErrCode (*nvscaleaddmulticomplex)(int, suncomplextype*, N_Vector,
+                                       N_Vector*, N_Vector*);
+  SUNErrCode (*nvlinearsumvectorarraycomplex)(int, SUNComplexCoefficient,
+                                              N_Vector*, SUNComplexCoefficient,
+                                              N_Vector*, N_Vector*);
+  SUNErrCode (*nvscalevectorarraycomplex)(int, suncomplextype*, N_Vector*,
+                                          N_Vector*);
+  SUNErrCode (*nvconstvectorarraycomplex)(int, SUNComplexCoefficient, N_Vector*);
+  SUNErrCode (*nvscaleaddmultivectorarraycomplex)(int, int, suncomplextype*,
+                                                  N_Vector*, N_Vector**,
+                                                  N_Vector**);
+  SUNErrCode (*nvlinearcombinationvectorarraycomplex)(int, int, suncomplextype*,
+                                                      N_Vector**, N_Vector*);
 };
 
 /* A vector is a structure with an implementation-dependent
@@ -366,6 +394,51 @@ SUNDIALS_EXPORT SUNErrCode N_VDotProdMultiLocal(int nvec, N_Vector x,
                                                 sunscalartype* dotprods_1d);
 SUNDIALS_EXPORT SUNErrCode N_VDotProdMultiAllReduce(int nvec_total, N_Vector x,
                                                     sunscalartype* sum_1d);
+
+/* Complex operations. Without a dedicated operation, REAL builds require
+   registered real storage for every vector and use real coefficient parts. */
+SUNDIALS_EXPORT SUNErrCode N_VLinearSumComplex(SUNComplexCoefficient a,
+                                               N_Vector x,
+                                               SUNComplexCoefficient b,
+                                               N_Vector y, N_Vector z);
+SUNDIALS_EXPORT SUNErrCode N_VScaleComplex(SUNComplexCoefficient c, N_Vector x,
+                                           N_Vector z);
+SUNDIALS_EXPORT SUNErrCode N_VConstComplex(SUNComplexCoefficient c, N_Vector z);
+SUNDIALS_EXPORT SUNErrCode N_VAddConstComplex(N_Vector x, SUNComplexCoefficient b,
+                                              N_Vector z);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdComplex(N_Vector x, N_Vector y,
+                                             suncomplextype* result);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdLocalComplex(N_Vector x, N_Vector y,
+                                                  suncomplextype* result);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdMultiComplex(int nvec, N_Vector x,
+                                                  N_Vector* Y_1d,
+                                                  suncomplextype* dotprods_1d);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdMultiLocalComplex(
+  int nvec, N_Vector x, N_Vector* Y_1d, suncomplextype* dotprods_1d);
+SUNDIALS_EXPORT SUNErrCode N_VDotProdMultiAllReduceComplex(
+  int nvec_total, N_Vector x, suncomplextype* sum_1d);
+SUNDIALS_EXPORT SUNErrCode N_VLinearCombinationComplex(int nvec,
+                                                       suncomplextype* c_1d,
+                                                       N_Vector* X_1d,
+                                                       N_Vector z);
+SUNDIALS_EXPORT SUNErrCode N_VScaleAddMultiComplex(int nvec, suncomplextype* a_1d,
+                                                   N_Vector x, N_Vector* Y_1d,
+                                                   N_Vector* Z_1d);
+SUNDIALS_EXPORT SUNErrCode N_VLinearSumVectorArrayComplex(
+  int nvec, SUNComplexCoefficient a, N_Vector* X_1d, SUNComplexCoefficient b,
+  N_Vector* Y_1d, N_Vector* Z_1d);
+SUNDIALS_EXPORT SUNErrCode N_VScaleVectorArrayComplex(int nvec,
+                                                      suncomplextype* c_1d,
+                                                      N_Vector* X_1d,
+                                                      N_Vector* Z_1d);
+SUNDIALS_EXPORT SUNErrCode N_VConstVectorArrayComplex(int nvec,
+                                                      SUNComplexCoefficient c,
+                                                      N_Vector* Z_1d);
+SUNDIALS_EXPORT SUNErrCode N_VScaleAddMultiVectorArrayComplex(
+  int nvec, int nsum, suncomplextype* a_1d, N_Vector* X_1d, N_Vector** Y_2d,
+  N_Vector** Z_2d);
+SUNDIALS_EXPORT SUNErrCode N_VLinearCombinationVectorArrayComplex(
+  int nvec, int nsum, suncomplextype* c_1d, N_Vector** X_2d, N_Vector* Z_1d);
 
 /* XBraid interface operations */
 SUNDIALS_EXPORT SUNErrCode N_VBufSize(N_Vector x, sunindextype* size);

@@ -163,6 +163,24 @@ N_Vector N_VNewEmpty(SUNContext sunctx)
   ops->nvsetarraypointerraw       = NULL;
   ops->nvsetdevicearraypointerraw = NULL;
 
+  /* complex operations */
+  ops->nvlinearsumcomplex                    = NULL;
+  ops->nvscalecomplex                        = NULL;
+  ops->nvconstcomplex                        = NULL;
+  ops->nvaddconstcomplex                     = NULL;
+  ops->nvdotprodcomplex                      = NULL;
+  ops->nvdotprodlocalcomplex                 = NULL;
+  ops->nvdotprodmulticomplex                 = NULL;
+  ops->nvdotprodmultilocalcomplex            = NULL;
+  ops->nvdotprodmultiallreducecomplex        = NULL;
+  ops->nvlinearcombinationcomplex            = NULL;
+  ops->nvscaleaddmulticomplex                = NULL;
+  ops->nvlinearsumvectorarraycomplex         = NULL;
+  ops->nvscalevectorarraycomplex             = NULL;
+  ops->nvconstvectorarraycomplex             = NULL;
+  ops->nvscaleaddmultivectorarraycomplex     = NULL;
+  ops->nvlinearcombinationvectorarraycomplex = NULL;
+
   /* attach ops */
   v->ops = ops;
 
@@ -295,6 +313,26 @@ SUNErrCode N_VCopyOps(N_Vector w, N_Vector v)
   v->ops->nvgetdevicearraypointerraw = w->ops->nvgetdevicearraypointerraw;
   v->ops->nvsetarraypointerraw       = w->ops->nvsetarraypointerraw;
   v->ops->nvsetdevicearraypointerraw = w->ops->nvsetdevicearraypointerraw;
+
+  /* complex operations */
+  v->ops->nvlinearsumcomplex         = w->ops->nvlinearsumcomplex;
+  v->ops->nvscalecomplex             = w->ops->nvscalecomplex;
+  v->ops->nvconstcomplex             = w->ops->nvconstcomplex;
+  v->ops->nvaddconstcomplex          = w->ops->nvaddconstcomplex;
+  v->ops->nvdotprodcomplex           = w->ops->nvdotprodcomplex;
+  v->ops->nvdotprodlocalcomplex      = w->ops->nvdotprodlocalcomplex;
+  v->ops->nvdotprodmulticomplex      = w->ops->nvdotprodmulticomplex;
+  v->ops->nvdotprodmultilocalcomplex = w->ops->nvdotprodmultilocalcomplex;
+  v->ops->nvdotprodmultiallreducecomplex = w->ops->nvdotprodmultiallreducecomplex;
+  v->ops->nvlinearcombinationcomplex    = w->ops->nvlinearcombinationcomplex;
+  v->ops->nvscaleaddmulticomplex        = w->ops->nvscaleaddmulticomplex;
+  v->ops->nvlinearsumvectorarraycomplex = w->ops->nvlinearsumvectorarraycomplex;
+  v->ops->nvscalevectorarraycomplex     = w->ops->nvscalevectorarraycomplex;
+  v->ops->nvconstvectorarraycomplex     = w->ops->nvconstvectorarraycomplex;
+  v->ops->nvscaleaddmultivectorarraycomplex =
+    w->ops->nvscaleaddmultivectorarraycomplex;
+  v->ops->nvlinearcombinationvectorarraycomplex =
+    w->ops->nvlinearcombinationvectorarraycomplex;
 
   return SUN_SUCCESS;
 }

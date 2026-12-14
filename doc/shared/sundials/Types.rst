@@ -28,6 +28,8 @@ The types that are defined are:
 
 * :c:type:`suncomplextype` -- the floating-point type used by the SUNDIALS packages for complex-valued numbers.
 
+* :c:type:`SUNComplexCoefficient` -- the C-compatible carrier for by-value complex coefficients.
+
 * :c:type:`sunscalartype` -- the floating-point type used by the SUNDIALS packages (this is an alias for one of :c:type:`sunrealtype` and :c:type:`suncomplextype`, based on how SUNDIALS is configured
 
 * :c:type:`sunindextype` -- the integer type used for vector and matrix indices
@@ -66,6 +68,38 @@ Floating point types
    ``suncomplextype``, with the default being ``sunrealtype``. The user can change
    the underlying type of floating-point numbers used in the SUNDIALS solvers at
    the configuration stage (see :cmakeop:`SUNDIALS_SCALAR_TYPE`).
+
+.. c:type:: SUNComplexCoefficient
+
+   This type is an alias for :c:type:`suncomplextype` in C. In C++ it carries
+   pass-by-value coefficients across the C ABI: it uses the configured
+   precision's native ``_Complex`` type with GNU/Clang, or the corresponding
+   MSVC CRT type (``_Fcomplex``, ``_Dcomplex``, or ``_Lcomplex``). Do not pass
+   a C++ ``suncomplextype`` (``std::complex``) by value in its place. Coefficient
+   arrays and result buffers still use ``suncomplextype*`` in both languages.
+
+   For example, construct a coefficient for :c:func:`N_VScaleComplex` as follows:
+
+   .. code-block:: cpp
+
+      #include <sundials/sundials_nvector.h>
+
+      SUNComplexCoefficient make_coefficient(sunrealtype real, sunrealtype imag)
+      {
+      #if defined(_MSC_VER)
+        return SUNComplexCoefficient{{real, imag}};
+      #else // GNU/Clang
+        SUNComplexCoefficient c;
+        __real__ c = real;
+        __imag__ c = imag;
+        return c;
+      #endif
+      }
+
+      SUNErrCode scale_example(N_Vector x, N_Vector z)
+      {
+        return N_VScaleComplex(make_coefficient(2, -3), x, z);
+      }
 
 Additionally, based on the current precision, ``sundials_types.h`` defines
 ``SUN_BIG_REAL`` to be the largest value representable as a ``sunrealtype``,
