@@ -126,7 +126,10 @@ Their result type remains `sunscalartype`. Added `N_VDotProdReal` and
 products. Arithmetic and fallback behavior are unchanged.
 
 >>>>>>> 03c6a9e65 (NVector: Finalize scalar and real dot-product APIs)
-Added a `SUNContext` precision format registry in `sundials/sundials_precision.h`
+
+Added per-backend mixed-precision format requests and compile-time half and
+bfloat16 capability probes. Requested formats are reported separately from
+formats implemented by the current kernels.Added a `SUNContext` precision format registry in `sundials/sundials_precision.h`
 for looking up built-in format descriptors and registering custom descriptors.
 The registry provides metadata only: it does not imply backend format support,
 <<<<<<< HEAD
