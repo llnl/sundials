@@ -25,6 +25,7 @@
 #include <petscsnes.h>
 
 #include <nvector/nvector_petsc.h>
+#include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_errors.h>
 #include <sundials/sundials_math.h>
 #include <sunnonlinsol/sunnonlinsol_petscsnes_deprecated.h>
@@ -71,6 +72,14 @@ SUNNonlinearSolver SUNNonlinSol_PetscSNES(N_Vector y, SNES snes, SUNContext sunc
 
   /* check that the supplied SNES is non-NULL */
   if (snes == NULL || y == NULL) { return NULL; }
+
+  if (N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
 
   /* check that the vector is the right type */
   if (N_VGetVectorID(y) != SUNDIALS_NVEC_PETSC) { return NULL; }
@@ -208,6 +217,13 @@ int sunNonlinSolSolve_PetscSNES(SUNNonlinearSolver NLS, N_Vector y0, N_Vector y,
   if ((NLS == NULL) || (y0 == NULL) || (y == NULL) || (w == NULL))
   {
     return SUN_ERR_ARG_CORRUPT;
+  }
+
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(w) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
   }
 
   /* store a pointer to the integrator memory so it can be

@@ -607,6 +607,11 @@ SUNErrCode SUNMatrix_cuSparse_CopyToDevice(SUNMatrix dA, sunrealtype* h_data,
   const cudaStream_t* stream;
   int nidxvals, nidxptrs;
 
+  if (SUNMatGetPrecision(dA) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (SUNMatGetID(dA) != SUNMATRIX_CUSPARSE) { return (SUN_ERR_ARG_WRONGTYPE); }
 
   stream = SMCU_EXECPOLICY(dA)->stream();
@@ -669,6 +674,11 @@ SUNErrCode SUNMatrix_cuSparse_CopyFromDevice(SUNMatrix dA, sunrealtype* h_data,
   SUNMemory _h_data, _h_idxptrs, _h_idxvals;
   const cudaStream_t* stream;
   int nidxvals, nidxptrs;
+
+  if (SUNMatGetPrecision(dA) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
 
   if (SUNMatGetID(dA) != SUNMATRIX_CUSPARSE) { return (SUN_ERR_ARG_WRONGTYPE); }
 
@@ -850,6 +860,12 @@ SUNErrCode SUNMatZero_cuSparse(SUNMatrix A)
 /* Copies the nonzeros, column vals, and row pointers into dst */
 SUNErrCode SUNMatCopy_cuSparse(SUNMatrix src, SUNMatrix dst)
 {
+  if (SUNMatGetPrecision(src) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(dst) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   int retval;
   const cudaStream_t* stream;
 
@@ -902,6 +918,11 @@ SUNErrCode SUNMatCopy_cuSparse(SUNMatrix src, SUNMatrix dst)
 /* Performs A = cA + I. Requires the diagonal to be allocated already. */
 SUNErrCode SUNMatScaleAddI_cuSparse(sunrealtype c, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   unsigned threadsPerBlock, gridSize;
   cudaStream_t stream = *SMCU_EXECPOLICY(A)->stream();
 
@@ -953,6 +974,12 @@ SUNErrCode SUNMatScaleAddI_cuSparse(sunrealtype c, SUNMatrix A)
 /* Performs A = cA + B */
 SUNErrCode SUNMatScaleAdd_cuSparse(sunrealtype c, SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   cudaStream_t stream;
   unsigned threadsPerBlock, gridSize;
 
@@ -1008,6 +1035,11 @@ SUNErrCode SUNMatScaleAdd_cuSparse(sunrealtype c, SUNMatrix A, SUNMatrix B)
 /* Setup buffers needed for Matvec */
 SUNErrCode SUNMatMatvecSetup_cuSparse(SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
 #if CUDART_VERSION >= 11000
   sunrealtype placeholder[1];
   const sunrealtype one = ONE;
@@ -1041,6 +1073,13 @@ SUNErrCode SUNMatMatvecSetup_cuSparse(SUNMatrix A)
 /* Perform y = Ax */
 SUNErrCode SUNMatMatvec_cuSparse(SUNMatrix A, N_Vector x, N_Vector y)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   /* Verify that the dimensions of A, x, and y agree */
   if ((SMCU_COLUMNS(A) != N_VGetLength(x)) || (SMCU_ROWS(A) != N_VGetLength(y)))
   {

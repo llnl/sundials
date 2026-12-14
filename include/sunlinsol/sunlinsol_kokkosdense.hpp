@@ -56,6 +56,11 @@ static SUNLinearSolver_ID SUNLinSolGetID_KokkosDense(SUNLinearSolver S)
 template<class MatrixType, class LinearSolverType>
 int SUNLinSolSetup_KokkosDense(SUNLinearSolver S, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   // Access matrix data
   auto A_mat{sundials::kokkos::GetDenseMat<MatrixType>(A)};
 
@@ -86,6 +91,13 @@ template<class VectorType, class MatrixType, class LinearSolverType>
 int SUNLinSolSolve_KokkosDense(SUNLinearSolver S, SUNMatrix A, N_Vector x,
                                N_Vector b, sunrealtype tol)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   // Copy b into x
   N_VScale(SUN_RCONST(1.0), b, x);
 

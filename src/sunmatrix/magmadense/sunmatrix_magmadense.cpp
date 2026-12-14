@@ -286,6 +286,11 @@ void SUNMatrix_MagmaDense_Print(SUNMatrix Amat)
 
 SUNErrCode SUNMatrix_MagmaDense_CopyToDevice(SUNMatrix Amat, sunrealtype* h_data)
 {
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE)
   {
     return (SUN_ERR_ARG_WRONGTYPE);
@@ -309,6 +314,11 @@ SUNErrCode SUNMatrix_MagmaDense_CopyToDevice(SUNMatrix Amat, sunrealtype* h_data
 
 SUNErrCode SUNMatrix_MagmaDense_CopyFromDevice(SUNMatrix Amat, sunrealtype* h_data)
 {
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE)
   {
     return (SUN_ERR_ARG_WRONGTYPE);
@@ -435,6 +445,12 @@ SUNErrCode SUNMatZero_MagmaDense(SUNMatrix Amat)
 
 SUNErrCode SUNMatCopy_MagmaDense(SUNMatrix Amat, SUNMatrix Bmat)
 {
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(Bmat) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if ((Amat == NULL) || (Bmat == NULL)) { return (SUN_ERR_ARG_INCOMPATIBLE); }
 
   if (SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE)
@@ -464,6 +480,11 @@ SUNErrCode SUNMatCopy_MagmaDense(SUNMatrix Amat, SUNMatrix Bmat)
 
 SUNErrCode SUNMatScaleAddI_MagmaDense(sunrealtype c, SUNMatrix Amat)
 {
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (Amat == NULL) { return SUN_ERR_ARG_CORRUPT; }
 
   if (SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE)
@@ -487,6 +508,12 @@ SUNErrCode SUNMatScaleAddI_MagmaDense(sunrealtype c, SUNMatrix Amat)
 
 SUNErrCode SUNMatScaleAdd_MagmaDense(sunrealtype c, SUNMatrix Amat, SUNMatrix Bmat)
 {
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(Bmat) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if ((Amat == NULL) || (Bmat == NULL)) { return (SUN_ERR_ARG_INCOMPATIBLE); }
 
   if ((SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE) ||
@@ -513,6 +540,11 @@ SUNErrCode SUNMatScaleAdd_MagmaDense(sunrealtype c, SUNMatrix Amat, SUNMatrix Bm
 
 SUNErrCode SUNMatMatvecSetup_MagmaDense(SUNMatrix Amat)
 {
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   int retval = 0;
 
   if (Amat == NULL) { return (SUN_ERR_ARG_INCOMPATIBLE); }
@@ -544,6 +576,13 @@ SUNErrCode SUNMatMatvecSetup_MagmaDense(SUNMatrix Amat)
 
 SUNErrCode SUNMatMatvec_MagmaDense(SUNMatrix Amat, N_Vector x, N_Vector y)
 {
+  if (SUNMatGetPrecision(Amat) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if ((Amat == NULL) || (x == NULL) || (y == NULL))
   {
     return (SUN_ERR_ARG_INCOMPATIBLE);

@@ -19,6 +19,7 @@
 #define SUNDIALS_SUNMATRIX_GINKGOBATCH_HPP
 
 #include <memory>
+#include <type_traits>
 
 #include <ginkgo/core/base/batch_multi_vector.hpp>
 #include <ginkgo/ginkgo.hpp>
@@ -56,7 +57,7 @@ void Matvec(BatchMatrix<GkoBatchMatType>& A, GkoBatchVecType* x,
             GkoBatchVecType* y);
 
 template<class GkoBatchMatType>
-void Matvec(BatchMatrix<GkoBatchMatType>& A, N_Vector x, N_Vector y);
+SUNErrCode Matvec(BatchMatrix<GkoBatchMatType>& A, N_Vector x, N_Vector y);
 
 inline void ScaleAdd(const sunrealtype c, BatchMatrix<GkoBatchDenseMat>& A,
                      BatchMatrix<GkoBatchDenseMat>& B);
@@ -103,6 +104,12 @@ void SUNMatDestroy_GinkgoBatch(SUNMatrix A)
 template<class GkoBatchMatType>
 SUNErrCode SUNMatCopy_GinkgoBatch(SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto Amat{static_cast<BatchMatrix<GkoBatchMatType>*>(A->content)};
   Copy(*Amat, *static_cast<ginkgo::BatchMatrix<GkoBatchMatType>*>(B->content));
   return SUN_SUCCESS;
@@ -111,6 +118,12 @@ SUNErrCode SUNMatCopy_GinkgoBatch(SUNMatrix A, SUNMatrix B)
 template<class GkoBatchMatType>
 SUNErrCode SUNMatScaleAdd_GinkgoBatch(sunrealtype c, SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto Amat{static_cast<BatchMatrix<GkoBatchMatType>*>(A->content)};
   ScaleAdd(c, *Amat,
            *static_cast<ginkgo::BatchMatrix<GkoBatchMatType>*>(B->content));
@@ -120,6 +133,11 @@ SUNErrCode SUNMatScaleAdd_GinkgoBatch(sunrealtype c, SUNMatrix A, SUNMatrix B)
 template<class GkoBatchMatType>
 SUNErrCode SUNMatScaleAddI_GinkgoBatch(sunrealtype c, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto Amat{static_cast<BatchMatrix<GkoBatchMatType>*>(A->content)};
   ScaleAddI(c, *Amat);
   return SUN_SUCCESS;
@@ -128,9 +146,15 @@ SUNErrCode SUNMatScaleAddI_GinkgoBatch(sunrealtype c, SUNMatrix A)
 template<class GkoBatchMatType>
 SUNErrCode SUNMatMatvec_GinkgoBatch(SUNMatrix A, N_Vector x, N_Vector y)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto Amat{static_cast<BatchMatrix<GkoBatchMatType>*>(A->content)};
-  Matvec(*Amat, x, y);
-  return SUN_SUCCESS;
+  return Matvec(*Amat, x, y);
 }
 
 } // namespace impl
@@ -139,6 +163,9 @@ template<class GkoBatchMatType>
 class BatchMatrix : public sundials::impl::BaseMatrix,
                     public sundials::ConvertibleTo<SUNMatrix>
 {
+  static_assert(std::is_same_v<typename GkoBatchMatType::value_type, sunrealtype>,
+                "Ginkgo batch matrices must use working format");
+
 public:
   // Default constructor means the matrix must be copied or moved to
   BatchMatrix() = default;
@@ -323,8 +350,15 @@ void Matvec(BatchMatrix<GkoBatchMatType>& A, GkoBatchVecType* x,
 }
 
 template<class GkoBatchMatType>
-void Matvec(BatchMatrix<GkoBatchMatType>& A, N_Vector x, N_Vector y)
+SUNErrCode Matvec(BatchMatrix<GkoBatchMatType>& A, N_Vector x, N_Vector y)
 {
+  if (SUNMatGetPrecision(A.get()) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   if (x != y)
   {
     auto x_vec = WrapConstBatchVector(A.GkoExec(), A.NumBatches(), x);
@@ -340,6 +374,7 @@ void Matvec(BatchMatrix<GkoBatchMatType>& A, N_Vector x, N_Vector y)
     // x = Ax
     A.GkoMtx()->apply(x_vec.get(), x_vec.get());
   }
+  return SUN_SUCCESS;
 }
 
 inline void ScaleAdd(const sunrealtype c, BatchMatrix<GkoBatchDenseMat>& A,

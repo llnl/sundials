@@ -589,18 +589,18 @@ int IDAInit(void* ida_mem, IDAResFn res, sunrealtype t0, N_Vector yy0,
 
   /* Check for legal input parameters */
 
-  if (yy0 == NULL)
+  if (N_VGetPrecision(yy0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_Y0_NULL);
+                    yy0 ? "yy0 must use working precision." : MSG_Y0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
 
-  if (yp0 == NULL)
+  if (N_VGetPrecision(yp0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_YP0_NULL);
+                    yp0 ? "yp0 must use working precision." : MSG_YP0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
@@ -799,18 +799,18 @@ int IDAReInit(void* ida_mem, sunrealtype t0, N_Vector yy0, N_Vector yp0)
 
   /* Check for legal input parameters */
 
-  if (yy0 == NULL)
+  if (N_VGetPrecision(yy0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_Y0_NULL);
+                    yy0 ? "yy0 must use working precision." : MSG_Y0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
 
-  if (yp0 == NULL)
+  if (N_VGetPrecision(yp0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_YP0_NULL);
+                    yp0 ? "yp0 must use working precision." : MSG_YP0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
@@ -1041,6 +1041,14 @@ int IDAQuadInit(void* ida_mem, IDAQuadRhsFn rhsQ, N_Vector yQ0)
 
   SUNDIALS_MARK_FUNCTION_BEGIN(IDA_PROFILER);
 
+  if (N_VGetPrecision(yQ0) != SUN_PRECISION_WORKING)
+  {
+    IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "yQ0 must use working precision.");
+    SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
+    return (IDA_ILL_INPUT);
+  }
+
   /* Allocate the vectors (using yQ0 as a template) */
   allocOK = IDAQuadAllocVectors(IDA_mem, yQ0);
   if (!allocOK)
@@ -1114,6 +1122,14 @@ int IDAQuadReInit(void* ida_mem, N_Vector yQ0)
                     MSG_NO_QUAD);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_NO_QUAD);
+  }
+
+  if (N_VGetPrecision(yQ0) != SUN_PRECISION_WORKING)
+  {
+    IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "yQ0 must use working precision.");
+    SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
+    return (IDA_ILL_INPUT);
   }
 
   /* Initialize phiQ in the history array */
@@ -1297,7 +1313,6 @@ int IDASensInit(void* ida_mem, int Ns, int ism, IDASensResFn fS, N_Vector* yS0,
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
-  IDA_mem->ida_Ns = Ns;
 
   /* Check if ism is legal */
   if ((ism != IDA_SIMULTANEOUS) && (ism != IDA_STAGGERED))
@@ -1307,7 +1322,6 @@ int IDASensInit(void* ida_mem, int Ns, int ism, IDASensResFn fS, N_Vector* yS0,
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
-  IDA_mem->ida_ism = ism;
 
   /* Check if yS0 and ypS0 are non-null */
   if (yS0 == NULL)
@@ -1324,6 +1338,21 @@ int IDASensInit(void* ida_mem, int Ns, int ism, IDASensResFn fS, N_Vector* yS0,
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
+
+  for (is = 0; is < Ns; is++)
+  {
+    if (N_VGetPrecision(yS0[is]) != SUN_PRECISION_WORKING ||
+        N_VGetPrecision(ypS0[is]) != SUN_PRECISION_WORKING)
+    {
+      IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "yS0[%d] and ypS0[%d] must use working precision.", is, is);
+      SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
+      return (IDA_ILL_INPUT);
+    }
+  }
+
+  IDA_mem->ida_Ns  = Ns;
+  IDA_mem->ida_ism = ism;
 
   /* Store sensitivity RHS-related data */
 
@@ -1519,7 +1548,6 @@ int IDASensReInit(void* ida_mem, int ism, N_Vector* yS0, N_Vector* ypS0)
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
-  IDA_mem->ida_ism = ism;
 
   /* Check if yS0 and ypS0 are non-null */
   if (yS0 == NULL)
@@ -1536,6 +1564,19 @@ int IDASensReInit(void* ida_mem, int ism, N_Vector* yS0, N_Vector* ypS0)
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
+
+  for (is = 0; is < IDA_mem->ida_Ns; is++)
+  {
+    if (N_VGetPrecision(yS0[is]) != SUN_PRECISION_WORKING ||
+        N_VGetPrecision(ypS0[is]) != SUN_PRECISION_WORKING)
+    {
+      IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "yS0[%d] and ypS0[%d] must use working precision.", is, is);
+      SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
+      return (IDA_ILL_INPUT);
+    }
+  }
+  IDA_mem->ida_ism = ism;
 
   /*-----------------------------------------------
     All error checking is complete at this point
@@ -1871,6 +1912,17 @@ int IDAQuadSensInit(void* ida_mem, IDAQuadSensRhsFn rhsQS, N_Vector* yQS0)
     return (IDA_ILL_INPUT);
   }
 
+  for (is = 0; is < IDA_mem->ida_Ns; is++)
+  {
+    if (N_VGetPrecision(yQS0[is]) != SUN_PRECISION_WORKING)
+    {
+      IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "yQS0[%d] must use working precision.", is);
+      SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
+      return (IDA_ILL_INPUT);
+    }
+  }
+
   /* Allocate vector needed for quadratures' sensitivities. */
   allocOK = IDAQuadSensAllocVectors(IDA_mem, yQS0[0]);
   if (!allocOK)
@@ -1960,6 +2012,17 @@ int IDAQuadSensReInit(void* ida_mem, N_Vector* yQS0)
                     MSG_NULL_YQS0);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
+  }
+
+  for (is = 0; is < IDA_mem->ida_Ns; is++)
+  {
+    if (N_VGetPrecision(yQS0[is]) != SUN_PRECISION_WORKING)
+    {
+      IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "yQS0[%d] must use working precision.", is);
+      SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
+      return (IDA_ILL_INPUT);
+    }
   }
 
   /* Error checking complete at this point. */

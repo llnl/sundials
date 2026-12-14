@@ -60,10 +60,10 @@ void* ARKStepCreate(ARKRhsFn fe, ARKRhsFn fi, sunrealtype t0, N_Vector y0,
   }
 
   /* Check for legal input parameters */
-  if (y0 == NULL)
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
   {
     arkProcessError(NULL, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_ARK_NULL_Y0);
+                    y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
     return (NULL);
   }
 
@@ -303,11 +303,11 @@ int ARKStepReInit(void* arkode_mem, ARKRhsFn fe, ARKRhsFn fi, sunrealtype t0,
     return (ARK_ILL_INPUT);
   }
 
-  /* Check that y0 is supplied */
-  if (y0 == NULL)
+  /* Check the initial solution vector */
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_ARK_NULL_Y0);
+                    y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
     return (ARK_ILL_INPUT);
   }
 

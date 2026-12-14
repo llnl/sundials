@@ -67,6 +67,11 @@ SUNErrCode SUNLinSolSetScalingVectors_GinkgoBatch(SUNLinearSolver S,
 template<class GkoBatchLinearSolverType, class GkoBatchMatType>
 int SUNLinSolSetup_GinkgoBatch(SUNLinearSolver S, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto solver = static_cast<GkoBatchLinearSolverType*>(S->content);
   return solver->Setup(static_cast<BatchMatrix<GkoBatchMatType>*>(A->content));
 }
@@ -75,6 +80,13 @@ template<class GkoBatchLinearSolverType, class GkoBatchMatType>
 int SUNLinSolSolve_GinkgoBatch(SUNLinearSolver S, SUNMatrix A, N_Vector x,
                                N_Vector b, sunrealtype tol)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto solver = static_cast<GkoBatchLinearSolverType*>(S->content);
   return solver->Solve(static_cast<BatchMatrix<GkoBatchMatType>*>(A->content),
                        b, x, tol);
@@ -262,6 +274,12 @@ public:
   {
     SUNFunctionBegin(sunCtx());
 
+    if ((s1 && N_VGetPrecision(s1) != SUN_PRECISION_WORKING) ||
+        (s2 && N_VGetPrecision(s2) != SUN_PRECISION_WORKING))
+    {
+      return SUN_ERR_ARG_INCOMPATIBLE;
+    }
+
     if (s1 && s2)
     {
       s1_ = s1;
@@ -293,6 +311,11 @@ public:
 
   int Setup(BatchMatrix<GkoBatchMatType>* A)
   {
+    if (!A || SUNMatGetPrecision(A->get()) != SUN_PRECISION_WORKING)
+    {
+      return SUN_ERR_ARG_INCOMPATIBLE;
+    }
+
     if (num_batches_ != A->NumBatches()) { return SUN_ERR_ARG_OUTOFRANGE; }
 
     do_setup_ = true;
@@ -303,6 +326,13 @@ public:
   int Solve(BatchMatrix<GkoBatchMatType>* A, N_Vector b, N_Vector x,
             sunrealtype tol)
   {
+    if (!A || SUNMatGetPrecision(A->get()) != SUN_PRECISION_WORKING ||
+        N_VGetPrecision(b) != SUN_PRECISION_WORKING ||
+        N_VGetPrecision(x) != SUN_PRECISION_WORKING)
+    {
+      return SUN_ERR_ARG_INCOMPATIBLE;
+    }
+
     SUNLogInfo(sunLogger(), "linear-solver", "solver = ginkgo (batched)");
 
     // Applying scaling every solve requires us to redo all the Ginkgo solver setup

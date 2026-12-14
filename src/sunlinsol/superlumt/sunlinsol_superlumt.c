@@ -106,6 +106,14 @@ SUNLinearSolver SUNLinSol_SuperLUMT(N_Vector y, SUNMatrix A, int num_threads,
   sunindextype MatrixRows;
 
   /* Check compatibility with supplied SUNMatrix and N_Vector */
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "matrix and vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
   if (SUNMatGetID(A) != SUNMATRIX_SPARSE) { return (NULL); }
 
   if (SUNSparseMatrix_Rows(A) != SUNSparseMatrix_Columns(A)) { return (NULL); }
@@ -364,6 +372,12 @@ int sunLinSolSetup_SuperLUMT(SUNLinearSolver S, SUNMatrix A)
   yes_no_t refact, usepr;
   void* work;
 
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   /* Set option values for SuperLU_MT */
   panel_size = sp_ienv(1);
   relax      = sp_ienv(2);
@@ -428,6 +442,14 @@ int sunLinSolSolve_SuperLUMT(SUNLinearSolver S, SUNMatrix A, N_Vector x,
   sunrealtype* xdata;
   DNformat* Bstore;
   trans_t trans;
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
 
   /* copy b into x */
   N_VScale(ONE, b, x);

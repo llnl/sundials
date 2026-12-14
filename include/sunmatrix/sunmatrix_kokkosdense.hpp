@@ -98,6 +98,12 @@ SUNErrCode SUNMatZero_KokkosDense(SUNMatrix A)
 template<class MatrixType>
 SUNErrCode SUNMatCopy_KokkosDense(SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{GetDenseMat<MatrixType>(A)};
   auto B_mat{GetDenseMat<MatrixType>(B)};
 
@@ -125,6 +131,12 @@ SUNErrCode SUNMatCopy_KokkosDense(SUNMatrix A, SUNMatrix B)
 template<class MatrixType>
 SUNErrCode SUNMatScaleAdd_KokkosDense(sunrealtype c, SUNMatrix A, SUNMatrix B)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetPrecision(B) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{GetDenseMat<MatrixType>(A)};
   auto B_mat{GetDenseMat<MatrixType>(B)};
 
@@ -152,6 +164,11 @@ SUNErrCode SUNMatScaleAdd_KokkosDense(sunrealtype c, SUNMatrix A, SUNMatrix B)
 template<class MatrixType>
 SUNErrCode SUNMatScaleAddI_KokkosDense(sunrealtype c, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{GetDenseMat<MatrixType>(A)};
 
   const auto blocks = A_mat->Blocks();
@@ -178,6 +195,13 @@ SUNErrCode SUNMatScaleAddI_KokkosDense(sunrealtype c, SUNMatrix A)
 template<class VectorType, class MatrixType>
 SUNErrCode SUNMatMatvec_KokkosDense(SUNMatrix A, N_Vector x, N_Vector y)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto A_mat{GetDenseMat<MatrixType>(A)};
   auto x_vec{GetVec<VectorType>(x)};
   auto y_vec{GetVec<VectorType>(y)};

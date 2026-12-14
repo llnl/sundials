@@ -23,6 +23,7 @@
 #include <cstring>
 #include <ginkgo/ginkgo.hpp>
 #include <memory>
+#include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_linearsolver.hpp>
 #include <sundials/sundials_matrix.hpp>
 #include <sunmatrix/sunmatrix_ginkgo.hpp>
@@ -53,6 +54,11 @@ inline SUNLinearSolver_ID SUNLinSolGetID_Ginkgo(SUNLinearSolver S)
 template<class GkoSolverType, class GkoMatrixType>
 int SUNLinSolSetup_Ginkgo(SUNLinearSolver S, SUNMatrix A)
 {
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto solver{
     static_cast<LinearSolver<GkoSolverType, GkoMatrixType>*>(S->content)};
   solver->Setup(static_cast<Matrix<GkoMatrixType>*>(A->content));
@@ -63,6 +69,13 @@ template<class GkoSolverType, class GkoMatrixType>
 int SUNLinSolSolve_Ginkgo(SUNLinearSolver S, SUNMatrix A, N_Vector x,
                           N_Vector b, sunrealtype tol)
 {
+  if ((A && SUNMatGetPrecision(A) != SUN_PRECISION_WORKING) ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
   auto solver{
     static_cast<LinearSolver<GkoSolverType, GkoMatrixType>*>(S->content)};
   solver->Solve(b, x, tol);
@@ -291,6 +304,14 @@ public:
   /// \param A the linear system matrix
   GkoSolverType* Setup(Matrix<GkoMatrixType>* A)
   {
+    if (!A || SUNMatGetPrecision(A->get()) != SUN_PRECISION_WORKING)
+    {
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                          "matrix must use working format",
+                          SUN_ERR_ARG_INCOMPATIBLE, sunlinsol_->sunctx);
+      return nullptr;
+    }
+
     gko_solver_ = gko_solver_factory_->generate(A->GkoMtx());
     return gko_solver_.get();
   }
@@ -301,6 +322,15 @@ public:
   /// \param tol the tolerance to solve the system to
   gko::LinOp* Solve(N_Vector b, N_Vector x, sunrealtype tol)
   {
+    if (N_VGetPrecision(b) != SUN_PRECISION_WORKING ||
+        N_VGetPrecision(x) != SUN_PRECISION_WORKING)
+    {
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                          "vectors must use working format",
+                          SUN_ERR_ARG_INCOMPATIBLE, sunlinsol_->sunctx);
+      return nullptr;
+    }
+
     auto logger{gko::share(gko::log::Convergence<sunrealtype>::create())};
 
     // Ginkgo provides a lot of options for stopping criterion,

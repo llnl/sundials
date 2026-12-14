@@ -106,14 +106,15 @@ int ARKodeResize(void* arkode_mem, N_Vector y0, sunrealtype hscale,
   }
 
   /* Check for legal input parameters */
-  if ((ark_mem->ycur = y0) == NULL)
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_ARK_NULL_Y0);
+                    y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
     return (ARK_ILL_INPUT);
   }
 
   /* Copy the input parameters into ARKODE state */
+  ark_mem->ycur = y0;
   ark_mem->tcur = t0;
   ark_mem->tn   = t0;
 
@@ -1750,12 +1751,13 @@ int arkInit(ARKodeMem ark_mem, sunrealtype t0, N_Vector y0, int init_type)
   }
 
   /* Check for legal input parameters */
-  if ((ark_mem->ycur = y0) == NULL)
+  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_ARK_NULL_Y0);
+                    y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
     return (ARK_ILL_INPUT);
   }
+  ark_mem->ycur = y0;
 
   /* Check if reset was called before the first Evolve call */
   if (init_type == RESET_INIT && !(ark_mem->initialized))

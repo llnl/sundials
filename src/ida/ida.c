@@ -396,18 +396,18 @@ int IDAInit(void* ida_mem, IDAResFn res, sunrealtype t0, N_Vector yy0,
 
   /* Check for legal input parameters */
 
-  if (yy0 == NULL)
+  if (N_VGetPrecision(yy0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_Y0_NULL);
+                    yy0 ? "yy0 must use working precision." : MSG_Y0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
 
-  if (yp0 == NULL)
+  if (N_VGetPrecision(yp0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_YP0_NULL);
+                    yp0 ? "yp0 must use working precision." : MSG_YP0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
@@ -581,18 +581,18 @@ int IDAReInit(void* ida_mem, sunrealtype t0, N_Vector yy0, N_Vector yp0)
 
   /* Check for legal input parameters */
 
-  if (yy0 == NULL)
+  if (N_VGetPrecision(yy0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_Y0_NULL);
+                    yy0 ? "yy0 must use working precision." : MSG_Y0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }
 
-  if (yp0 == NULL)
+  if (N_VGetPrecision(yp0) != SUN_PRECISION_WORKING)
   {
     IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    MSG_YP0_NULL);
+                    yp0 ? "yp0 must use working precision." : MSG_YP0_NULL);
     SUNDIALS_MARK_FUNCTION_END(IDA_PROFILER);
     return (IDA_ILL_INPUT);
   }

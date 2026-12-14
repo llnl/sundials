@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_math.h>
 #include <sunlinsol/sunlinsol_lapackdense_deprecated.h>
 
@@ -100,6 +101,14 @@ SUNLinearSolver SUNLinSol_LapackDense(N_Vector y, SUNMatrix A, SUNContext sunctx
   sunindextype MatrixRows;
 
   /* Check compatibility with supplied SUNMatrix and N_Vector */
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(y) != SUN_PRECISION_WORKING)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "matrix and vector must use working format",
+                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+    return NULL;
+  }
   if (SUNMatGetID(A) != SUNMATRIX_DENSE) { return (NULL); }
 
   if (SUNDenseMatrix_Rows(A) != SUNDenseMatrix_Columns(A)) { return (NULL); }
@@ -188,7 +197,8 @@ int sunLinSolSetup_LapackDense(SUNLinearSolver S, SUNMatrix A)
   if ((A == NULL) || (S == NULL)) { return SUN_ERR_ARG_CORRUPT; }
 
   /* Ensure that A is a dense matrix */
-  if (SUNMatGetID(A) != SUNMATRIX_DENSE)
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      SUNMatGetID(A) != SUNMATRIX_DENSE)
   {
     LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
     return SUN_ERR_ARG_INCOMPATIBLE;
@@ -213,6 +223,14 @@ int sunLinSolSolve_LapackDense(SUNLinearSolver S, SUNMatrix A, N_Vector x,
   if ((A == NULL) || (S == NULL) || (x == NULL) || (b == NULL))
   {
     return SUN_ERR_ARG_CORRUPT;
+  }
+
+  if (SUNMatGetPrecision(A) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(x) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(b) != SUN_PRECISION_WORKING)
+  {
+    LASTFLAG(S) = SUN_ERR_ARG_INCOMPATIBLE;
+    return SUN_ERR_ARG_INCOMPATIBLE;
   }
 
   /* copy b into x */

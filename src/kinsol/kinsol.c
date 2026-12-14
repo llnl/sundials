@@ -348,6 +348,14 @@ int KINInit(void* kinmem, KINSysFn func, N_Vector tmpl)
     return (KIN_ILL_INPUT);
   }
 
+  if (N_VGetPrecision(tmpl) != SUN_PRECISION_WORKING)
+  {
+    KINProcessError(kin_mem, KIN_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "tmpl must use working precision.");
+    SUNDIALS_MARK_FUNCTION_END(KIN_PROFILER);
+    return (KIN_ILL_INPUT);
+  }
+
   /* check if all required vector operations are implemented */
 
   nvectorOK = KINCheckNvector(tmpl);
@@ -454,6 +462,16 @@ int KINSol(void* kinmem, N_Vector u, int strategy_in, N_Vector u_scale,
                     MSG_NO_MALLOC);
     SUNDIALS_MARK_FUNCTION_END(KIN_PROFILER);
     return (KIN_NO_MALLOC);
+  }
+
+  if (N_VGetPrecision(u) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(u_scale) != SUN_PRECISION_WORKING ||
+      N_VGetPrecision(f_scale) != SUN_PRECISION_WORKING)
+  {
+    KINProcessError(kin_mem, KIN_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "u, u_scale, and f_scale must use working precision.");
+    SUNDIALS_MARK_FUNCTION_END(KIN_PROFILER);
+    return (KIN_ILL_INPUT);
   }
 
   /* load input arguments */
