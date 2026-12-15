@@ -151,31 +151,48 @@ static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty,
 #ifdef MANYVECTOR_BUILD_WITH_MPI
 static int SubvectorMPIRank(N_Vector w);
 
-static SUNErrCode ManyVectorAgreeError(MPI_Comm comm, SUNErrCode error)
+static SUNErrCode ManyVectorAgreeDotError(MPI_Comm comm, SUNErrCode error,
+                                         int* deferred)
 {
   if (comm == MPI_COMM_NULL) { return error; }
 
   int inter;
-  int local = error;
-  int remote;
+  int count = deferred ? 2 : 1;
+  int local[2] = {error, deferred && *deferred ? -1 : 0};
+  int remote[2];
   if (MPI_Comm_test_inter(comm, &inter) != MPI_SUCCESS ||
-      MPI_Allreduce(&local, &remote, 1, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
+      MPI_Allreduce(local, remote, count, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
   {
     return SUN_ERR_MPI_FAIL;
   }
-  if (!inter) { return (SUNErrCode)remote; }
 
   /* On an intercommunicator the first reduction only sees the remote group.
      Reduce again so both groups see the combined result. */
-  if (MPI_Allreduce(&remote, &local, 1, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
+  if (inter)
   {
-    return SUN_ERR_MPI_FAIL;
+    if (MPI_Allreduce(remote, local, count, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
+    {
+      return SUN_ERR_MPI_FAIL;
+    }
+    for (int i = 0; i < count; i++)
+    {
+      if (local[i] < remote[i]) { remote[i] = local[i]; }
+    }
   }
-  return (SUNErrCode)(local < remote ? local : remote);
+  if (deferred) { *deferred = remote[1] != 0; }
+  return (SUNErrCode)remote[0];
+}
+
+static SUNErrCode ManyVectorAgreeError(MPI_Comm comm, SUNErrCode error)
+{
+  return ManyVectorAgreeDotError(comm, error, NULL);
 }
 #endif
 static SUNErrCode MVAPPEND(VdotProdLocal)(N_Vector x, N_Vector y,
-                                                 sunscalartype* result);
+                                                  sunscalartype* result);
+
+#include "nvector_manyvector_complex_coefficients.h"
+#include "nvector_manyvector_dots.h"
 
 /* -----------------------------------------------------------------
    ManyVector API routines
@@ -308,6 +325,8 @@ N_Vector N_VMake_MPIManyVector(MPI_Comm comm, sunindextype num_subvectors,
   /* single buffer reduction operations */
   v->ops->nvdotprodmultilocal     = nvDotProdMultiLocal_MPIManyVector;
   v->ops->nvdotprodmultiallreduce = nvDotProdMultiAllReduce_MPIManyVector;
+  MVAPPEND(SetComplexCoefficientOps)(v);
+  MVAPPEND(SetComplexDotOps)(v);
 
   /* XBraid interface operations */
   v->ops->nvbufsize   = nvBufSize_MPIManyVector;
@@ -483,6 +502,8 @@ N_Vector N_VNew_ManyVector(sunindextype num_subvectors, N_Vector* vec_array,
 
   /* single buffer reduction operations */
   v->ops->nvdotprodmultilocal = nvDotProdMultiLocal_ManyVector;
+  MVAPPEND(SetComplexCoefficientOps)(v);
+  MVAPPEND(SetComplexDotOps)(v);
 
   /* XBraid interface operations */
   v->ops->nvbufsize   = nvBufSize_ManyVector;
@@ -1052,32 +1073,10 @@ static SUNErrCode MVAPPEND(VdotProdLocal)(N_Vector x, N_Vector y,
   return SUN_SUCCESS;
 }
 
-#ifdef MANYVECTOR_BUILD_WITH_MPI
-SUNErrCode nvDotProd_MPIManyVector(N_Vector x, N_Vector y,
-                                          sunscalartype* result)
+SUNErrCode MVAPPEND(nvDotProd)(N_Vector x, N_Vector y, sunscalartype* result)
 {
-  SUNFunctionBegin(x->sunctx);
-  sunscalartype lsum;
-
-  SUNErrCode err = VdotProdLocal_MPIManyVector(x, y, &lsum);
-  if (err != SUN_SUCCESS) { return err; }
-  if (MANYVECTOR_COMM(x) != MPI_COMM_NULL)
-  {
-    SUNCheckMPICall(MPI_Allreduce(&lsum, result, 1, MPI_SUNSCALARTYPE, MPI_SUM,
-                                  MANYVECTOR_COMM(x)));
-  }
-  else { *result = lsum; }
-
-  return SUN_SUCCESS;
+  return ManyVectorDots(1, x, &y, result, SUNFALSE, SUNFALSE, SUNFALSE);
 }
-#else
-SUNErrCode nvDotProd_ManyVector(N_Vector x, N_Vector y,
-                                       sunscalartype* result)
-{
-  SUNFunctionBegin(x->sunctx);
-  return VdotProdLocal_ManyVector(x, y, result);
-}
-#endif
 
 /* Performs the MPI task-local maximum norm of a ManyVector by calling
    N_VMaxNormLocal on all subvectors.
@@ -1670,44 +1669,34 @@ sunrealtype nvMinQuotient_MPIManyVector(N_Vector num, N_Vector denom)
 SUNErrCode MVAPPEND(nvDotProdMultiLocal)(int nvec, N_Vector x, N_Vector* Y,
                                          sunscalartype* dotprods)
 {
-  SUNFunctionBegin(x->sunctx);
-  int j;
-  sunindextype i;
-  N_Vector* Ysub;
-  sunscalartype* contrib;
-  SUNErrCode err = SUN_SUCCESS;
-
-  /* create temporary workspace arrays */
-  Ysub    = (N_Vector*)malloc(nvec * sizeof(N_Vector));
-  contrib = (sunscalartype*)malloc(nvec * sizeof(*contrib));
-  if (!Ysub || !contrib)
+  if (nvec < 0 || (uintmax_t)nvec > SIZE_MAX / sizeof(N_Vector) ||
+      (uintmax_t)nvec > SIZE_MAX / sizeof(*dotprods))
   {
-    free(Ysub);
-    free(contrib);
-    return SUN_ERR_MALLOC_FAIL;
+    return SUN_ERR_ARG_OUTOFRANGE;
   }
+  if (!nvec) { return SUN_SUCCESS; }
 
-  /* initialize output */
-  for (j = 0; j < nvec; j++) { dotprods[j] = ZERO; }
+  size_t size = (size_t)nvec * sizeof(*dotprods);
+  N_Vector* Ysub = malloc((size_t)nvec * sizeof(*Ysub));
+  sunscalartype* contrib = malloc(size);
+  sunscalartype* sums = calloc((size_t)nvec, sizeof(*sums));
+  SUNErrCode err = Ysub && contrib && sums ? SUN_SUCCESS : SUN_ERR_MALLOC_FAIL;
 
-  /* loop over subvectors */
-  for (i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
+  for (sunindextype i = 0; err == SUN_SUCCESS && i < MANYVECTOR_NUM_SUBVECS(x);
+       i++)
   {
-    /* extract subvectors from vector array */
-    for (j = 0; j < nvec; j++) { Ysub[j] = MANYVECTOR_SUBVEC(Y[j], i); }
-
-    /* Check the status explicitly; SUNCheckCall discards it when error checks
-       are off. */
+    for (int j = 0; j < nvec; j++) { Ysub[j] = MANYVECTOR_SUBVEC(Y[j], i); }
     err = N_VDotProdMultiLocal(nvec, MANYVECTOR_SUBVEC(x, i), Ysub, contrib);
-    if (err != SUN_SUCCESS) { break; }
-
-    /* accumulate contributions */
-    for (j = 0; j < nvec; j++) { dotprods[j] += contrib[j]; }
+    if (err == SUN_SUCCESS)
+    {
+      for (int j = 0; j < nvec; j++) { sums[j] += contrib[j]; }
+    }
   }
 
+  if (err == SUN_SUCCESS) { memcpy(dotprods, sums, size); }
   free(Ysub);
   free(contrib);
-
+  free(sums);
   return err;
 }
 
@@ -1715,15 +1704,8 @@ SUNErrCode MVAPPEND(nvDotProdMultiLocal)(int nvec, N_Vector x, N_Vector* Y,
 SUNErrCode nvDotProdMultiAllReduce_MPIManyVector(int nvec_total, N_Vector x,
                                                  sunscalartype* sum)
 {
-  SUNFunctionBegin(x->sunctx);
-
-  /* accumulate totals and return */
-  if (MANYVECTOR_COMM(x) == MPI_COMM_NULL) { return SUN_ERR_ARG_CORRUPT; }
-
-  SUNCheckMPICall(MPI_Allreduce(MPI_IN_PLACE, sum, nvec_total,
-                                MPI_SUNSCALARTYPE, MPI_SUM, MANYVECTOR_COMM(x)));
-
-  return SUN_SUCCESS;
+  return ManyVectorDotAllReduce(nvec_total, x, sum, sizeof(*sum),
+                                 MPI_SUNSCALARTYPE);
 }
 #endif
 
@@ -1816,39 +1798,12 @@ SUNErrCode MVAPPEND(nvScaleAddMulti)(int nvec, sunscalartype* a, N_Vector x,
   return err;
 }
 
-/* Performs the DotProdMulti operation by calling N_VDotProdLocal and
-   combining results.
-   This routine does not check that x, or the components of Y, are ManyVectors, if
-   they have the same number of subvectors, or if these subvectors are compatible.
-
-   NOTE: if all subvectors implement the N_VDotProdLocal routine, then this routine
-   will require only a single array-valued reduction operation (in contrast to calling
-   N_VDotProdMulti on all subvectors, where we would require num_subvectors separate
-   reductions). */
+/* Accumulates child dot products and reduces the full results array at once.
+   Assumes that x and each Y entry have compatible subvector layouts. */
 SUNErrCode MVAPPEND(nvDotProdMulti)(int nvec, N_Vector x, N_Vector* Y,
                                     sunscalartype* dotprods)
 {
-  SUNFunctionBegin(x->sunctx);
-  sunindextype i;
-
-  /* The multi-dot conjugates Y[i], so pass Y[i] first to the scalar dot. */
-  for (i = 0; i < nvec; i++)
-  {
-    SUNErrCode err = N_VDotProdLocal(Y[i], x, &dotprods[i]);
-    if (err != SUN_SUCCESS) { return err; }
-  }
-
-#ifdef MANYVECTOR_BUILD_WITH_MPI
-  /* accumulate totals and return */
-  if (MANYVECTOR_COMM(x) != MPI_COMM_NULL)
-  {
-    SUNCheckMPICall(MPI_Allreduce(MPI_IN_PLACE, dotprods, nvec, MPI_SUNSCALARTYPE,
-                                  MPI_SUM, MANYVECTOR_COMM(x)));
-  }
-#endif
-
-  /* return with success */
-  return SUN_SUCCESS;
+  return ManyVectorDots(nvec, x, Y, dotprods, SUNFALSE, SUNFALSE, SUNTRUE);
 }
 
 /* -----------------------------------------------------------------

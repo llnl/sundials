@@ -92,6 +92,10 @@ and forward precision-aware cloning and conversion. A child-format mismatch
 in the query produces ``SUN_PRECISION_COMPOSITE``. Packed buffers concatenate
 child payloads and still require a matching destination layout.
 
+Composite vectors forward always-complex coefficient operations to their
+children and support local and global complex dot products. MPI reductions
+use the configured complex scalar type rather than the child storage types.
+
 Serial vectors can now opt into real and complex single and double storage
 through ``SUNDIALS_SERIAL_PRECISIONS``, subject to the working-precision limit.
 The default remains working-only. Tagged construction, cloning, conversion,

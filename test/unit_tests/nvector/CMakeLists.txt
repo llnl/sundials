@@ -58,32 +58,44 @@ if(SUNDIALS_ENABLE_NVECTOR_MANYVECTOR)
   add_subdirectory(manyvector)
 endif()
 
-# The fixture needs both real storage widths, even in a COMPLEX build.
+# Always exercise the working format; enable explicit-format cases as requested.
+set(manyvector_format_test_definitions)
 if("SINGLE" IN_LIST SUNDIALS_SERIAL_REQUESTED_PRECISIONS AND "DOUBLE" IN_LIST
    SUNDIALS_SERIAL_REQUESTED_PRECISIONS)
-  if(SUNDIALS_ENABLE_NVECTOR_MANYVECTOR)
-    sundials_add_executable(test_nvector_manyvector_formats
-                            test_nvector_manyvector_formats.cpp)
-    target_link_libraries(test_nvector_manyvector_formats
-                          PRIVATE sundials_nvecmanyvector sundials_nvecserial)
-    sundials_add_test(test_nvector_manyvector_formats
-                      test_nvector_manyvector_formats NO_DIFF)
+  list(APPEND manyvector_format_test_definitions TEST_MIXED_REAL_FORMATS)
+endif()
+foreach(format IN ITEMS COMPLEX_SINGLE COMPLEX_DOUBLE)
+  if(format IN_LIST SUNDIALS_SERIAL_REQUESTED_PRECISIONS
+     AND NOT format STREQUAL _SUNDIALS_WORKING_FORMAT)
+    list(APPEND manyvector_format_test_definitions TEST_${format})
   endif()
-  if(SUNDIALS_ENABLE_MPI AND SUNDIALS_ENABLE_NVECTOR_MPIMANYVECTOR)
-    sundials_add_executable(test_nvector_mpimanyvector_formats
-                            test_nvector_manyvector_formats.cpp)
-    target_compile_definitions(test_nvector_mpimanyvector_formats
-                               PRIVATE TEST_MPIMANYVECTOR)
-    target_link_libraries(
-      test_nvector_mpimanyvector_formats PRIVATE sundials_nvecmpimanyvector
-                                                 sundials_nvecmpiplusx
-                                                 sundials_nvecserial MPI::MPI_C)
-    sundials_add_test(
-      test_nvector_mpimanyvector_formats test_nvector_mpimanyvector_formats
-      MPI_NPROCS 2 NO_DIFF)
-    set_tests_properties(test_nvector_mpimanyvector_formats
-                         PROPERTIES TIMEOUT 30 PROCESSORS 2)
-  endif()
+endforeach()
+
+if(SUNDIALS_ENABLE_NVECTOR_MANYVECTOR)
+  sundials_add_executable(test_nvector_manyvector_formats
+                          test_nvector_manyvector_formats.cpp)
+  target_compile_definitions(test_nvector_manyvector_formats
+                             PRIVATE ${manyvector_format_test_definitions})
+  target_link_libraries(test_nvector_manyvector_formats
+                        PRIVATE sundials_nvecmanyvector sundials_nvecserial)
+  sundials_add_test(test_nvector_manyvector_formats
+                    test_nvector_manyvector_formats NO_DIFF)
+endif()
+if(SUNDIALS_ENABLE_MPI AND SUNDIALS_ENABLE_NVECTOR_MPIMANYVECTOR)
+  sundials_add_executable(test_nvector_mpimanyvector_formats
+                          test_nvector_manyvector_formats.cpp)
+  target_compile_definitions(
+    test_nvector_mpimanyvector_formats
+    PRIVATE TEST_MPIMANYVECTOR ${manyvector_format_test_definitions})
+  target_link_libraries(
+    test_nvector_mpimanyvector_formats PRIVATE sundials_nvecmpimanyvector
+                                               sundials_nvecmpiplusx
+                                               sundials_nvecserial MPI::MPI_C)
+  sundials_add_test(
+    test_nvector_mpimanyvector_formats test_nvector_mpimanyvector_formats
+    MPI_NPROCS 2 NO_DIFF)
+  set_tests_properties(test_nvector_mpimanyvector_formats
+                       PROPERTIES TIMEOUT 30 PROCESSORS 2)
 endif()
 
 if(SUNDIALS_ENABLE_NVECTOR_PARHYP)
