@@ -87,6 +87,11 @@ to match the configuration of the :c:type:`sunscalartype` alias.
 
 **New Features and Enhancements**
 
+Serial vectors can now opt into real and complex single and double storage
+through ``SUNDIALS_SERIAL_PRECISIONS``, subject to the working-precision limit.
+The default remains working-only. Tagged construction, cloning, conversion,
+and raw storage access are available through the precision APIs.
+
 Added 16 :ref:`NVECTOR <NVectors.Ops.Complex>` and two
 :ref:`SUNMatrix <SUNMatrix.Ops.Complex>` complex operations in both REAL and
 COMPLEX builds, without changing the regular operations. By-value coefficients

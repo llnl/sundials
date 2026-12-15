@@ -30,6 +30,11 @@
 #include "nvector_serial_impl.h"
 #include "sundials_macros.h"
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+#include <stdint.h>
+#include <string.h>
+#endif
+
 /* Access the private content directly, not through the compatibility macros. */
 #define SERIAL_LENGTH(v) (NV_CONTENT_S(v)->length)
 #define SERIAL_OWN_DATA(v) (NV_CONTENT_S(v)->own_data)
@@ -48,6 +53,63 @@ static void nvPrintFile_Serial(N_Vector v, FILE* outfile);
 static void nvPrint_Serial(N_Vector v);
 static void nvSetArrayPointer_Serial(sunscalartype* v_data, N_Vector v);
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+static SUNPrecision nvGetPrecision_Serial(N_Vector v)
+{
+  return NV_CONTENT_S(v)->precision;
+}
+
+static void* nvGetArrayPointerRaw_Serial(N_Vector v) { return SERIAL_DATA(v); }
+
+static SUNErrCode nvSetArrayPointerRaw_Serial(void* data, N_Vector v);
+static N_Vector nvCloneWithPrecision_Serial(N_Vector v, SUNPrecision precision);
+
+static size_t serialLengthLimit(size_t bytes)
+{
+  const uintmax_t index_max =
+    sizeof(sunindextype) == sizeof(int32_t) ? INT32_MAX : INT64_MAX;
+  return (size_t)((index_max < SIZE_MAX ? index_max : SIZE_MAX) / bytes);
+}
+
+static SUNErrCode serialCheckStorage(sunindextype length,
+                                     SUNPrecision precision, SUNContext ctx)
+{
+  size_t bytes   = serialStorageBytes(precision);
+  SUNErrCode err = SUN_SUCCESS;
+  if (!bytes) { err = SUN_ERR_ARG_INCOMPATIBLE; }
+  else if (length < 0 || (uintmax_t)length > serialLengthLimit(bytes))
+  {
+    err = SUN_ERR_ARG_OUTOFRANGE;
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, ctx);
+  }
+  return err;
+}
+
+static N_Vector serialAllocate(N_Vector v, SUNPrecision precision)
+{
+  if (!v) { return NULL; }
+  NV_CONTENT_S(v)->precision = precision;
+  if (SERIAL_LENGTH(v) > 0)
+  {
+    SERIAL_DATA(v) =
+      malloc((size_t)SERIAL_LENGTH(v) * serialStorageBytes(precision));
+    if (!SERIAL_DATA(v))
+    {
+      SUNContext ctx = v->sunctx;
+      nvDestroy_Serial(v);
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL,
+                          SUN_ERR_MALLOC_FAIL, ctx);
+      return NULL;
+    }
+  }
+  SERIAL_OWN_DATA(v) = SUNTRUE;
+  return v;
+}
+#endif
+
 /*
  * -----------------------------------------------------------------
  * exported functions
@@ -58,17 +120,32 @@ static void nvSetArrayPointer_Serial(sunscalartype* v_data, N_Vector v);
  * Function to create a new empty serial vector
  */
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+static N_Vector serialNewEmpty(sunindextype length, SUNPrecision precision,
+                               SUNContext sunctx)
+#else
 N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
+#endif
 {
   SUNFunctionBegin(sunctx);
   N_Vector v;
   N_VectorContent_Serial content;
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (serialCheckStorage(length, precision, sunctx) != SUN_SUCCESS)
+  {
+    return NULL;
+  }
+#else
   SUNAssertNull(length >= 0, SUN_ERR_ARG_OUTOFRANGE);
+#endif
 
   /* Create an empty vector object */
   v = NULL;
   v = N_VNewEmpty(sunctx);
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (!v) { return NULL; }
+#endif
   SUNCheckLastErrNull();
 
   /* Install the C signatures, including by-value complex coefficients. */
@@ -82,6 +159,13 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   v->ops->nvsetarraypointer = nvSetArrayPointer_Serial;
   v->ops->nvgetlength       = nvGetLength_Serial;
   v->ops->nvgetlocallength  = nvGetLength_Serial;
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  v->ops->nvgetprecision       = nvGetPrecision_Serial;
+  v->ops->nvclonewithprecision = nvCloneWithPrecision_Serial;
+  v->ops->nvconvert            = serialConvert;
+  v->ops->nvgetarraypointerraw = nvGetArrayPointerRaw_Serial;
+  v->ops->nvsetarraypointerraw = nvSetArrayPointerRaw_Serial;
+#endif
 
   /* standard vector operations */
   v->ops->nvlinearsum      = nvLinearSum_Serial;
@@ -134,7 +218,17 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   /* Create content */
   content = NULL;
   content = (N_VectorContent_Serial)malloc(sizeof *content);
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (!content)
+  {
+    N_VFreeEmpty(v);
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, SUN_ERR_MALLOC_FAIL,
+                        sunctx);
+    return NULL;
+  }
+#else
   SUNAssertNull(content, SUN_ERR_MALLOC_FAIL);
+#endif
 
   /* Attach content */
   v->content = content;
@@ -143,10 +237,21 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   content->length    = length;
   content->own_data  = SUNFALSE;
   content->data      = NULL;
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  content->precision = precision;
+#else
   content->precision = SUN_PRECISION_WORKING;
+#endif
 
   return (v);
 }
+
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
+{
+  return serialNewEmpty(length, SUN_PRECISION_WORKING, sunctx);
+}
+#endif
 
 /* ----------------------------------------------------------------------------
  * Function to create a new serial vector
@@ -163,6 +268,9 @@ N_Vector N_VNew_Serial(sunindextype length, SUNContext sunctx)
   v = NULL;
   v = N_VNewEmpty_Serial(length, sunctx);
   SUNCheckLastErrNull();
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (!v) { return NULL; }
+#endif
 
   /* Create data */
   data = NULL;
@@ -194,6 +302,9 @@ N_Vector N_VMake_Serial(sunindextype length, sunscalartype* v_data,
   v = NULL;
   v = N_VNewEmpty_Serial(length, sunctx);
   SUNCheckLastErrNull();
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (!v) { return NULL; }
+#endif
 
   if (length > 0)
   {
@@ -208,15 +319,40 @@ N_Vector N_VMake_Serial(sunindextype length, sunscalartype* v_data,
 N_Vector N_VMakeWithPrecision_Serial(sunindextype length, SUNPrecision precision,
                                      void* v_data, SUNContext sunctx)
 {
-  if (precision != SUN_PRECISION_WORKING)
+  if (precision == SUN_PRECISION_WORKING)
   {
-    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
-                        "Serial vectors require working precision storage",
-                        SUN_ERR_ARG_INCOMPATIBLE, sunctx);
-    return NULL;
+    return N_VMake_Serial(length, (sunscalartype*)v_data, sunctx);
   }
 
-  return N_VMake_Serial(length, (sunscalartype*)v_data, sunctx);
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  N_Vector v = serialNewEmpty(length, precision, sunctx);
+  if (!v) { return NULL; }
+  if (length > 0) { SERIAL_DATA(v) = v_data; }
+  return v;
+#else
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                      "Serial vectors require working precision storage",
+                      SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+  return NULL;
+#endif
+}
+
+N_Vector N_VNewWithPrecision_Serial(sunindextype length, SUNPrecision precision,
+                                    SUNContext sunctx)
+{
+  if (precision == SUN_PRECISION_WORKING)
+  {
+    return N_VNew_Serial(length, sunctx);
+  }
+
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  return serialAllocate(serialNewEmpty(length, precision, sunctx), precision);
+#else
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                      "Serial vectors require working precision storage",
+                      SUN_ERR_ARG_INCOMPATIBLE, sunctx);
+  return NULL;
+#endif
 }
 
 /* ----------------------------------------------------------------
@@ -252,6 +388,13 @@ void nvPrint_Serial(N_Vector x)
 
 void nvPrintFile_Serial(N_Vector x, FILE* outfile)
 {
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (nvGetPrecision_Serial(x) != SUN_PRECISION_WORKING)
+  {
+    serialPrint(x, outfile);
+    return;
+  }
+#endif
   sunindextype i, N;
   sunscalartype* xd;
 
@@ -305,13 +448,23 @@ N_Vector nvCloneEmpty_Serial(N_Vector w)
   content->length    = SERIAL_LENGTH(w);
   content->own_data  = SUNFALSE;
   content->data      = NULL;
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  content->precision = NV_CONTENT_S(w)->precision;
+#else
   content->precision = SUN_PRECISION_WORKING;
+#endif
 
   return (v);
 }
 
 N_Vector nvClone_Serial(N_Vector w)
 {
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (nvGetPrecision_Serial(w) != SUN_PRECISION_WORKING)
+  {
+    return serialAllocate(nvCloneEmpty_Serial(w), nvGetPrecision_Serial(w));
+  }
+#endif
   SUNFunctionBegin(w->sunctx);
   N_Vector v;
   sunscalartype* data;
@@ -337,6 +490,27 @@ N_Vector nvClone_Serial(N_Vector w)
 
   return (v);
 }
+
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+static N_Vector nvCloneWithPrecision_Serial(N_Vector w, SUNPrecision precision)
+{
+  if (precision == nvGetPrecision_Serial(w)) { return nvClone_Serial(w); }
+  if (serialCheckStorage(SERIAL_LENGTH(w), precision, w->sunctx) != SUN_SUCCESS)
+  {
+    return NULL;
+  }
+  return serialAllocate(nvCloneEmpty_Serial(w), precision);
+}
+
+static SUNErrCode serialRequireWorking(N_Vector v)
+{
+  if (nvGetPrecision_Serial(v) == SUN_PRECISION_WORKING) { return SUN_SUCCESS; }
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                      "Legacy array access requires working precision",
+                      SUN_ERR_ARG_INCOMPATIBLE, v->sunctx);
+  return SUN_ERR_ARG_INCOMPATIBLE;
+}
+#endif
 
 void nvDestroy_Serial(N_Vector v)
 {
@@ -369,11 +543,17 @@ void nvDestroy_Serial(N_Vector v)
 
 sunscalartype* nvGetArrayPointer_Serial(N_Vector v)
 {
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (serialRequireWorking(v) != SUN_SUCCESS) { return NULL; }
+#endif
   return ((sunscalartype*)SERIAL_DATA(v));
 }
 
 void nvSetArrayPointer_Serial(sunscalartype* v_data, N_Vector v)
 {
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (serialRequireWorking(v) != SUN_SUCCESS) { return; }
+#endif
   if (SERIAL_LENGTH(v) > 0) { SERIAL_DATA(v) = v_data; }
 
   return;
@@ -391,6 +571,12 @@ SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* v_data, N_Vector v)
   {
     err = SUN_ERR_ARG_WRONGTYPE;
   }
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  else if (serialRequireWorking(v) != SUN_SUCCESS)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+#endif
   else if (!v_data && SERIAL_LENGTH(v) > 0) { err = SUN_ERR_ARG_CORRUPT; }
   if (err != SUN_SUCCESS)
   {
@@ -405,6 +591,22 @@ SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* v_data, N_Vector v)
   return SUN_SUCCESS;
 }
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+static SUNErrCode nvSetArrayPointerRaw_Serial(void* data, N_Vector v)
+{
+  if (nvGetPrecision_Serial(v) == SUN_PRECISION_WORKING)
+  {
+    nvSetArrayPointer_Serial(data, v);
+    return SUN_SUCCESS;
+  }
+  if (SERIAL_LENGTH(v) == 0 || data == SERIAL_DATA(v)) { return SUN_SUCCESS; }
+  if (SERIAL_OWN_DATA(v)) { free(SERIAL_DATA(v)); }
+  SERIAL_DATA(v)     = data;
+  SERIAL_OWN_DATA(v) = SUNFALSE;
+  return SUN_SUCCESS;
+}
+#endif
+
 /*
  * -----------------------------------------------------------------
  * OPTIONAL XBraid interface operations
@@ -413,12 +615,41 @@ SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* v_data, N_Vector v)
 
 SUNErrCode nvBufSize_Serial(N_Vector x, sunindextype* size)
 {
-  *size = SERIAL_LENGTH(x) * ((sunindextype)sizeof(*SERIAL_DATA(x)));
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  size_t bytes = serialStorageBytes(nvGetPrecision_Serial(x));
+  if (!bytes) { return SUN_ERR_ARG_INCOMPATIBLE; }
+  if ((uintmax_t)SERIAL_LENGTH(x) > serialLengthLimit(bytes))
+  {
+    return SUN_ERR_ARG_OUTOFRANGE;
+  }
+  *size = SERIAL_LENGTH(x) * (sunindextype)bytes;
+#else
+  *size = SERIAL_LENGTH(x) * (sunindextype)sizeof(sunscalartype);
+#endif
   return SUN_SUCCESS;
 }
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+static SUNErrCode serialBufferCopy(N_Vector x, void* buf, sunbooleantype pack)
+{
+  sunindextype bytes;
+  SUNErrCode err = nvBufSize_Serial(x, &bytes);
+  if (err != SUN_SUCCESS || bytes == 0) { return err; }
+  if (!buf || !SERIAL_DATA(x)) { return SUN_ERR_ARG_CORRUPT; }
+  if (pack) { memmove(buf, SERIAL_DATA(x), (size_t)bytes); }
+  else { memmove(SERIAL_DATA(x), buf, (size_t)bytes); }
+  return SUN_SUCCESS;
+}
+#endif
+
 SUNErrCode nvBufPack_Serial(N_Vector x, void* buf)
 {
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (nvGetPrecision_Serial(x) != SUN_PRECISION_WORKING)
+  {
+    return serialBufferCopy(x, buf, SUNTRUE);
+  }
+#endif
   SUNFunctionBegin(x->sunctx);
   sunindextype i, N;
   sunscalartype* xd = NULL;
@@ -437,6 +668,12 @@ SUNErrCode nvBufPack_Serial(N_Vector x, void* buf)
 
 SUNErrCode nvBufUnpack_Serial(N_Vector x, void* buf)
 {
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  if (nvGetPrecision_Serial(x) != SUN_PRECISION_WORKING)
+  {
+    return serialBufferCopy(x, buf, SUNFALSE);
+  }
+#endif
   SUNFunctionBegin(x->sunctx);
   sunindextype i, N;
   sunscalartype* xd = NULL;

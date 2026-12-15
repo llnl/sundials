@@ -41,6 +41,11 @@
 #include <sundials/sundials_math.h>
 #include "nvector_serial_impl.h"
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+#include <cstdint>
+#include "nvector_serial_formats.hpp"
+#endif
+
 #define ZERO   SUN_RCONST(0.0)
 #define HALF   SUN_RCONST(0.5)
 #define ONE    SUN_RCONST(1.0)
@@ -55,7 +60,10 @@ struct SerialKernels
     return NV_CONTENT_S(v)->length;
   }
 
-  static Scalar* Data(N_Vector v) noexcept { return NV_CONTENT_S(v)->data; }
+  static Scalar* Data(N_Vector v) noexcept
+  {
+    return static_cast<Scalar*>(NV_CONTENT_S(v)->data);
+  }
 
   static void nvLinearSum_Serial(Scalar a, N_Vector x, Scalar b, N_Vector y,
                                  N_Vector z) noexcept
@@ -1637,7 +1645,152 @@ private:
 using WorkingKernels = SerialKernels<SerialScalar>;
 } // namespace
 
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+namespace serial = sundials::serial;
+namespace sp     = sundials::precision;
+
+extern "C" size_t serialStorageBytes(SUNPrecision precision)
+{
+  static_assert(sizeof(SerialScalar) ==
+                sp::format_traits<SUN_PRECISION_WORKING>::bytes);
+  size_t bytes    = 0;
+  const auto size = [&](auto id)
+  {
+    bytes = sp::format_traits<id.value>::bytes;
+    return SUN_SUCCESS;
+  };
+  sp::dispatch<serial::Formats>(precision, size);
+  return bytes;
+}
+
+extern "C" SUNErrCode serialConvert(N_Vector source, N_Vector dest)
+{
+  if (!serial::IsSerial(source) || !serial::IsSerial(dest))
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  const auto* src = NV_CONTENT_S(source);
+  const auto* dst = NV_CONTENT_S(dest);
+  if (src->length != dst->length) { return SUN_ERR_ARG_INCOMPATIBLE; }
+  if (src->length > 0 && (!src->data || !dst->data))
+  {
+    return SUN_ERR_ARG_CORRUPT;
+  }
+
+  const auto convertFrom = [&](auto from)
+  {
+    using From           = serial::Storage<from.value>;
+    const auto convertTo = [&](auto to) -> SUNErrCode
+    {
+      using To = serial::Storage<to.value>;
+      if constexpr (From::complex && !To::complex)
+      {
+        return SUN_ERR_ARG_INCOMPATIBLE;
+      }
+      else if (src->length == 0) { return SUN_SUCCESS; }
+      else if constexpr (from.value == to.value)
+      {
+        std::memmove(dst->data, src->data, src->length * From::Traits::bytes);
+        return SUN_SUCCESS;
+      }
+      else
+      {
+        // Width/domain-changing transfers must not overwrite unread input.
+        const auto a = reinterpret_cast<std::uintptr_t>(src->data);
+        const auto b = reinterpret_cast<std::uintptr_t>(dst->data);
+        if (a <= b ? b - a < src->length * From::Traits::bytes
+                   : a - b < dst->length * To::Traits::bytes)
+        {
+          return SUN_ERR_ARG_INCOMPATIBLE;
+        }
+        for (sunindextype i = 0; i < src->length; ++i)
+        {
+          To::Traits::store(To::Address(dest, i), From::Load(source, i));
+        }
+        return SUN_SUCCESS;
+      }
+    };
+    return sp::dispatch<serial::Formats>(dst->precision, convertTo);
+  };
+  return sp::dispatch<serial::Formats>(src->precision, convertFrom);
+}
+
+extern "C" void serialPrint(N_Vector v, FILE* outfile)
+{
+  const auto* content = NV_CONTENT_S(v);
+  if (content->length > 0 && !content->data)
+  {
+    serial::Reject(v, __func__, "Cannot print a Serial vector without data");
+    return;
+  }
+  const auto print = [&](auto id)
+  {
+    using Storage        = serial::Storage<id.value>;
+    using Part           = decltype(std::real(typename Storage::Value{}));
+    constexpr int digits = std::numeric_limits<Part>::max_digits10 - 1;
+    for (sunindextype i = 0; i < content->length; ++i)
+    {
+      const auto value = Storage::Load(v, i);
+      fprintf(outfile, "% .*Le", digits,
+              static_cast<long double>(std::real(value)));
+      if constexpr (Storage::complex)
+      {
+        fprintf(outfile, " + i% .*Le", digits,
+                static_cast<long double>(std::imag(value)));
+      }
+      fputc('\n', outfile);
+    }
+    return SUN_SUCCESS;
+  };
+  sp::dispatch<serial::Formats>(content->precision, print);
+}
+
+namespace {
+template<class R, class F>
+R RunAlternate(SUNPrecision precision, F&& op)
+{
+  std::conditional_t<std::is_void_v<R>, bool, R> result{};
+  const auto run = [&](auto id)
+  {
+    if constexpr (id.value != SUN_PRECISION_WORKING)
+    {
+      if constexpr (std::is_void_v<R>)
+      {
+        op(serial::SameFormatKernels<id.value>{});
+      }
+      else { result = op(serial::SameFormatKernels<id.value>{}); }
+    }
+    return SUN_SUCCESS;
+  };
+  sp::dispatch<serial::Formats>(precision, run);
+  if constexpr (!std::is_void_v<R>) { return result; }
+}
+} // namespace
+
+#define SERIAL_FAILURE_void           return
+#define SERIAL_FAILURE_sunbooleantype return SUNFALSE
+#define SERIAL_FAILURE_sunrealtype \
+  return std::numeric_limits<sunrealtype>::quiet_NaN()
+#define SERIAL_FAILURE_SUNErrCode return SUN_ERR_ARG_INCOMPATIBLE
+
+#define SERIAL_FORWARD(R, F, P, A)                                          \
+  extern "C" R F P noexcept                                                 \
+  {                                                                         \
+    serial::Operands operands;                                              \
+    if (!operands.CheckAll A)                                               \
+    {                                                                       \
+      serial::Reject(operands.first, #F,                                    \
+                     "Serial operands must match in format and length");    \
+      SERIAL_FAILURE_##R;                                                   \
+    }                                                                       \
+    const auto precision = serial::Precision(operands.first);               \
+    if (precision == SUN_PRECISION_WORKING) { return WorkingKernels::F A; } \
+    return RunAlternate<R>(precision,                                       \
+                           [&](auto kernels) { return kernels.F A; });      \
+  }
+#else
 #define SERIAL_FORWARD(R, F, P, A) \
   extern "C" R F P noexcept { return WorkingKernels::F A; }
+#endif
 SERIAL_KERNELS(SERIAL_FORWARD)
 #undef SERIAL_FORWARD

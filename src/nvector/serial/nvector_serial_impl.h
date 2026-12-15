@@ -25,7 +25,7 @@ struct N_VectorContent_Serial_
 {
   sunindextype length;
   sunbooleantype own_data;
-  SerialScalar* data;
+  void* data;
   SUNPrecision precision;
 };
 
@@ -96,6 +96,12 @@ extern "C" {
 #define SERIAL_KERNEL_NOEXCEPT noexcept
 #else
 #define SERIAL_KERNEL_NOEXCEPT
+#endif
+
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+SUNDIALS_NO_EXPORT size_t serialStorageBytes(SUNPrecision precision);
+SUNDIALS_NO_EXPORT SUNErrCode serialConvert(N_Vector src, N_Vector dst);
+SUNDIALS_NO_EXPORT void serialPrint(N_Vector v, FILE* outfile);
 #endif
 
 #define SERIAL_DECLARE(R, F, P, A) \
