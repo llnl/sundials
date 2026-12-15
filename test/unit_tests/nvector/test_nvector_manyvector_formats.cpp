@@ -11,10 +11,12 @@
  * -----------------------------------------------------------------*/
 
 #include <array>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 #ifdef TEST_MPIMANYVECTOR
@@ -39,25 +41,47 @@
 namespace {
 
 using Vector  = std::unique_ptr<N_Vector_, decltype(&N_VDestroy)>;
+using Complex = suncomplextype;
+
+#ifdef TEST_MPIMANYVECTOR
+constexpr auto subvector    = N_VGetSubvector_MPIManyVector;
+constexpr auto enable_fused = N_VEnableFusedOps_MPIManyVector;
+#else
+constexpr auto subvector    = N_VGetSubvector_ManyVector;
+constexpr auto enable_fused = N_VEnableFusedOps_ManyVector;
+#endif
+
+template<size_t N>
+Vector make_many(N_Vector (&children)[N], SUNContext ctx)
+{
+#ifdef TEST_MPIMANYVECTOR
+  return {N_VMake_MPIManyVector(MPI_COMM_WORLD, N, children, ctx), N_VDestroy};
+#else
+  return {N_VNew_ManyVector(N, children, ctx), N_VDestroy};
+#endif
+}
+
+SUNComplexCoefficient coefficient(Complex value)
+{
+#if defined(_MSC_VER)
+  return SUNComplexCoefficient{{value.real(), value.imag()}};
+#else
+  SUNComplexCoefficient c;
+  __real__ c = value.real();
+  __imag__ c = value.imag();
+  return c;
+#endif
+}
+
+#ifdef TEST_MIXED_REAL_FORMATS
 using Layout  = std::array<SUNPrecision, 3>;
 using Lengths = std::array<sunindextype, 3>;
 
 #ifdef TEST_MPIMANYVECTOR
-constexpr auto subvector    = N_VGetSubvector_MPIManyVector;
 constexpr auto clone_layout = N_VCloneWithPrecisions_MPIManyVector;
 #else
-constexpr auto subvector    = N_VGetSubvector_ManyVector;
 constexpr auto clone_layout = N_VCloneWithPrecisions_ManyVector;
 #endif
-
-Vector make_many(N_Vector* children, SUNContext ctx)
-{
-#ifdef TEST_MPIMANYVECTOR
-  return {N_VMake_MPIManyVector(MPI_COMM_WORLD, 3, children, ctx), N_VDestroy};
-#else
-  return {N_VNew_ManyVector(3, children, ctx), N_VDestroy};
-#endif
-}
 
 double value(int rank, int child, sunindextype i)
 {
@@ -241,7 +265,13 @@ bool test_formats(SUNContext ctx, int rank)
   a.reset();
   b.reset();
   c.reset();
-  N_VScale(2, same.get(), changed.get());
+  // Explicit coefficients project independently for both real child widths.
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  // Exercise a legacy real child without an explicit complex scale slot.
+  subvector(changed.get(), 0)->ops->nvscalecomplex = nullptr;
+#endif
+  CHECK(N_VScaleComplex(coefficient({2, 3}), same.get(), changed.get()) ==
+        SUN_SUCCESS);
   CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
   CHECK(check_children(same.get(), mixed, lengths, rank));
   CHECK(check_children(uniform.get(), all_double, lengths, rank));
@@ -277,6 +307,243 @@ bool test_formats(SUNContext ctx, int rank)
 #endif
   CHECK(N_VDotProdReal(same.get(), changed.get(), &dot) == SUN_SUCCESS);
   CHECK(dot == global_dot);
+  Complex complex_dot{17, 19};
+  CHECK(N_VDotProdComplex(same.get(), changed.get(), &complex_dot) == SUN_SUCCESS);
+  CHECK(complex_dot == Complex(global_dot));
+  return true;
+}
+#endif
+
+template<class T>
+bool test_complex_slots(SUNContext ctx, int rank, SUNPrecision precision)
+{
+  constexpr bool real_storage = std::is_arithmetic_v<T>;
+  const auto store            = [](Complex value)
+  {
+    if constexpr (real_storage) { return static_cast<T>(value.real()); }
+    else { return static_cast<T>(value); }
+  };
+  const auto entry = [](int r, int input, int i) -> Complex
+  {
+    const sunrealtype re = input == 0 ? r + i + 1 : 2 * r - i + 3;
+    const sunrealtype im = input == 0 ? i + 2 * r + 1 : 3 + r - 2 * i;
+    return {re, real_storage ? sunrealtype{0} : im};
+  };
+  const auto make_nested = [&](T* data)
+  {
+    struct
+    {
+      Vector first, middle, last;
+      Vector nested{nullptr, N_VDestroy}, parent{nullptr, N_VDestroy};
+    } fixture{{N_VMakeWithPrecision_Serial(1, precision, data, ctx), N_VDestroy},
+              {N_VMakeWithPrecision_Serial(2, precision, data + 1, ctx),
+               N_VDestroy},
+              {N_VMakeWithPrecision_Serial(1, precision, data + 3, ctx),
+               N_VDestroy}};
+    if (!fixture.first || !fixture.middle || !fixture.last) { return fixture; }
+#ifdef TEST_MPIMANYVECTOR
+    fixture.nested.reset(
+      N_VMake_MPIPlusX(MPI_COMM_WORLD, fixture.middle.get(), ctx));
+#else
+    N_Vector leaves[]{fixture.middle.get()};
+    fixture.nested = make_many(leaves, ctx);
+#endif
+    if (fixture.nested)
+    {
+      N_Vector children[]{fixture.first.get(), fixture.nested.get(),
+                          fixture.last.get()};
+      fixture.parent = make_many(children, ctx);
+    }
+    return fixture;
+  };
+  T xv[4], yv[4];
+  for (int i = 0; i < 4; ++i)
+  {
+    xv[i] = store(entry(rank, 0, i));
+    yv[i] = store(entry(rank, 1, i));
+  }
+  const auto input_x = make_nested(xv), input_y = make_nested(yv);
+  const auto& x = input_x.parent;
+  const auto& y = input_y.parent;
+  CHECK(x && y);
+  Vector z(N_VClone(x.get()), N_VDestroy), w(N_VClone(x.get()), N_VDestroy);
+  CHECK(z && w);
+  const auto matches = [&](N_Vector v, const auto& expected)
+  {
+    int i = 0;
+    for (int child = 0; child < 3; ++child)
+    {
+      N_Vector leaf = subvector(v, child);
+      if (child == 1) { leaf = subvector(leaf, 0); }
+      const auto* data = static_cast<const T*>(N_VGetArrayPointerRaw(leaf));
+      CHECK(data);
+      for (int j = 0; j < (child == 1 ? 2 : 1); ++j, ++i)
+      {
+        CHECK(data[j] == store(expected(Complex(xv[i]), Complex(yv[i]))));
+      }
+    }
+    return true;
+  };
+
+  const Complex a{2, 1}, b{-1, 3}, c{3, -2};
+  const auto coeff_a = Complex(store(a)), coeff_b = Complex(store(b));
+  const auto coeff_c    = Complex(store(c));
+  const auto linear_sum = [&](Complex u, Complex v)
+  { return coeff_a * u + coeff_b * v; };
+  const auto combination = [&](Complex u, Complex v)
+  { return (coeff_a + coeff_c) * u + coeff_b * v; };
+  N_Vector X[]{x.get(), y.get()}, Y[]{y.get(), x.get()}, Z[]{z.get(), w.get()};
+  Complex coeffs[]{a, b, c};
+  const auto check_scale = [&]()
+  {
+    CHECK(N_VScaleComplex(coefficient(a), x.get(), z.get()) == SUN_SUCCESS);
+    return matches(z.get(), [&](Complex u, Complex) { return coeff_a * u; });
+  };
+  if (rank == 0) { CHECK(check_scale()); }
+#ifdef TEST_MPIMANYVECTOR
+  CHECK(MPI_Barrier(MPI_COMM_WORLD) == MPI_SUCCESS);
+  if (rank != 0) { CHECK(check_scale()); }
+#endif
+  CHECK(N_VConstComplex(coefficient(a), z.get()) == SUN_SUCCESS);
+  CHECK(matches(z.get(), [&](Complex, Complex) { return coeff_a; }));
+  CHECK(N_VAddConstComplex(x.get(), coefficient(b), z.get()) == SUN_SUCCESS);
+  CHECK(matches(z.get(), [&](Complex u, Complex) { return u + coeff_b; }));
+  CHECK(N_VLinearSumComplex(coefficient(a), x.get(), coefficient(b), y.get(),
+                            z.get()) == SUN_SUCCESS);
+  CHECK(matches(z.get(), linear_sum));
+
+  for (const auto enabled : {SUNFALSE, SUNTRUE})
+  {
+    for (const auto v : {x.get(), z.get()})
+    {
+      CHECK(enable_fused(v, enabled) == SUN_SUCCESS);
+    }
+    CHECK(N_VLinearCombinationComplex(2, coeffs, X, z.get()) == SUN_SUCCESS);
+    CHECK(matches(z.get(), linear_sum));
+    CHECK(N_VScaleAddMultiComplex(2, coeffs, x.get(), Y, Z) == SUN_SUCCESS);
+    CHECK(matches(z.get(), [&](Complex u, Complex v) { return coeff_a * u + v; }));
+    CHECK(matches(w.get(), [&](Complex u, Complex) { return coeff_b * u + u; }));
+
+    // The outer array is indexed by sum and has a different extent from Z.
+    N_Vector* inputs[]{X, Y, X};
+    CHECK(N_VLinearCombinationVectorArrayComplex(2, 3, coeffs, inputs, Z) ==
+          SUN_SUCCESS);
+    CHECK(matches(z.get(), combination));
+    CHECK(matches(w.get(),
+                  [&](Complex u, Complex v) { return combination(v, u); }));
+  }
+
+  const auto multi_reference = [&](int r)
+  {
+    std::array<Complex, 3> sums{};
+    for (int i = 0; i < 4; ++i)
+    {
+      const auto u = entry(r, 0, i), v = entry(r, 1, i);
+      sums[0] += std::conj(v) * u;
+      sums[1] += std::conj(u) * u;
+      sums[2] += std::conj(combination(u, v)) * u;
+    }
+    return sums;
+  };
+  // Multi-dot conjugates the array operands, unlike single-dot.
+  N_Vector operands[]{y.get(), x.get(), z.get()};
+  const auto local = multi_reference(rank);
+  auto global      = local;
+#ifdef TEST_MPIMANYVECTOR
+  const auto remote = multi_reference(1 - rank);
+  for (size_t i = 0; i < global.size(); ++i) { global[i] += remote[i]; }
+#endif
+  const Complex sentinel{17, 19};
+  const auto check_dots = [&](auto single, auto multi, const auto& expected)
+  {
+    Complex result = sentinel;
+    CHECK(single(x.get(), y.get(), &result) == SUN_SUCCESS);
+    CHECK(result == std::conj(expected[0]));
+    CHECK(single(y.get(), x.get(), &result) == SUN_SUCCESS);
+    CHECK(result == expected[0]);
+    std::array<Complex, 4> dots{sentinel, sentinel, sentinel, sentinel};
+    const auto untouched = dots;
+    CHECK(multi(0, x.get(), nullptr, dots.data()) == SUN_SUCCESS);
+    CHECK(multi(-1, x.get(), operands, dots.data()) == SUN_ERR_ARG_OUTOFRANGE);
+    CHECK(dots == untouched);
+    CHECK(multi(1, x.get(), operands, dots.data()) == SUN_SUCCESS);
+    CHECK(dots[0] == expected[0] && dots[1] == sentinel);
+    CHECK(multi(3, x.get(), operands, dots.data()) == SUN_SUCCESS);
+    CHECK(dots[0] == expected[0] && dots[1] == expected[1] &&
+          dots[2] == expected[2] && dots[3] == sentinel);
+    return true;
+  };
+  // Rank one waits while rank zero checks that both local paths are noncollective.
+  if (rank == 0)
+  {
+    CHECK(check_dots(N_VDotProdLocalComplex, N_VDotProdMultiLocalComplex, local));
+  }
+#ifdef TEST_MPIMANYVECTOR
+  CHECK(MPI_Barrier(MPI_COMM_WORLD) == MPI_SUCCESS);
+  std::array<Complex, 3> reduced{sentinel, sentinel, sentinel};
+  CHECK(N_VDotProdMultiLocalComplex(3, x.get(), operands, reduced.data()) ==
+        SUN_SUCCESS);
+  CHECK(reduced == local);
+  CHECK(N_VDotProdMultiAllReduceComplex(3, x.get(), reduced.data()) ==
+        SUN_SUCCESS);
+  CHECK(reduced == global);
+  std::array<Complex, 3> direct{sentinel, sentinel, sentinel};
+  CHECK(N_VDotProdMultiComplex(3, x.get(), operands, direct.data()) ==
+        SUN_SUCCESS);
+  CHECK(direct == reduced);
+#endif
+  CHECK(check_dots(N_VDotProdComplex, N_VDotProdMultiComplex, global));
+
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  if constexpr (!real_storage)
+  {
+    const auto check_rejected =
+      [&](auto single, auto multi, N_Vector u, N_Vector v, N_Vector* inputs)
+    {
+      sunscalartype scalar = 17, dots[]{17, 19};
+      CHECK(single(u, v, &scalar) == SUN_ERR_ARG_INCOMPATIBLE && scalar == 17);
+      CHECK(multi(2, u, inputs, dots) == SUN_ERR_ARG_INCOMPATIBLE);
+      CHECK(dots[0] == 17 && dots[1] == 19);
+      (void)SUNContext_GetLastError(ctx);
+      return true;
+    };
+    if (rank == 0)
+    {
+      CHECK(check_rejected(N_VDotProdLocal, N_VDotProdMultiLocal, x.get(),
+                           y.get(), X));
+    }
+#ifdef TEST_MPIMANYVECTOR
+    CHECK(MPI_Barrier(MPI_COMM_WORLD) == MPI_SUCCESS);
+#endif
+    CHECK(check_rejected(N_VDotProd, N_VDotProdMulti, x.get(), y.get(), X));
+#ifdef TEST_MPIMANYVECTOR
+    // Only rank zero has a complex leaf in the second array operand. Even
+    // rank one's valid local result must not be published by the global calls.
+    sunscalartype real_value = rank + 2;
+    Vector real_leaf(N_VMake_Serial(1, &real_value, ctx), N_VDestroy);
+    CHECK(real_leaf);
+    N_Vector reals[]{real_leaf.get()};
+    N_Vector asymmetric[]{rank == 0 ? subvector(y.get(), 0) : real_leaf.get()};
+    auto real = make_many(reals, ctx), mixed = make_many(asymmetric, ctx);
+    CHECK(real && mixed);
+    N_Vector inputs[]{real.get(), mixed.get()};
+    if (rank == 0)
+    {
+      CHECK(check_rejected(N_VDotProdLocal, N_VDotProdMultiLocal, real.get(),
+                           mixed.get(), inputs));
+    }
+    else
+    {
+      sunscalartype dots[2]{};
+      CHECK(N_VDotProdMultiLocal(2, real.get(), inputs, dots) == SUN_SUCCESS);
+      CHECK(dots[0] == 9 && dots[1] == 9);
+    }
+    CHECK(check_rejected(N_VDotProd, N_VDotProdMulti, real.get(), mixed.get(),
+                         inputs));
+#endif
+  }
+#endif
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
   return true;
 }
 
@@ -305,10 +572,24 @@ int main(int argc, char** argv)
   (void)argc;
   (void)argv;
 #endif
-  SUNContext ctx    = nullptr;
-  const bool passed = SUNContext_Create(comm, &ctx) == SUN_SUCCESS &&
-                      SUNContext_ClearErrHandlers(ctx) == SUN_SUCCESS &&
-                      test_formats(ctx, rank);
+  SUNContext ctx = nullptr;
+  bool passed    = SUNContext_Create(comm, &ctx) == SUN_SUCCESS &&
+                SUNContext_ClearErrHandlers(ctx) == SUN_SUCCESS &&
+                test_complex_slots<sunscalartype>(ctx, rank,
+                                                  SUN_PRECISION_WORKING);
+#ifdef TEST_MIXED_REAL_FORMATS
+  passed = passed && test_formats(ctx, rank);
+#endif
+#ifdef TEST_COMPLEX_SINGLE
+  passed = passed &&
+           test_complex_slots<suncomplexfloat>(ctx, rank,
+                                               SUN_PRECISION_COMPLEX_SINGLE);
+#endif
+#ifdef TEST_COMPLEX_DOUBLE
+  passed = passed &&
+           test_complex_slots<suncomplexdouble>(ctx, rank,
+                                                SUN_PRECISION_COMPLEX_DOUBLE);
+#endif
   if (ctx) { SUNContext_Free(&ctx); }
 #ifdef TEST_MPIMANYVECTOR
   if (!passed) { MPI_Abort(comm, EXIT_FAILURE); }
