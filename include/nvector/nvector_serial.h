@@ -54,29 +54,23 @@ extern "C" {
  * -----------------------------------------------------------------
  */
 
-struct N_VectorContent_Serial_
-{
-  sunindextype length;     /* vector length       */
-  sunbooleantype own_data; /* data ownership flag */
-  sunscalartype* data;     /* data array          */
-};
-
 typedef struct N_VectorContent_Serial_* N_VectorContent_Serial;
 
 /*
  * -----------------------------------------------------------------
  * Macros NV_CONTENT_S, NV_DATA_S, NV_OWN_DATA_S,
  *        NV_LENGTH_S, and NV_Ith_S
+ * Content is opaque; only NV_Ith_S may be used to assign a value.
  * -----------------------------------------------------------------
  */
 
 #define NV_CONTENT_S(v) ((N_VectorContent_Serial)(v->content))
 
-#define NV_LENGTH_S(v) (NV_CONTENT_S(v)->length)
+#define NV_LENGTH_S(v) (N_VGetLength(v))
 
-#define NV_OWN_DATA_S(v) (NV_CONTENT_S(v)->own_data)
+#define NV_OWN_DATA_S(v) (N_VGetOwnData_Serial(v))
 
-#define NV_DATA_S(v) (NV_CONTENT_S(v)->data)
+#define NV_DATA_S(v) (N_VGetArrayPointer(v))
 
 #define NV_Ith_S(v, i) (NV_DATA_S(v)[i])
 
@@ -104,6 +98,10 @@ N_Vector N_VMakeWithPrecision_Serial(sunindextype length, SUNPrecision precision
 /* Release owned storage and borrow v_data; an unchanged pointer keeps ownership. */
 SUNDIALS_EXPORT
 SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* v_data, N_Vector v);
+
+/* Report whether a Serial vector owns its data. */
+SUNDIALS_EXPORT
+sunbooleantype N_VGetOwnData_Serial(N_Vector v);
 
 /*
  * -----------------------------------------------------------------

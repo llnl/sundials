@@ -4,11 +4,6 @@
 // #endif
 //
 
-auto pyClassN_VectorContent_Serial_ =
-  nb::class_<N_VectorContent_Serial_>(m, "N_VectorContent_Serial_", "")
-    .def(nb::init<>()) // implicit default constructor
-  ;
-
 m.def(
   "N_VNewEmpty_Serial",
   [](sunindextype vec_length,

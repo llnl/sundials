@@ -80,22 +80,22 @@ extern "C" int test_complex_api_cpp(N_Vector x, N_Vector y, N_Vector z,
 #else
   const sunscalartype aa = 2, bb = -4, u = 3, v = -2;
 #endif
-  NV_Ith_S(x, 0)        = u;
-  NV_Ith_S(y, 0)        = v;
+  sunscalartype* z_data    = N_VGetArrayPointer(z);
+  N_VGetArrayPointer(x)[0] = u;
+  N_VGetArrayPointer(y)[0] = v;
   SM_ELEMENT_D(A, 0, 0) = u;
   SM_ELEMENT_D(B, 0, 0) = v;
   N_Vector X[] = {x}, Y[] = {y}, Z[] = {z};
 
   // Call the C exports directly; a C shim would hide a by-value ABI mismatch.
-  CHECK(N_VConstComplex(a, z) == SUN_SUCCESS && NV_Ith_S(z, 0) == aa);
-  CHECK(N_VScaleComplex(b, x, z) == SUN_SUCCESS && NV_Ith_S(z, 0) == bb * u);
-  CHECK(N_VAddConstComplex(x, a, z) == SUN_SUCCESS && NV_Ith_S(z, 0) == u + aa);
+  CHECK(N_VConstComplex(a, z) == SUN_SUCCESS && z_data[0] == aa);
+  CHECK(N_VScaleComplex(b, x, z) == SUN_SUCCESS && z_data[0] == bb * u);
+  CHECK(N_VAddConstComplex(x, a, z) == SUN_SUCCESS && z_data[0] == u + aa);
   CHECK(N_VLinearSumComplex(a, x, b, y, z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z, 0) == aa * u + bb * v);
+  CHECK(z_data[0] == aa * u + bb * v);
   CHECK(N_VLinearSumVectorArrayComplex(1, b, X, a, Y, Z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z, 0) == bb * u + aa * v);
-  CHECK(N_VConstVectorArrayComplex(1, b, Z) == SUN_SUCCESS &&
-        NV_Ith_S(z, 0) == bb);
+  CHECK(z_data[0] == bb * u + aa * v);
+  CHECK(N_VConstVectorArrayComplex(1, b, Z) == SUN_SUCCESS && z_data[0] == bb);
   CHECK(SUNMatScaleAddComplex(a, A, B) == SUN_SUCCESS);
   CHECK(SM_ELEMENT_D(A, 0, 0) == aa * u + v);
   CHECK(SUNMatScaleAddIComplex(b, A) == SUN_SUCCESS);
@@ -104,7 +104,7 @@ extern "C" int test_complex_api_cpp(N_Vector x, N_Vector y, N_Vector z,
   suncomplextype coeffs[] = {{2, -3}, {-4, 5}};
   N_Vector operands[]     = {x, y};
   CHECK(N_VLinearCombinationComplex(2, coeffs, operands, z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z, 0) == aa * u + bb * v);
+  CHECK(z_data[0] == aa * u + bb * v);
   suncomplextype dot;
   CHECK(N_VDotProdComplex(x, y, &dot) == SUN_SUCCESS);
   CHECK(dot == std::conj(suncomplextype(u)) * suncomplextype(v));

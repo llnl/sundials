@@ -45,6 +45,15 @@ the tables, and :c:func:`N_VCopyOps` and :c:func:`SUNMatCopyOps` to copy them
 when cloning. The new storage-precision APIs expose scalar data only through
 pointers and make no by-value scalar ABI changes.
 
+:ref:`Serial vector content <NVectors.NVSerial>` is now opaque. The Serial
+compatibility macros no longer expose writable content fields. Use
+:c:func:`N_VGetLength` and :c:func:`N_VGetArrayPointer` to access the length and
+elements, :c:func:`N_VGetOwnData_Serial` to query ownership, and
+:c:func:`N_VReplaceArrayPointer_Serial` to replace the backing array safely.
+Serial storage format support is unchanged. The Python
+``N_VectorContent_Serial_`` class is no longer exposed; the other Serial
+bindings are unchanged.
+
 Building SUNDIALS now requires a C++17-capable compiler in every configuration,
 including builds with C++ examples and optional C++ libraries disabled.
 ``CMAKE_CXX_STANDARD`` defaults to ``17`` and accepts ``17``, ``20``, or ``23``;
@@ -131,7 +140,6 @@ functions, preserving cached data pointers and matrix column indexing.
 
 Migrated CVODE and CVODES examples from vector/matrix content macros to
 accessor functions, preferring generic N_Vector routines where available.
-Content macro definitions and public structs remain pending separate removal.
 
 Migrated unit-test and benchmark vector/matrix content accesses to accessor
 functions, preferring generic N_Vector routines where available. The Trilinos
