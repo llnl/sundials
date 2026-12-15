@@ -540,15 +540,21 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
     sunrealtype ai    = step_mem->method->a[is];
     sunrealtype ahati = step_mem->method->ahat[is];
 
+    /* Each RHS is evaluated at the time of the variable it reads: f1 reads
+       the variables last updated with the a coefficients (time
+       tn + (a_1 + ... + a_{i-1}) h) and f2 reads the variables last updated
+       with the ahat coefficients (time tn + (ahat_1 + ... + ahat_i) h). */
+    sunrealtype t1 = ark_mem->tn + ci * ark_mem->h;
     ci += ai;
     chati += ahati;
+    sunrealtype t2 = ark_mem->tn + chati * ark_mem->h;
 
     /* store current stage index */
     step_mem->istage = is;
 
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
-               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is,
-               ark_mem->tn + ci * ark_mem->h, ark_mem->tn + chati * ark_mem->h);
+               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is, t1,
+               t2);
     SUNLogExtraDebugVec(ARK_LOGGER, "stage", prev_stage, "z2_%i(:) =", is);
 
     /* evaluate p' with the previous velocity */
@@ -560,8 +566,7 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
       /* call the user-supplied pre-RHS function (if supplied) */
       if (ark_mem->PreRhsFn)
       {
-        retval = ark_mem->PreRhsFn(ark_mem->tn + chati * ark_mem->h, prev_stage,
-                                   ark_mem->user_data);
+        retval = ark_mem->PreRhsFn(t1, prev_stage, ark_mem->user_data);
         if (retval != 0)
         {
           SUNLogInfo(ARK_LOGGER, "end-stages-list",
@@ -571,8 +576,8 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
       }
 
       /* evaluate p' */
-      retval = sprkStep_f1(step_mem, ark_mem->tn + chati * ark_mem->h,
-                           prev_stage, step_mem->sdata, ark_mem->user_data);
+      retval = sprkStep_f1(step_mem, t1, prev_stage, step_mem->sdata,
+                           ark_mem->user_data);
 
       SUNLogExtraDebugVec(ARK_LOGGER, "stage RHS", step_mem->sdata,
                           "f1_%i(:) =", is);
@@ -583,11 +588,17 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
                    "status = failed rhs eval, retval = %i", retval);
         return ARK_RHSFUNC_FAIL;
       }
-    }
 
-    /* position update */
-    N_VLinearSum(ONE, prev_stage, ark_mem->h * ahati, step_mem->sdata,
-                 curr_stage);
+      /* position update */
+      N_VLinearSum(ONE, prev_stage, ark_mem->h * ahati, step_mem->sdata,
+                   curr_stage);
+    }
+    else
+    {
+      /* sdata was not computed in this stage, so it must not be used (it may
+         be uninitialized and 0 * NaN = NaN) */
+      N_VScale(ONE, prev_stage, curr_stage);
+    }
 
     /* set current stage time(s) */
     ark_mem->tcur = ark_mem->tn + chati * ark_mem->h;
@@ -603,8 +614,7 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
       /* call the user-supplied pre-RHS function (if supplied) */
       if (ark_mem->PreRhsFn)
       {
-        retval = ark_mem->PreRhsFn(ark_mem->tn + ci * ark_mem->h, curr_stage,
-                                   ark_mem->user_data);
+        retval = ark_mem->PreRhsFn(t2, curr_stage, ark_mem->user_data);
         if (retval != 0)
         {
           SUNLogInfo(ARK_LOGGER, "end-stages-list",
@@ -614,8 +624,8 @@ int sprkStep_TakeStep(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
       }
 
       /* evaluate q' */
-      retval = sprkStep_f2(step_mem, ark_mem->tn + ci * ark_mem->h, curr_stage,
-                           step_mem->sdata, ark_mem->user_data);
+      retval = sprkStep_f2(step_mem, t2, curr_stage, step_mem->sdata,
+                           ark_mem->user_data);
 
       SUNLogExtraDebugVec(ARK_LOGGER, "stage RHS", step_mem->sdata,
                           "f2_%i(:) =", is);
@@ -696,18 +706,16 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
      [ \Delta Q_0 ] = [ 0 ] */
   N_VConst(ZERO, delta_Yi);
 
-  /* if user-supplied stage preprocessing or postprocessing functions,
-    * we error out since those won't work with the increment form */
-  if ((ark_mem->PreRhsFn) || (ark_mem->PostProcessStageFn) ||
-      (ark_mem->PostProcessStepFn))
+  /* Postprocessing functions are incompatible with the increment form. */
+  if (ark_mem->PostProcessStageFn || ark_mem->PostProcessStepFn)
   {
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
-               "status = failed stage stage processing, retval = %i",
-               ARK_PRERHSFN_FAIL);
+               "status = failed postprocessing, retval = %i",
+               ARK_POSTPROCESS_STAGE_FAIL);
     arkProcessError(ark_mem, ARK_POSTPROCESS_STAGE_FAIL, __LINE__, __func__,
                     __FILE__,
-                    "Compensated summation is not compatible with stage "
-                    "Pre- or PostProcessing!\n");
+                    "Compensated summation is not compatible with "
+                    "PostProcessing!\n");
     return (ARK_POSTPROCESS_STAGE_FAIL);
   }
 
@@ -718,15 +726,21 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
     sunrealtype ai    = step_mem->method->a[is];
     sunrealtype ahati = step_mem->method->ahat[is];
 
+    /* Each RHS is evaluated at the time of the variable it reads: f1 reads
+       the variables last updated with the a coefficients (time
+       tn + (a_1 + ... + a_{i-1}) h) and f2 reads the variables last updated
+       with the ahat coefficients (time tn + (ahat_1 + ... + ahat_i) h). */
+    sunrealtype t1 = ark_mem->tn + ci * ark_mem->h;
     ci += ai;
     chati += ahati;
+    sunrealtype t2 = ark_mem->tn + chati * ark_mem->h;
 
     /* store current stage index */
     step_mem->istage = is;
 
     SUNLogInfo(ARK_LOGGER, "begin-stages-list",
-               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is,
-               ark_mem->tn + ci * ark_mem->h, ark_mem->tn + chati * ark_mem->h);
+               "stage = %i, t = " SUN_FORMAT_G ", that = " SUN_FORMAT_G, is, t1,
+               t2);
 
     /* [     ] + [            ]
        [ q_n ] + [ \Delta Q_i ] */
@@ -739,8 +753,21 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
       /* Evaluate p' with the previous velocity */
       N_VConst(ZERO, step_mem->sdata); /* either have to do this or ask user to
                                           set other outputs to zero */
-      retval = sprkStep_f1(step_mem, ark_mem->tn + chati * ark_mem->h,
-                           yn_plus_delta_Yi, step_mem->sdata, ark_mem->user_data);
+
+      /* call the user-supplied pre-RHS function (if supplied) */
+      if (ark_mem->PreRhsFn)
+      {
+        retval = ark_mem->PreRhsFn(t1, yn_plus_delta_Yi, ark_mem->user_data);
+        if (retval != 0)
+        {
+          SUNLogInfo(ARK_LOGGER, "end-stages-list",
+                     "status = failed preprocess rhs, retval = %i", retval);
+          return (ARK_PRERHSFN_FAIL);
+        }
+      }
+
+      retval = sprkStep_f1(step_mem, t1, yn_plus_delta_Yi, step_mem->sdata,
+                           ark_mem->user_data);
 
       SUNLogExtraDebugVec(ARK_LOGGER, "stage RHS", step_mem->sdata,
                           "f1_%i(:) =", is);
@@ -772,8 +799,21 @@ int sprkStep_TakeStep_Compensated(ARKodeMem ark_mem, sunrealtype* dsmPtr,
       /* Evaluate q' with the current positions */
       N_VConst(ZERO, step_mem->sdata); /* either have to do this or ask user to
                                           set other outputs to zero */
-      retval = sprkStep_f2(step_mem, ark_mem->tn + ci * ark_mem->h,
-                           yn_plus_delta_Yi, step_mem->sdata, ark_mem->user_data);
+
+      /* call the user-supplied pre-RHS function (if supplied) */
+      if (ark_mem->PreRhsFn)
+      {
+        retval = ark_mem->PreRhsFn(t2, yn_plus_delta_Yi, ark_mem->user_data);
+        if (retval != 0)
+        {
+          SUNLogInfo(ARK_LOGGER, "end-stages-list",
+                     "status = failed preprocess rhs, retval = %i", retval);
+          return (ARK_PRERHSFN_FAIL);
+        }
+      }
+
+      retval = sprkStep_f2(step_mem, t2, yn_plus_delta_Yi, step_mem->sdata,
+                           ark_mem->user_data);
 
       SUNLogExtraDebugVec(ARK_LOGGER, "stage RHS", step_mem->sdata,
                           "f2_%i(:) =", is);
