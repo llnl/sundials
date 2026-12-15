@@ -64,7 +64,6 @@ Additionally, CVODE includes the *diagonal* linear solver interface,
 CVDIAG, that creates an internally generated diagonal approximation
 to the Jacobian.
 
-For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
 For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
 :ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` (CSC) Jacobian matrices, CVODE
 includes algorithms for their approximation through difference
