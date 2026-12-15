@@ -153,7 +153,9 @@ int KINSetLinearSolver(void* kinmem, SUNLinearSolver LS, SUNMatrix A)
   memset(kinls_mem, 0, sizeof(struct KINLsMemRec));
 
   /* set SUNLinearSolver pointer */
-  kinls_mem->LS                = LS;
+  kinls_mem->LS = LS;
+
+  /* Sparse DQ Jacobian workspace is allocated on first use */
   kinls_mem->sparseDQgroupptr  = NULL;
   kinls_mem->sparseDQgroupcols = NULL;
 
@@ -669,8 +671,9 @@ int kinLsPSolve(void* kinmem, N_Vector r, N_Vector z,
 /*------------------------------------------------------------------
   kinLsDQJac
 
-  This routine is a wrapper for the Dense and Band implementations
-  of the difference quotient Jacobian approximation routines.
+  This routine is a wrapper for the Dense, Band, and Sparse
+  implementations of the difference quotient Jacobian approximation
+  routines.
   ------------------------------------------------------------------*/
 int kinLsDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, void* kinmem,
                N_Vector tmp1, N_Vector tmp2)
@@ -915,8 +918,10 @@ int kinLsBandDQJac(N_Vector u, N_Vector fu, SUNMatrix Jac, KINMem kin_mem,
   coloring believes are orthogonal may in fact both perturb the same row;
   their contributions are summed into that row's difference, and the
   values stored for entries that ARE in the pattern come out wrong. By
-  contrast, extra entries in the pattern are harmless -- they are simply
-  computed as (approximately) zero.
+  contrast, extra entries in the pattern do not affect accuracy -- they are
+  simply computed as (approximately) zero -- but they may increase cost,
+  since they can force additional column groups and hence additional
+  function evaluations.
 
   Structurally empty columns are never perturbed and are not assigned to
   any group, so they neither cost an evaluation nor constrain the

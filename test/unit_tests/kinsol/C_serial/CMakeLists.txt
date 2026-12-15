@@ -42,33 +42,31 @@ foreach(test_tuple ${unit_tests})
       ${test} PRIVATE $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/include>
                       ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
 
-    # libraries to link against
-    if("${test}" STREQUAL "kin_test_sparse_dq_jac")
-      # This test links the KINSOL objects directly so it can call the private
-      # sparse DQ Jacobian routine without changing installed library symbols.
-      target_link_libraries(
-        ${test}
-        PRIVATE $<TARGET_OBJECTS:sundials_kinsol_obj>
-                sundials_sunmemsys_obj
-                sundials_nvecserial_obj
-                sundials_sunmatrixband_obj
-                sundials_sunmatrixdense_obj
-                sundials_sunmatrixsparse_obj
-                sundials_sunlinsolband_obj
-                sundials_sunlinsoldense_obj
-                sundials_sunlinsolspbcgs_obj
-                sundials_sunlinsolspfgmr_obj
-                sundials_sunlinsolspgmr_obj
-                sundials_sunlinsolsptfqmr_obj
-                sundials_sunlinsolpcg_obj
-                sundials_sunnonlinsolnewton_obj
-                sundials_sunnonlinsolfixedpoint_obj
-                ${EXE_EXTRA_LINK_LIBS})
-      add_dependencies(${test} sundials_kinsol_obj)
-    else()
-      target_link_libraries(${test} sundials_kinsol sundials_nvecserial
-                            ${EXE_EXTRA_LINK_LIBS})
-    endif()
+    # We explicitly choose which object libraries to link to and link in the
+    # kinsol objects so that we have access to private functions w/o changing
+    # their visibility in the installed libraries.
+    target_link_libraries(
+      ${test}
+      PRIVATE $<TARGET_OBJECTS:sundials_kinsol_obj>
+              sundials_sunmemsys_obj
+              sundials_nvecserial_obj
+              sundials_sunmatrixband_obj
+              sundials_sunmatrixdense_obj
+              sundials_sunmatrixsparse_obj
+              sundials_sunlinsolband_obj
+              sundials_sunlinsoldense_obj
+              sundials_sunlinsolspbcgs_obj
+              sundials_sunlinsolspfgmr_obj
+              sundials_sunlinsolspgmr_obj
+              sundials_sunlinsolsptfqmr_obj
+              sundials_sunlinsolpcg_obj
+              sundials_sunnonlinsolnewton_obj
+              sundials_sunnonlinsolfixedpoint_obj
+              ${EXE_EXTRA_LINK_LIBS})
+
+    # Tell CMake that we depend on the KINSOL library since it does not pick
+    # that up from $<TARGET_OBJECTS:sundials_kinsol_obj>.
+    add_dependencies(${test} sundials_kinsol_obj)
 
   endif()
 

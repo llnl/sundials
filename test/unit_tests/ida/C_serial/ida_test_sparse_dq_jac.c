@@ -27,6 +27,7 @@
 #include "nvector/nvector_serial.h"
 #include "sundials/sundials_linearsolver.h"
 #include "sundials/sundials_logger.h"
+#include "sundials/sundials_macros.h"
 #include "sundials/sundials_math.h"
 #include "sunmatrix/sunmatrix_sparse.h"
 
@@ -217,6 +218,9 @@ static int test_bad_sparse_template(SUNContext sunctx, UserData udata)
   yp = N_VClone(y);
   if (check_retval(yp, "N_VClone", 0)) return 1;
 
+  N_VConst(ONE, y);
+  N_VConst(ZERO, yp);
+
   Jac = SUNSparseMatrix(NEQ, NEQ, NNZ, SUN_CSR_MAT, sunctx);
   if (check_retval(Jac, "SUNSparseMatrix", 0)) return 1;
 
@@ -269,8 +273,8 @@ static int test_bad_sparse_template(SUNContext sunctx, UserData udata)
   return fails;
 }
 
-static int res(sunrealtype t, N_Vector y, N_Vector yp, N_Vector rr,
-               void* user_data)
+static int res(SUNDIALS_MAYBE_UNUSED sunrealtype t, N_Vector y, N_Vector yp,
+               N_Vector rr, void* user_data)
 {
   UserData udata      = (UserData)user_data;
   sunrealtype* ydata  = N_VGetArrayPointer(y);
@@ -354,13 +358,15 @@ static SUNLinearSolver test_linsol(SUNContext sunctx)
   return LS;
 }
 
-static SUNLinearSolver_Type test_linsol_gettype(SUNLinearSolver S)
+static SUNLinearSolver_Type test_linsol_gettype(
+  SUNDIALS_MAYBE_UNUSED SUNLinearSolver S)
 {
   return SUNLINEARSOLVER_DIRECT;
 }
 
-static int test_linsol_solve(SUNLinearSolver S, SUNMatrix A, N_Vector x,
-                             N_Vector b, sunrealtype tol)
+static int test_linsol_solve(SUNDIALS_MAYBE_UNUSED SUNLinearSolver S,
+                             SUNDIALS_MAYBE_UNUSED SUNMatrix A, N_Vector x,
+                             N_Vector b, SUNDIALS_MAYBE_UNUSED sunrealtype tol)
 {
   N_VScale(ONE, b, x);
   return SUN_SUCCESS;

@@ -850,7 +850,7 @@ int idaLsPSolve(void* ida_mem, N_Vector r, N_Vector z, sunrealtype tol,
 /*---------------------------------------------------------------
   idaLsDQJac:
 
-  This routine is a wrapper for the Dense and Band
+  This routine is a wrapper for the Dense, Band, and Sparse
   implementations of the difference quotient Jacobian
   approximation routines.
 ---------------------------------------------------------------*/
@@ -1184,8 +1184,10 @@ int idaLsBandDQJac(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
   coloring believes are orthogonal may in fact both perturb the same row;
   their contributions are summed into that row's difference, and the
   values stored for entries that ARE in the pattern come out wrong. By
-  contrast, extra entries in the pattern are harmless -- they are simply
-  computed as (approximately) zero.
+  contrast, extra entries in the pattern do not affect accuracy -- they are
+  simply computed as (approximately) zero -- but they may increase cost,
+  since they can force additional column groups and hence additional
+  function evaluations.
 
   Structurally empty columns are never perturbed and are not assigned to
   any group, so they neither cost an evaluation nor constrain the

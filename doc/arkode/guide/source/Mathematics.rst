@@ -1961,9 +1961,17 @@ matrices, the Jacobian can be either supplied by a user routine or approximated
 internally.  When a CSC sparse Jacobian matrix is approximated, the ARKODE
 linear solver interface must be initialized with a template matrix whose
 sparsity pattern includes every entry of the Jacobian that may be nonzero; the
-values stored in the template are ignored.  Extra entries in the pattern are
-allowed, and are computed as (approximately) zero, but a missing entry yields an
-incorrect Jacobian approximation, which is not detected as an error.
+values stored in the template are ignored.  Extra entries in the pattern do
+not affect accuracy, since they are computed as (approximately) zero, but they
+may increase the number of column groups, and hence the number of :math:`f^I`
+evaluations per Jacobian approximation.  A missing entry, however, yields an
+incorrect Jacobian approximation, which is not detected as an error.  The
+pattern should therefore be as tight as possible.
+
+The sparsity pattern is captured from the template matrix when the integrator
+is initialized, and is held fixed thereafter.  To change it, attach a new
+template matrix with :c:func:`ARKodeSetLinearSolver` and then call
+:c:func:`ARKodeReset` (or the time-stepping module's ``ReInit`` function).
 
 
 .. index:: inexact Newton iteration

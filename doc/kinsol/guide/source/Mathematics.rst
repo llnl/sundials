@@ -339,9 +339,15 @@ matrices, the Jacobian can be either supplied by a user routine or approximated
 internally.  When a CSC sparse Jacobian matrix is approximated, the KINSOL
 linear solver interface must be initialized with a template matrix whose
 sparsity pattern includes every entry of the Jacobian that may be nonzero; the
-values stored in the template are ignored.  Extra entries in the pattern are
-allowed, and are computed as (approximately) zero, but a missing entry yields an
-incorrect Jacobian approximation, which is not detected as an error.
+values stored in the template are ignored.  Extra entries in the pattern do
+not affect accuracy, since they are computed as (approximately) zero, but they
+may increase the number of column groups, and hence the number of :math:`F`
+evaluations per Jacobian approximation.  A missing entry, however, yields an
+incorrect Jacobian approximation, which is not detected as an error.  The
+pattern should therefore be as tight as possible.
+
+The sparsity pattern is captured from the template matrix at the start of each
+call to :c:func:`KINSol`, and is held fixed during that solve.
 
 In the case of a matrix-free iterative linear solver, Jacobian information is needed only as matrix-vector products
 :math:`Jv`. If a routine for :math:`Jv` is not supplied, these products are approximated by directional difference

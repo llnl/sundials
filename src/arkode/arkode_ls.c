@@ -2422,7 +2422,7 @@ int arkLsMPSolve(void* arkode_mem, N_Vector r, N_Vector z, sunrealtype tol, int 
 /*---------------------------------------------------------------
   arkLsDQJac:
 
-  This routine is a wrapper for the Dense and Band
+  This routine is a wrapper for the Dense, Band, and Sparse
   implementations of the difference quotient Jacobian
   approximation routines.
   ---------------------------------------------------------------*/
@@ -2481,8 +2481,7 @@ int arkLsDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
   }
   else if (SUNMatGetID(Jac) == SUNMATRIX_SPARSE)
   {
-    retval = arkLsSparseDQJac(t, y, fy, Jac, ark_mem, arkls_mem, fi, tmp1, tmp2,
-                              tmp3);
+    retval = arkLsSparseDQJac(t, y, fy, Jac, ark_mem, arkls_mem, fi, tmp1, tmp2);
   }
   else
   {
@@ -2732,8 +2731,10 @@ int arkLsBandDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
   coloring believes are orthogonal may in fact both perturb the same row;
   their contributions are summed into that row's difference, and the
   values stored for entries that ARE in the pattern come out wrong. By
-  contrast, extra entries in the pattern are harmless -- they are simply
-  computed as (approximately) zero.
+  contrast, extra entries in the pattern do not affect accuracy -- they are
+  simply computed as (approximately) zero -- but they may increase cost,
+  since they can force additional column groups and hence additional
+  function evaluations.
 
   Structurally empty columns are never perturbed and are not assigned to
   any group, so they neither cost an evaluation nor constrain the
@@ -2744,12 +2745,12 @@ int arkLsBandDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
   ---------------------------------------------------------------*/
 int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
                      ARKodeMem ark_mem, ARKLsMem arkls_mem, ARKRhsFn fi,
-                     N_Vector tmp1, N_Vector tmp2, N_Vector tmp3)
+                     N_Vector tmp1, N_Vector tmp2)
 {
   N_Vector ftemp, ytemp;
   sunrealtype fnorm, minInc, inc, inc_inv, srur, conj;
   sunrealtype *data, *ewt_data, *fy_data, *ftemp_data, *y_data, *ytemp_data;
-  sunrealtype *inc_data, *cns_data;
+  sunrealtype* cns_data;
   sunindextype *colptrs, *rowvals, *groupptr, *groupcols;
   sunindextype group, j, k, p, N, M, nnz, ngroups;
   SUNErrCode err;
@@ -2789,25 +2790,12 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
   ftemp = tmp1;
   ytemp = tmp2;
 
-  /* Unlike the dense and band DQ routines, this routine needs a third work
-     vector: a whole group of increments is applied before the RHS is
-     evaluated, so each column's increment must be retained until that
-     group's difference quotients are formed. (IDA and KINSOL instead
-     recompute the increment, having no spare vector to store it in.) */
-  if (tmp3 == NULL)
-  {
-    arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    "arkLsSparseDQJac requires three work vectors");
-    return (ARKLS_ILL_INPUT);
-  }
-
   /* Obtain pointers to the vector data */
   ewt_data   = N_VGetArrayPointer(ark_mem->ewt);
   fy_data    = N_VGetArrayPointer(fy);
   ftemp_data = N_VGetArrayPointer(ftemp);
   y_data     = N_VGetArrayPointer(y);
   ytemp_data = N_VGetArrayPointer(ytemp);
-  inc_data   = N_VGetArrayPointer(tmp3);
   cns_data   = (ark_mem->constraints) ? N_VGetArrayPointer(ark_mem->constraints)
                                       : NULL;
 
@@ -2893,7 +2881,6 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
         }
       }
 
-      inc_data[j] = inc;
       ytemp_data[j] += inc;
     }
 
@@ -2915,7 +2902,28 @@ int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
       j = groupcols[p];
 
       ytemp_data[j] = y_data[j];
-      inc_inv       = ONE / inc_data[j];
+
+      /* Recompute inc exactly as in the perturbation loop above. It depends
+         only on y_data[j], ewt_data[j], and minInc, and ytemp_data[j] has just
+         been restored to y_data[j], so this reproduces the increment that was
+         actually applied without requiring an extra work vector. */
+      inc = SUNMAX(srur * SUNRabs(y_data[j]), minInc / ewt_data[j]);
+
+      /* Adjust sign(inc) as before. */
+      if (ark_mem->constraints)
+      {
+        conj = cns_data[j];
+        if (SUNRabs(conj) == ONE)
+        {
+          if ((ytemp_data[j] + inc) * conj < ZERO) { inc = -inc; }
+        }
+        else if (SUNRabs(conj) == TWO)
+        {
+          if ((ytemp_data[j] + inc) * conj <= ZERO) { inc = -inc; }
+        }
+      }
+
+      inc_inv = ONE / inc;
       for (k = colptrs[j]; k < colptrs[j + 1]; k++)
       {
         data[k] = inc_inv * (ftemp_data[rowvals[k]] - fy_data[rowvals[k]]);

@@ -210,7 +210,9 @@ int IDASetLinearSolver(void* ida_mem, SUNLinearSolver LS, SUNMatrix A)
   memset(idals_mem, 0, sizeof(struct IDALsMemRec));
 
   /* set SUNLinearSolver pointer */
-  idals_mem->LS                = LS;
+  idals_mem->LS = LS;
+
+  /* Sparse DQ Jacobian workspace is allocated on first use */
   idals_mem->sparseDQgroupptr  = NULL;
   idals_mem->sparseDQgroupcols = NULL;
 
@@ -889,7 +891,7 @@ int idaLsPSolve(void* ida_mem, N_Vector r, N_Vector z, sunrealtype tol,
 /*---------------------------------------------------------------
   idaLsDQJac:
 
-  This routine is a wrapper for the Dense and Band
+  This routine is a wrapper for the Dense, Band, and Sparse
   implementations of the difference quotient Jacobian
   approximation routines.
 ---------------------------------------------------------------*/
@@ -1223,8 +1225,10 @@ int idaLsBandDQJac(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
   coloring believes are orthogonal may in fact both perturb the same row;
   their contributions are summed into that row's difference, and the
   values stored for entries that ARE in the pattern come out wrong. By
-  contrast, extra entries in the pattern are harmless -- they are simply
-  computed as (approximately) zero.
+  contrast, extra entries in the pattern do not affect accuracy -- they are
+  simply computed as (approximately) zero -- but they may increase cost,
+  since they can force additional column groups and hence additional
+  function evaluations.
 
   Structurally empty columns are never perturbed and are not assigned to
   any group, so they neither cost an evaluation nor constrain the
@@ -1999,6 +2003,10 @@ int idaLsFree(IDAMem IDA_mem)
   N_VDestroy(idals_mem->x);
   idals_mem->x = NULL;
 
+  /* Free sparse DQ Jacobian workspace */
+  sunSparseDQFreeColumnGroups(&idals_mem->sparseDQgroupptr,
+                              &idals_mem->sparseDQgroupcols);
+
   /* Nullify other N_Vector pointers */
   idals_mem->ycur  = NULL;
   idals_mem->ypcur = NULL;
@@ -2006,10 +2014,6 @@ int idaLsFree(IDAMem IDA_mem)
 
   /* Nullify SUNMatrix pointer */
   idals_mem->J = NULL;
-
-  /* Free sparse DQ Jacobian workspace */
-  sunSparseDQFreeColumnGroups(&idals_mem->sparseDQgroupptr,
-                              &idals_mem->sparseDQgroupcols);
 
   /* Free preconditioner memory (if applicable) */
   if (idals_mem->pfree) { idals_mem->pfree(IDA_mem); }

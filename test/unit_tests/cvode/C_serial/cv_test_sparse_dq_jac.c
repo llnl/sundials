@@ -27,6 +27,7 @@
 #include "nvector/nvector_serial.h"
 #include "sundials/sundials_linearsolver.h"
 #include "sundials/sundials_logger.h"
+#include "sundials/sundials_macros.h"
 #include "sundials/sundials_math.h"
 #include "sunmatrix/sunmatrix_sparse.h"
 
@@ -87,6 +88,11 @@ int main(void)
   if (check_retval(tmp2, "N_VClone", 0)) return 1;
   tmp3 = N_VClone(y);
   if (check_retval(tmp3, "N_VClone", 0)) return 1;
+
+  for (sunindextype i = 0; i < NEQ; i++)
+  {
+    NV_Ith_S(y, i) = SUN_RCONST(1.0) + SUN_RCONST(0.1) * i;
+  }
 
   Jac = SUNSparseMatrix(NEQ, NEQ, NNZ, SUN_CSC_MAT, sunctx);
   if (check_retval(Jac, "SUNSparseMatrix", 0)) return 1;
@@ -197,6 +203,7 @@ static int test_bad_sparse_template(SUNContext sunctx, UserData udata)
 
   y = N_VNew_Serial(NEQ, sunctx);
   if (check_retval(y, "N_VNew_Serial", 0)) return 1;
+  N_VConst(ONE, y);
 
   Jac = SUNSparseMatrix(NEQ, NEQ, NNZ, SUN_CSR_MAT, sunctx);
   if (check_retval(Jac, "SUNSparseMatrix", 0)) return 1;
@@ -249,7 +256,8 @@ static int test_bad_sparse_template(SUNContext sunctx, UserData udata)
   return fails;
 }
 
-static int rhs(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
+static int rhs(SUNDIALS_MAYBE_UNUSED sunrealtype t, N_Vector y, N_Vector ydot,
+               void* user_data)
 {
   UserData udata     = (UserData)user_data;
   sunrealtype* ydata = N_VGetArrayPointer(y);
@@ -322,13 +330,15 @@ static SUNLinearSolver test_linsol(SUNContext sunctx)
   return LS;
 }
 
-static SUNLinearSolver_Type test_linsol_gettype(SUNLinearSolver S)
+static SUNLinearSolver_Type test_linsol_gettype(
+  SUNDIALS_MAYBE_UNUSED SUNLinearSolver S)
 {
   return SUNLINEARSOLVER_DIRECT;
 }
 
-static int test_linsol_solve(SUNLinearSolver S, SUNMatrix A, N_Vector x,
-                             N_Vector b, sunrealtype tol)
+static int test_linsol_solve(SUNDIALS_MAYBE_UNUSED SUNLinearSolver S,
+                             SUNDIALS_MAYBE_UNUSED SUNMatrix A, N_Vector x,
+                             N_Vector b, SUNDIALS_MAYBE_UNUSED sunrealtype tol)
 {
   N_VScale(ONE, b, x);
   return SUN_SUCCESS;

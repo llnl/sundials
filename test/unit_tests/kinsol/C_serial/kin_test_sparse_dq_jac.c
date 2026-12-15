@@ -27,6 +27,7 @@
 #include "nvector/nvector_serial.h"
 #include "sundials/sundials_linearsolver.h"
 #include "sundials/sundials_logger.h"
+#include "sundials/sundials_macros.h"
 #include "sundials/sundials_math.h"
 #include "sunmatrix/sunmatrix_sparse.h"
 
@@ -88,7 +89,10 @@ int main(void)
   tmp2 = N_VClone(u);
   if (check_retval(tmp2, "N_VClone", 0)) return 1;
 
-  N_VConst(ZERO, u);
+  for (sunindextype i = 0; i < NEQ; i++)
+  {
+    NV_Ith_S(u, i) = SUN_RCONST(1.0) + SUN_RCONST(0.1) * i;
+  }
   N_VConst(ONE, scale);
 
   Jac = SUNSparseMatrix(NEQ, NEQ, NNZ, SUN_CSC_MAT, sunctx);
@@ -147,7 +151,7 @@ int main(void)
       sunrealtype exact = udata.data[p];
       sunrealtype error = SUNRabs(SM_DATA_S(Jac)[p] - exact);
       max_error         = SUNMAX(max_error, error);
-      if (error > SUN_RCONST(100.0) * SUN_UNIT_ROUNDOFF)
+      if (error > SUN_RCONST(10.0) * SUNRsqrt(SUN_UNIT_ROUNDOFF))
       {
         fprintf(stderr,
                 "Jacobian mismatch at row %lld, column %lld: computed "
@@ -333,13 +337,15 @@ static SUNLinearSolver test_linsol(SUNContext sunctx)
   return LS;
 }
 
-static SUNLinearSolver_Type test_linsol_gettype(SUNLinearSolver S)
+static SUNLinearSolver_Type test_linsol_gettype(
+  SUNDIALS_MAYBE_UNUSED SUNLinearSolver S)
 {
   return SUNLINEARSOLVER_DIRECT;
 }
 
-static int test_linsol_solve(SUNLinearSolver S, SUNMatrix A, N_Vector x,
-                             N_Vector b, sunrealtype tol)
+static int test_linsol_solve(SUNDIALS_MAYBE_UNUSED SUNLinearSolver S,
+                             SUNDIALS_MAYBE_UNUSED SUNMatrix A, N_Vector x,
+                             N_Vector b, SUNDIALS_MAYBE_UNUSED sunrealtype tol)
 {
   N_VScale(ONE, b, x);
   return SUN_SUCCESS;

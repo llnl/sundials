@@ -1,5 +1,5 @@
 
-idasHeat2D_sparseDQ_klu: Heat equation, serial example problem for IDAS
+ida_heat_2d_sparse_dq_klu: Heat equation, serial example problem for IDA
           Discretized heat equation on 2D unit square.
           Zero boundary conditions, polynomial initial conditions.
           Mesh dimensions: 10 x 10        Total system size: 100

@@ -229,7 +229,7 @@ int arkLsBandDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
                    N_Vector tmp1, N_Vector tmp2);
 int arkLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
                      ARKodeMem ark_mem, ARKLsMem arkls_mem, ARKRhsFn fi,
-                     N_Vector tmp1, N_Vector tmp2, N_Vector tmp3);
+                     N_Vector tmp1, N_Vector tmp2);
 
 /* Generic linit/lsetup/lsolve/lfree interface routines for ARKODE to call */
 int arkLsInitialize(ARKodeMem ark_mem);

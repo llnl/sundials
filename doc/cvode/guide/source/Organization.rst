@@ -70,8 +70,8 @@ For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
 includes algorithms for their approximation through difference
 quotients, although the user also has the option of supplying a routine
 to compute the Jacobian (or an approximation to it) directly. This
-user-supplied routine is required when user-supplied and CSR sparse
-user-supplied routine is required when using a SUNMatrix other than the aforementioned SUNDIALS native Dense, Band, or CSC Sparse implementations.
+user-supplied routine is required when using a SUNMatrix other than the
+aforementioned SUNDIALS native Dense, Band, or CSC Sparse implementations.
 
 For users employing matrix-free iterative linear solvers, CVODE
 includes an algorithm for the approximation by difference quotients of
