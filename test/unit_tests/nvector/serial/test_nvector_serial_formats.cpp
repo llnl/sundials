@@ -226,6 +226,122 @@ bool test_working_reduction(SUNContext ctx)
   return true;
 }
 
+SUNComplexCoefficient complex_coefficient(sunrealtype real, sunrealtype imag)
+{
+#if defined(_MSC_VER)
+  return SUNComplexCoefficient{{real, imag}};
+#else
+  SUNComplexCoefficient c;
+  __real__ c = real;
+  __imag__ c = imag;
+  return c;
+#endif
+}
+
+bool test_complex_ops(SUNContext ctx, N_Vector x, N_Vector y, N_Vector r,
+                      N_Vector z)
+{
+  using C = suncomplexfloat;
+  std::array<C, 2> out1{}, out2{}, out3{};
+  const auto make_output = [&](auto& out)
+  {
+    return Vector(N_VMakeWithPrecision_Serial(2, SUN_PRECISION_COMPLEX_SINGLE,
+                                              out.data(), ctx),
+                  N_VDestroy);
+  };
+  auto z1 = make_output(out1), z2 = make_output(out2), z3 = make_output(out3);
+  CHECK(z1 && z2 && z3);
+  const auto out      = sundials::GetArrayPointer<C>(z);
+  const auto real_out = sundials::GetArrayPointer<float>(r);
+  const auto matches  = [&](C first, C second)
+  { return out[0] == first && out[1] == second; };
+  const auto i = complex_coefficient(0, 1), two = complex_coefficient(2, 0);
+
+  CHECK(N_VConstComplex(i, z) == SUN_SUCCESS && matches({0, 1}, {0, 1}));
+  CHECK(N_VAddConstComplex(x, i, z) == SUN_SUCCESS && matches({2, 1}, {-4, 1}));
+  CHECK(N_VScaleComplex(i, y, z) == SUN_SUCCESS && matches({-4, 3}, {2, 1}));
+  CHECK(N_VLinearSumComplex(i, x, two, y, z) == SUN_SUCCESS &&
+        matches({6, 10}, {2, -8}));
+
+  N_Vector X[] = {x, y}, Y[] = {y, x}, Z[] = {z, z1.get()};
+  suncomplextype a[] = {{0, 1}, {2, 0}};
+  CHECK(N_VLinearCombinationComplex(2, a, X, z) == SUN_SUCCESS &&
+        matches({6, 10}, {2, -8}));
+  CHECK(N_VScaleAddMultiComplex(2, a, x, X, Z) == SUN_SUCCESS);
+  CHECK(matches({2, 2}, {-4, -4}) && out1[0] == C(7, 4) && out1[1] == C(-7, -2));
+  CHECK(N_VConstVectorArrayComplex(2, i, Z) == SUN_SUCCESS);
+  CHECK(matches({0, 1}, {0, 1}) && out1[0] == C(0, 1) && out1[1] == C(0, 1));
+  CHECK(N_VScaleVectorArrayComplex(2, a, X, Z) == SUN_SUCCESS);
+  CHECK(matches({0, 2}, {0, -4}) && out1[0] == C(6, 8) && out1[1] == C(2, -4));
+  CHECK(N_VLinearSumVectorArrayComplex(2, i, X, two, Y, Z) == SUN_SUCCESS);
+  CHECK(matches({6, 10}, {2, -8}) && out1[0] == C(0, 3) && out1[1] == C(-6, 1));
+
+  // Nested arrays are indexed [sum][vector], not [vector][sum].
+  N_Vector next[]     = {z2.get(), z3.get()};
+  N_Vector* inputs[]  = {Y, X};
+  N_Vector* outputs[] = {Z, next};
+  CHECK(N_VScaleAddMultiVectorArrayComplex(2, 2, a, X, inputs, outputs) ==
+        SUN_SUCCESS);
+  CHECK(matches({3, 6}, {1, -6}) && out1[0] == C(-2, 3) && out1[1] == C(-2, 1));
+  CHECK(out2[0] == C(6) && out2[1] == C(-12) && out3[0] == C(9, 12) &&
+        out3[1] == C(3, -6));
+  std::swap(inputs[0], inputs[1]);
+  CHECK(N_VLinearCombinationVectorArrayComplex(2, 2, a, inputs, Z) == SUN_SUCCESS);
+  CHECK(matches({6, 10}, {2, -8}) && out1[0] == C(0, 3) && out1[1] == C(-6, 1));
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+
+  // No output may change when only the last nested destination is incompatible.
+  next[1]     = r;
+  real_out[0] = 17;
+  real_out[1] = 19;
+  CHECK(N_VScaleAddMultiVectorArrayComplex(2, 2, a, X, inputs, outputs) ==
+        SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(matches({6, 10}, {2, -8}) && out1[0] == C(0, 3) && out1[1] == C(-6, 1));
+  CHECK(out2[0] == C(6) && out2[1] == C(-12));
+  CHECK(real_out[0] == 17 && real_out[1] == 19);
+  (void)SUNContext_GetLastError(ctx);
+  CHECK(N_VScaleComplex(complex_coefficient(2, 1), x, r) == SUN_SUCCESS);
+  CHECK(real_out[0] == 4 && real_out[1] == -8);
+
+  // Single dots conjugate x; multi-dots conjugate the entries of X instead.
+  for (auto dot : {N_VDotProdComplex, N_VDotProdLocalComplex})
+  {
+    suncomplextype result{};
+    CHECK(dot(x, y, &result) == SUN_SUCCESS && result == suncomplextype(2, 16));
+    CHECK(dot(y, x, &result) == SUN_SUCCESS && result == suncomplextype(2, -16));
+  }
+  for (auto dot : {N_VDotProdMultiComplex, N_VDotProdMultiLocalComplex})
+  {
+    suncomplextype result[2]{};
+    CHECK(dot(2, x, X, result) == SUN_SUCCESS);
+    CHECK(result[0] == suncomplextype(20) && result[1] == suncomplextype(2, -16));
+  }
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  // Dispatch the mixed dot through the legacy working-real constructor, too.
+  sunscalartype working_data[] = {2, -4};
+  Vector working(N_VMake_Serial(2, working_data, ctx), N_VDestroy);
+  CHECK(working);
+  suncomplextype mixed{};
+  CHECK(N_VDotProdComplex(y, working.get(), &mixed) == SUN_SUCCESS &&
+        mixed == suncomplextype(2, -16));
+  for (auto dot : {N_VDotProd, N_VDotProdLocal})
+  {
+    sunscalartype result = 17;
+    CHECK(dot(x, y, &result) == SUN_ERR_ARG_INCOMPATIBLE && result == 17);
+    (void)SUNContext_GetLastError(ctx);
+  }
+  for (auto dot : {N_VDotProdMulti, N_VDotProdMultiLocal})
+  {
+    sunscalartype result[] = {17, 19};
+    CHECK(dot(2, x, X, result) == SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(result[0] == 17 && result[1] == 19);
+    (void)SUNContext_GetLastError(ctx);
+  }
+#endif
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+  return true;
+}
+
 bool test_mixed_domains(SUNContext ctx)
 {
   float a[] = {2, -4}, b[] = {17, 19};
@@ -293,15 +409,9 @@ bool test_mixed_domains(SUNContext ctx)
     CHECK(N_VDotProdMultiLocal(2, x, operands, dots) == SUN_SUCCESS);
     CHECK(dots[0] == sunscalartype(20) && dots[1] == sunscalartype(2, -16));
   }
-#else
-  // A real result ABI cannot represent the later Hermitian product.
-  sunscalartype dots[] = {17, 19};
-  CHECK(N_VDotProdMultiLocal(2, x, operands, dots) == SUN_ERR_ARG_INCOMPATIBLE);
-  CHECK(dots[0] == 17 && dots[1] == 19);
-  (void)SUNContext_GetLastError(ctx);
 #endif
   CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
-  return true;
+  return test_complex_ops(ctx, x, y, r, z);
 }
 
 template<class T>

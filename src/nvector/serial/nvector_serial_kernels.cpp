@@ -1747,31 +1747,59 @@ extern "C" void serialPrint(N_Vector v, FILE* outfile)
 }
 
 namespace {
-#define SERIAL_CALL(R, F, P, A)                          \
-  struct F##Call                                         \
-  {                                                      \
-    template<class K, class... Args>                     \
-    R operator()(K, Args... args) const                  \
-    {                                                    \
-      if constexpr (std::is_void_v<R>) { K::F(args...); } \
-      else { return K::F(args...); }                     \
-    }                                                    \
+#define SERIAL_CALL(R, F, P, A)            \
+  struct F##Call                           \
+  {                                        \
+    template<class K, class... Args>       \
+    auto operator()(K, Args... args) const \
+    {                                      \
+      return K::F(args...);                \
+    }                                      \
   };
 SERIAL_KERNELS(SERIAL_CALL)
 #undef SERIAL_CALL
 
-template<class R, class F, class... Args>
+template<class R, bool NativeComplex = false, class F, class... Args>
 R DispatchSerial(bool fallback, const char* name, F op, Args... args)
 {
-  if constexpr (std::is_same_v<F, nvDotProdMulti_SerialCall>)
+  if constexpr (NativeComplex)
+  {
+    const auto params = std::tie(args...);
+    if constexpr (std::is_same_v<std::tuple_element_t<0, std::tuple<Args...>>, int>)
+    {
+      const int nvec = std::get<0>(params);
+      if (nvec < 0) { return SUN_ERR_ARG_OUTOFRANGE; }
+      if constexpr (std::is_same_v<F, nvLinearCombination_SerialCall>)
+      {
+        if (!nvec) { return SUN_ERR_ARG_OUTOFRANGE; }
+      }
+      else if constexpr (std::is_same_v<F, nvScaleAddMultiVectorArray_SerialCall> ||
+                         std::is_same_v<F, nvLinearCombinationVectorArray_SerialCall>)
+      {
+        const int nsum = std::get<1>(params);
+        if (nsum < 0) { return SUN_ERR_ARG_OUTOFRANGE; }
+        if (!nvec) { return SUN_SUCCESS; }
+        if (!nsum)
+        {
+          return std::is_same_v<F, nvScaleAddMultiVectorArray_SerialCall>
+                   ? SUN_SUCCESS
+                   : SUN_ERR_ARG_OUTOFRANGE;
+        }
+      }
+      else if (!nvec) { return SUN_SUCCESS; }
+    }
+  }
+  else if constexpr (std::is_same_v<F, nvDotProdMulti_SerialCall>)
   {
     if (fallback && std::get<0>(std::tie(args...)) == 0) { return SUN_SUCCESS; }
   }
   serial::Operands operands;
   if (!operands.CheckAll(args...))
   {
-    const auto code = operands.scalar_pointers_valid ? SUN_ERR_ARG_INCOMPATIBLE
-                                                     : SUN_ERR_ARG_CORRUPT;
+    const auto code = operands.scalar_pointers_valid &&
+                          (!NativeComplex || operands.vector_pointers_valid)
+                        ? SUN_ERR_ARG_INCOMPATIBLE
+                        : SUN_ERR_ARG_CORRUPT;
     serial::Reject(operands.first, name,
                    "Invalid Serial operand, length, count, or pointer", code);
     if constexpr (std::is_same_v<R, SUNErrCode>) { return code; }
@@ -1782,18 +1810,46 @@ R DispatchSerial(bool fallback, const char* name, F op, Args... args)
     else if constexpr (!std::is_void_v<R>) { return SUNFALSE; }
     else { return; }
   }
-  if (!fallback && operands.uniform == SUN_PRECISION_WORKING &&
-      NV_CONTENT_S(operands.first)->length != 0)
+  if constexpr (!NativeComplex)
   {
-    return op(WorkingKernels{}, args...);
+    if (!fallback && operands.uniform == SUN_PRECISION_WORKING &&
+        NV_CONTENT_S(operands.first)->length != 0)
+    {
+      return op(WorkingKernels{}, args...);
+    }
   }
   operands.carries_scalar |= std::is_same_v<R, sunrealtype>;
   const auto run = [&](auto kernels) { return op(kernels, args...); };
   return serial::RunFormat<R>(operands, run);
 }
+
+template<class T>
+T NativeArgument(T value)
+{
+  return value;
+}
+
+suncomplextype NativeArgument(SUNComplexCoefficient value)
+{
+  return serial::CoefficientParts(value);
+}
+
+template<class F, class... Args>
+SUNErrCode DispatchComplex(const char* name, F op, Args... args)
+{
+  return DispatchSerial<SUNErrCode, true>(false, name, op,
+                                          NativeArgument(args)...);
+}
 } // namespace
 
 #define SERIAL_ARGS(...) __VA_ARGS__
+#define SERIAL_COMPLEX_FORWARD(F, P, A)                                \
+  extern "C" SUNErrCode F##Complex_Serial P noexcept                   \
+  {                                                                    \
+    return DispatchComplex(__func__, F##_SerialCall{}, SERIAL_ARGS A); \
+  }
+SERIAL_COMPLEX_KERNELS(SERIAL_COMPLEX_FORWARD)
+#undef SERIAL_COMPLEX_FORWARD
 #define SERIAL_FORWARD(R, F, P, A)                                 \
   extern "C" R F P noexcept                                       \
   {                                                                \
