@@ -47,6 +47,13 @@ endif()
 
 
 ### REMAINING TESTS ###
+foreach(test IN ITEMS test_format_traits test_format_dispatch
+                      test_precision_tolerance)
+  add_executable(${test} precision/${test}.cpp)
+  target_link_libraries(${test} PRIVATE sundials_core)
+  add_test(NAME ${test} COMMAND ${test})
+endforeach()
+
 add_executable(test_sundials_precision_registry test_sundials_precision_registry.c)
 target_link_libraries(test_sundials_precision_registry PRIVATE sundials_core)
 add_test(NAME test_sundials_precision_registry
