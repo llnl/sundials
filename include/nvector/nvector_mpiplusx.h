@@ -33,6 +33,8 @@ extern "C" {
 
 typedef N_VectorContent_MPIManyVector N_VectorContent_MPIPlusX;
 
+/* Wrap a borrowed local vector. N_VCloneWithPrecision clones the local vector
+   in the requested format and the resulting MPIPlusX owns that clone. */
 SUNDIALS_EXPORT
 N_Vector N_VMake_MPIPlusX(MPI_Comm comm, N_Vector X, SUNContext sunctx);
 

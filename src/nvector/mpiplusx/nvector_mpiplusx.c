@@ -38,13 +38,8 @@ static void nvSetArrayPointer_MPIPlusX(sunscalartype* vdata, N_Vector v);
 N_Vector N_VMake_MPIPlusX(MPI_Comm comm, N_Vector X, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  N_Vector v;
-
-  SUNAssertNull(X, SUN_ERR_ARG_CORRUPT);
-
-  v = NULL;
-  v = N_VMake_MPIManyVector(comm, 1, &X, SUNCTX_);
-  SUNCheckLastErrNull();
+  N_Vector v = N_VMake_MPIManyVector(comm, 1, &X, SUNCTX_);
+  if (!v) { return NULL; }
 
   /* override certain ops */
   v->ops->nvgetvectorid     = nvGetVectorID_MPIPlusX;
@@ -90,12 +85,7 @@ N_Vector N_VGetLocalVector_MPIPlusX(N_Vector v)
 
 sunindextype nvGetLocalLength_MPIPlusX(N_Vector v)
 {
-  SUNFunctionBegin(v->sunctx);
-  N_Vector local_vector = N_VGetLocalVector_MPIPlusX(v);
-  SUNCheckLastErrNoRet();
-  sunindextype len = N_VGetLength(local_vector);
-  SUNCheckLastErrNoRet();
-  return len;
+  return N_VGetSubvectorLocalLength_MPIManyVector(v, 0);
 }
 
 SUNErrCode N_VEnableFusedOps_MPIPlusX(N_Vector v, sunbooleantype tf)
