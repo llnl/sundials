@@ -10,6 +10,10 @@
 #ifndef SUNDIALS_NVECTOR_SERIAL_FORMATS_HPP
 #define SUNDIALS_NVECTOR_SERIAL_FORMATS_HPP
 
+#include <algorithm>
+#include <array>
+#include <cassert>
+
 #include <sundials/precision/sundials_format_dispatch.hpp>
 
 namespace sundials::serial {
@@ -43,29 +47,75 @@ inline bool IsSerial(N_Vector v)
 
 inline SUNPrecision Precision(N_Vector v) { return NV_CONTENT_S(v)->precision; }
 
-inline SUNErrCode Reject(N_Vector v, const char* operation, const char* message)
+inline bool IsComplex(N_Vector v)
 {
-  SUNHandleErrWithMsg(__LINE__, operation, __FILE__, message,
-                      SUN_ERR_ARG_INCOMPATIBLE, v ? v->sunctx : nullptr);
-  return SUN_ERR_ARG_INCOMPATIBLE;
+  const auto id = Precision(v);
+  return id >= SUN_PRECISION_COMPLEX_HALF && id <= SUN_PRECISION_COMPLEX_EXTENDED;
+}
+
+#if defined(SUNDIALS_SINGLE_PRECISION)
+inline constexpr SUNPrecision WorkingReal = SUN_PRECISION_SINGLE;
+#elif defined(SUNDIALS_DOUBLE_PRECISION)
+inline constexpr SUNPrecision WorkingReal = SUN_PRECISION_DOUBLE;
+#else
+inline constexpr SUNPrecision WorkingReal = SUN_PRECISION_EXTENDED;
+#endif
+
+inline std::complex<sunrealtype> CoefficientParts(SUNComplexCoefficient value)
+{
+  using Format =
+    sp::format_traits<sp::join(WorkingReal, SUN_PRECISION_COMPLEX_SINGLE)>;
+  static_assert(sizeof(value) == Format::bytes);
+  return Format::load<std::complex<sunrealtype>>(&value);
+}
+
+inline SUNErrCode Reject(N_Vector v, const char* operation, const char* message,
+                         SUNErrCode code = SUN_ERR_ARG_INCOMPATIBLE)
+{
+  SUNHandleErrWithMsg(__LINE__, operation, __FILE__, message, code,
+                      v ? v->sunctx : nullptr);
+  return code;
 }
 
 // Validate every operand before entering a typed kernel. The C signatures
 // put the array sizes before the arrays (columns first, then rows).
 struct Operands
 {
-  N_Vector first = nullptr;
-  int columns    = 0;
-  int rows       = 0;
+  N_Vector first              = nullptr;
+  int columns                 = 0;
+  int rows                    = 0;
+  SUNPrecision uniform        = SUN_PRECISION_NONE;
+  SUNPrecision compute        = SUN_PRECISION_NONE;
+  SUNPrecision scalar_compute = SUN_PRECISION_NONE;
+  bool carries_scalar         = false;
+  bool scalar_pointers_valid  = true;
 
   bool Check(N_Vector v)
   {
+    if (!first && v) { first = v; }
     if (!IsSerial(v)) { return false; }
-    if (!first) { first = v; }
-    auto* c = NV_CONTENT_S(v);
-    auto* f = NV_CONTENT_S(first);
-    return c->precision == f->precision && c->length == f->length &&
-           (c->length == 0 || c->data);
+    const auto* c = NV_CONTENT_S(v);
+    if (c->length < 0 || c->length != NV_CONTENT_S(first)->length ||
+        (c->length && !c->data))
+    {
+      return false;
+    }
+    if (uniform != SUN_PRECISION_COMPOSITE && uniform == c->precision)
+    {
+      return uniform != SUN_PRECISION_NONE;
+    }
+    uniform = uniform == SUN_PRECISION_NONE ? c->precision
+                                            : SUN_PRECISION_COMPOSITE;
+    const auto add = [&](auto id)
+    {
+      constexpr auto free = sp::compute_for<sp::op_kind::scalar_free, id.value>;
+      constexpr auto scalar =
+        sp::compute_for<sp::op_kind::scalar_carrying, id.value>;
+      compute        = sp::join(compute, free);
+      scalar_compute = sp::join(scalar_compute, scalar);
+      return SUN_SUCCESS;
+    };
+    return sp::dispatch<Formats>(c->precision, add) == SUN_SUCCESS;
   }
 
   bool Check(int count)
@@ -95,26 +145,33 @@ struct Operands
     return true;
   }
 
-  // Coefficients and result arguments are not vector operands.
   template<class T>
-  bool Check(T)
+  bool Check(T arg)
   {
+    carries_scalar = true;
+    if constexpr (std::is_pointer_v<T>) { scalar_pointers_valid &= arg != nullptr; }
     return true;
   }
 
   template<class... Args>
   bool CheckAll(Args... args)
   {
-    return (Check(args) && ...);
+    return (Check(args) && ...) && scalar_pointers_valid;
+  }
+
+  SUNPrecision Compute() const
+  {
+    return carries_scalar ? sp::join(scalar_compute, WorkingReal) : compute;
   }
 };
 
-template<SUNPrecision Id>
+template<SUNPrecision Id, class Compute = typename sp::format_traits<Id>::storage_type>
 struct Storage
 {
   using Traits = sp::format_traits<Id>;
-  using Value  = typename Traits::storage_type;
+  using Value  = Compute;
   static constexpr bool complex = Traits::domain == SUN_PRECISION_DOMAIN_COMPLEX;
+  static constexpr bool mixed = false;
 
   static auto Address(N_Vector v, sunindextype i)
   {
@@ -126,44 +183,117 @@ struct Storage
     return Traits::template load<Value>(Address(v, i));
   }
 
-  static void Store(N_Vector v, sunindextype i, Value x)
+  template<class T>
+  static void Store(N_Vector v, sunindextype i, T x)
   {
     Traits::store(Address(v, i), x);
   }
 };
 
+inline constexpr sunindextype Tile = 64;
+
+template<SUNPrecision Id>
+struct MixedStorage
+{
+  using Value                   = sp::compute_type<Id>;
+  static constexpr bool complex = Storage<Id>::complex;
+  static constexpr bool mixed   = true;
+
+  static void Read(N_Vector v, sunindextype offset, Value* values, sunindextype n)
+  {
+    const auto read = [&](auto tag)
+    {
+      using S = Storage<tag.value>;
+      if constexpr (complex || !S::complex)
+      {
+        const auto* data = S::Address(v, offset);
+        for (sunindextype i = 0; i < n; ++i)
+        {
+          values[i] =
+            S::Traits::template load<Value>(data + i * S::Traits::bytes);
+        }
+        return SUN_SUCCESS;
+      }
+      else { return SUN_ERR_ARG_INCOMPATIBLE; }
+    };
+    [[maybe_unused]] const auto err = sp::dispatch_known<Formats>(Precision(v), read);
+    assert(err == SUN_SUCCESS);
+  }
+
+  template<class T>
+  static void Write(N_Vector v, sunindextype offset, const T* values,
+                    sunindextype n)
+  {
+    const auto write = [&](auto tag)
+    {
+      using S = Storage<tag.value>;
+      if constexpr (S::complex || !sp::detail::is_complex<T>::value)
+      {
+        auto* data = S::Address(v, offset);
+        for (sunindextype i = 0; i < n; ++i)
+        {
+          S::Traits::store(data + i * S::Traits::bytes, values[i]);
+        }
+        return SUN_SUCCESS;
+      }
+      else { return SUN_ERR_ARG_INCOMPATIBLE; }
+    };
+    [[maybe_unused]] const auto err = sp::dispatch_known<Formats>(Precision(v), write);
+    assert(err == SUN_SUCCESS);
+  }
+
+  static Value Load(N_Vector v, sunindextype i)
+  {
+    Value value{};
+    Read(v, i, &value, 1);
+    return value;
+  }
+
+  template<class T>
+  static void Store(N_Vector v, sunindextype i, T value)
+  {
+    Write(v, i, &value, 1);
+  }
+};
+
+template<class R, class F>
+R RunFormat(const Operands& operands, F&& op);
+
 // In contrast to the working fast path, the alternate kernels access
 // storage via traits (including the interleaved C/C++ complex representation).
-template<SUNPrecision Id>
-struct SameFormatKernels : Storage<Id>
+template<class Base>
+struct SameFormatKernels : Base
 {
-  using Base = Storage<Id>;
   using T    = typename Base::Value;
+  using Part = decltype(std::real(T{}));
   using Base::complex;
   using Base::Load;
   using Base::Store;
 
   static sunindextype Length(N_Vector v) { return NV_CONTENT_S(v)->length; }
 
-  static T Coefficient(SerialScalar x)
+  template<class C>
+  static T Coefficient(C x)
   {
-    if constexpr (complex)
+    if constexpr (std::is_same_v<C, SUNComplexCoefficient>)
     {
-      using Part = typename T::value_type;
-      return T{static_cast<Part>(SUN_REAL(x)), static_cast<Part>(SUN_IMAG(x))};
+      const auto parts = CoefficientParts(x);
+      if constexpr (complex) { return static_cast<T>(parts); }
+      else { return static_cast<T>(parts.real()); }
     }
-    else { return static_cast<T>(SUN_REAL(x)); }
+    else { return static_cast<T>(x); }
   }
 
-  static SUNErrCode CheckCoefficients(N_Vector v, const char* op,
-                                      const SerialScalar* a, int n)
+  template<class C>
+  static SUNErrCode CheckCoefficients(N_Vector v, const char* op, const C* a, int n)
   {
     if (!a) { return SUN_ERR_ARG_CORRUPT; }
-    if constexpr (!complex)
+    if constexpr (std::is_same_v<C, SUNComplexCoefficient>)
     {
+      if (IsComplex(v)) { return SUN_SUCCESS; }
       for (int i = 0; i < n; ++i)
       {
-        if (SUN_IMAG(a[i]) != 0)
+        if (CoefficientParts(a[i]).imag() != 0)
         {
           return Reject(v, op, "Real Serial storage requires real coefficients");
         }
@@ -172,95 +302,176 @@ struct SameFormatKernels : Storage<Id>
     return SUN_SUCCESS;
   }
 
-  static void LinearSum(T a, N_Vector x, T b, N_Vector y, N_Vector z)
+  template<class... V>
+  static bool CanWrite(N_Vector z, const char* op, V... inputs)
   {
-    for (sunindextype i = 0; i < Length(z); ++i)
+    if constexpr (Base::mixed)
     {
-      Store(z, i, a * Load(x, i) + b * Load(y, i));
+      if (!IsComplex(z) && (IsComplex(inputs) || ...))
+      {
+        Reject(z, op, "Complex Serial inputs require a complex destination");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  template<class R, class F, class... Args>
+  static R ForResult(F op, Args... args)
+  {
+    if constexpr (Base::mixed)
+    {
+      Operands operands;
+      operands.CheckAll(args...);
+      return RunFormat<R>(operands, op);
+    }
+    else { return op(SameFormatKernels{}); }
+  }
+
+  template<class F, class... V, size_t... I>
+  static void Visit(sunindextype length, F op, std::index_sequence<I...>,
+                    V... inputs)
+  {
+    if constexpr (Base::mixed)
+    {
+      for (sunindextype offset = 0; offset < length;)
+      {
+        const auto n = std::min(Tile, length - offset);
+        std::array<std::array<T, Tile>, sizeof...(V)> in;
+        (Base::Read(inputs, offset, in[I].data(), n), ...);
+        for (sunindextype i = 0; i < n; ++i) { op(in[I][i]...); }
+        offset += n;
+      }
+    }
+    else
+    {
+      for (sunindextype i = 0; i < length; ++i) { op(Load(inputs, i)...); }
     }
   }
 
-  static void nvLinearSum_Serial(SerialScalar a, N_Vector x, SerialScalar b,
-                                 N_Vector y, N_Vector z)
+  template<class F, class... V>
+  static void Visit(sunindextype length, F op, V... inputs)
   {
-    const SerialScalar coeffs[] = {a, b};
-    if (CheckCoefficients(z, __func__, coeffs, 2) != SUN_SUCCESS) { return; }
-    LinearSum(Coefficient(a), x, Coefficient(b), y, z);
+    Visit(length, op, std::index_sequence_for<V...>{}, inputs...);
   }
 
-  static void nvConst_Serial(SerialScalar a, N_Vector z)
+  template<class F, class... V, size_t... I>
+  static void Map(N_Vector z, F op, std::index_sequence<I...>, V... inputs)
   {
-    if (CheckCoefficients(z, __func__, &a, 1) != SUN_SUCCESS) { return; }
+    if constexpr (Base::mixed)
+    {
+      using Result = std::invoke_result_t<F, decltype(Load(inputs, 0))...>;
+      for (sunindextype offset = 0; offset < Length(z);)
+      {
+        const auto n = std::min(Tile, Length(z) - offset);
+        std::array<std::array<T, Tile>, sizeof...(V)> in;
+        std::array<Result, Tile> out;
+        (Base::Read(inputs, offset, in[I].data(), n), ...);
+        for (sunindextype i = 0; i < n; ++i) { out[i] = op(in[I][i]...); }
+        Base::Write(z, offset, out.data(), n);
+        offset += n;
+      }
+    }
+    else
+    {
+      for (sunindextype i = 0; i < Length(z); ++i)
+      {
+        Store(z, i, op(Load(inputs, i)...));
+      }
+    }
+  }
+
+  template<class F, class... V>
+  static void Map(N_Vector z, F op, V... inputs)
+  {
+    Map(z, op, std::index_sequence_for<V...>{}, inputs...);
+  }
+
+  static void LinearSum(T a, N_Vector x, T b, N_Vector y, N_Vector z)
+  {
+    Map(z, [=](T u, T v) { return a * u + b * v; }, x, y);
+  }
+
+  template<class C>
+  static SUNErrCode nvLinearSum_Serial(C a, N_Vector x, C b, N_Vector y, N_Vector z)
+  {
+    const C coeffs[] = {a, b};
+    if (!CanWrite(z, __func__, x, y)) { return SUN_ERR_ARG_INCOMPATIBLE; }
+    const auto err = CheckCoefficients(z, __func__, coeffs, 2);
+    if (err == SUN_SUCCESS) { LinearSum(Coefficient(a), x, Coefficient(b), y, z); }
+    return err;
+  }
+
+  template<class C>
+  static SUNErrCode nvConst_Serial(C a, N_Vector z)
+  {
+    const auto err = CheckCoefficients(z, __func__, &a, 1);
+    if (err != SUN_SUCCESS) { return err; }
     const T c = Coefficient(a);
-    for (sunindextype i = 0; i < Length(z); ++i) { Store(z, i, c); }
+    Map(z, [=] { return c; });
+    return SUN_SUCCESS;
   }
 
   static void nvProd_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
-    for (sunindextype i = 0; i < Length(z); ++i)
-    {
-      Store(z, i, Load(x, i) * Load(y, i));
-    }
+    if (!CanWrite(z, __func__, x, y)) { return; }
+    Map(z, [](T u, T v) { return u * v; }, x, y);
   }
 
   static void nvDiv_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
-    for (sunindextype i = 0; i < Length(z); ++i)
-    {
-      Store(z, i, Load(x, i) / Load(y, i));
-    }
+    if (!CanWrite(z, __func__, x, y)) { return; }
+    Map(z, [](T u, T v) { return u / v; }, x, y);
   }
 
-  static void nvScale_Serial(SerialScalar a, N_Vector x, N_Vector z)
+  template<class C>
+  static SUNErrCode nvScale_Serial(C a, N_Vector x, N_Vector z)
   {
-    if (CheckCoefficients(z, __func__, &a, 1) != SUN_SUCCESS) { return; }
+    if (!CanWrite(z, __func__, x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
+    const auto err = CheckCoefficients(z, __func__, &a, 1);
+    if (err != SUN_SUCCESS) { return err; }
     const T c = Coefficient(a);
-    for (sunindextype i = 0; i < Length(z); ++i)
-    {
-      const T value = Load(x, i);
-      Store(z, i, c == T{1} ? value : c * value);
-    }
+    Map(z, [=](T value) { return c == T{1} ? value : c * value; }, x);
+    return SUN_SUCCESS;
   }
 
   static void nvAbs_Serial(N_Vector x, N_Vector z)
   {
-    for (sunindextype i = 0; i < Length(z); ++i)
-    {
-      Store(z, i, T{std::abs(Load(x, i))});
-    }
+    // Magnitudes and predicate masks are real values even for complex inputs.
+    Map(z, [](T value) { return std::abs(value); }, x);
   }
 
   static void nvInv_Serial(N_Vector x, N_Vector z)
   {
-    for (sunindextype i = 0; i < Length(z); ++i)
-    {
-      Store(z, i, T{1} / Load(x, i));
-    }
+    if (!CanWrite(z, __func__, x)) { return; }
+    Map(z, [](T value) { return T{1} / value; }, x);
   }
 
-  static void nvAddConst_Serial(N_Vector x, SerialScalar a, N_Vector z)
+  template<class C>
+  static SUNErrCode nvAddConst_Serial(N_Vector x, C a, N_Vector z)
   {
-    if (CheckCoefficients(z, __func__, &a, 1) != SUN_SUCCESS) { return; }
+    if (!CanWrite(z, __func__, x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
+    const auto err = CheckCoefficients(z, __func__, &a, 1);
+    if (err != SUN_SUCCESS) { return err; }
     const T c = Coefficient(a);
-    for (sunindextype i = 0; i < Length(z); ++i)
-    {
-      Store(z, i, Load(x, i) + c);
-    }
+    Map(z, [=](T value) { return value + c; }, x);
+    return SUN_SUCCESS;
   }
 
   static T Dot(N_Vector x, N_Vector y)
   {
     T sum{};
-    for (sunindextype i = 0; i < Length(x); ++i)
+    Visit(Length(x), [&](T u, T v)
     {
-      if constexpr (complex) { sum += std::conj(Load(x, i)) * Load(y, i); }
-      else { sum += Load(x, i) * Load(y, i); }
-    }
+      if constexpr (complex) { sum += std::conj(u) * v; }
+      else { sum += u * v; }
+    }, x, y);
     return sum;
   }
 
   static sunrealtype nvDotProdReal_Serial(N_Vector x, N_Vector y)
   {
+    // Explicit real projection of the Hermitian dot product.
     return std::real(Dot(x, y));
   }
 
@@ -284,25 +495,38 @@ struct SameFormatKernels : Storage<Id>
 
   static sunrealtype nvMaxNorm_Serial(N_Vector x)
   {
-    sunrealtype max = 0;
-    for (sunindextype i = 0; i < Length(x); ++i)
+    Part max = 0;
+    Visit(Length(x), [&](T value)
     {
-      const auto abs = std::abs(Load(x, i));
+      const auto abs = std::abs(value);
       if (abs > max) { max = abs; }
-    }
+    }, x);
     return max;
+  }
+
+  static Part WSqrSum(N_Vector x, N_Vector w, N_Vector id)
+  {
+    Part sum = 0;
+    const auto add = [&](T u, T v)
+    {
+      const auto abs = std::abs(u * v);
+      sum += abs * abs;
+    };
+    // A mask is active when its real component is positive.
+    if (id)
+    {
+      Visit(Length(x), [&](T u, T v, T mask)
+      {
+        if (std::real(mask) > 0) { add(u, v); }
+      }, x, w, id);
+    }
+    else { Visit(Length(x), add, x, w); }
+    return sum;
   }
 
   static sunrealtype nvWSqrSumMaskLocal_Serial(N_Vector x, N_Vector w, N_Vector id)
   {
-    sunrealtype sum = 0;
-    for (sunindextype i = 0; i < Length(x); ++i)
-    {
-      if (id && !(std::real(Load(id, i)) > 0)) { continue; }
-      const auto abs = std::abs(Load(x, i) * Load(w, i));
-      sum += abs * abs;
-    }
-    return sum;
+    return WSqrSum(x, w, id);
   }
 
   static sunrealtype nvWSqrSumLocal_Serial(N_Vector x, N_Vector w)
@@ -313,7 +537,7 @@ struct SameFormatKernels : Storage<Id>
   static sunrealtype nvWrmsNormMask_Serial(N_Vector x, N_Vector w, N_Vector id)
   {
     if (Length(x) == 0) { return 0; }
-    return std::sqrt(nvWSqrSumMaskLocal_Serial(x, w, id) / Length(x));
+    return std::sqrt(WSqrSum(x, w, id) / Length(x));
   }
 
   static sunrealtype nvWrmsNorm_Serial(N_Vector x, N_Vector w)
@@ -323,41 +547,38 @@ struct SameFormatKernels : Storage<Id>
 
   static sunrealtype nvMin_Serial(N_Vector x)
   {
+    // Ordering reductions use the real component, not the magnitude.
     if (Length(x) == 0) { return SUN_BIG_REAL; }
-    auto min = std::real(Load(x, 0));
-    for (sunindextype i = 1; i < Length(x); ++i)
+    const auto first = std::real(Load(x, 0));
+    auto min = first;
+    Visit(Length(x), [&](T value)
     {
-      const auto value = std::real(Load(x, i));
-      if (value < min) { min = value; }
-    }
+      if (std::real(value) < min) { min = std::real(value); }
+    }, x);
     return min;
   }
 
   static sunrealtype nvWL2Norm_Serial(N_Vector x, N_Vector w)
   {
-    return std::sqrt(nvWSqrSumLocal_Serial(x, w));
+    return std::sqrt(WSqrSum(x, w, nullptr));
   }
 
   static sunrealtype nvL1Norm_Serial(N_Vector x)
   {
-    sunrealtype sum = 0;
-    for (sunindextype i = 0; i < Length(x); ++i)
-    {
-      sum += std::abs(Load(x, i));
-    }
+    Part sum = 0;
+    Visit(Length(x), [&](T value) { sum += std::abs(value); }, x);
     return sum;
   }
 
   static void nvCompare_Serial(sunrealtype c, N_Vector x, N_Vector z)
   {
-    for (sunindextype i = 0; i < Length(z); ++i)
-    {
-      Store(z, i, std::abs(Load(x, i)) >= c ? T{1} : T{});
-    }
+    Map(z, [=](T value) { return std::abs(value) >= c ? Part{1} : Part{}; }, x);
   }
 
   static sunbooleantype nvInvTest_Serial(N_Vector x, N_Vector z)
   {
+    // Unlike a predicate mask, the output contains reciprocals.
+    if (!CanWrite(z, __func__, x)) { return SUNFALSE; }
     sunbooleantype ok = SUNTRUE;
     for (sunindextype i = 0; i < Length(z); ++i)
     {
@@ -371,64 +592,99 @@ struct SameFormatKernels : Storage<Id>
   static sunbooleantype nvConstrMask_Serial(N_Vector c, N_Vector x, N_Vector m)
   {
     sunbooleantype ok = SUNTRUE;
-    for (sunindextype i = 0; i < Length(m); ++i)
+    Map(m, [&](T code, T value)
     {
-      const auto constraint = std::real(Load(c, i));
+      // Constraints test the real components and emit a real mask.
+      const auto constraint = std::real(code);
       const auto abs        = std::abs(constraint);
-      const auto product = abs > 0.5 ? std::real(Load(x, i)) * constraint : 0;
+      const auto product = abs > 0.5 ? std::real(value) * constraint : 0;
       const bool failed  = (abs > 1.5 && product <= 0) ||
                           (abs > 0.5 && product < 0);
-      Store(m, i, failed ? T{1} : T{});
       if (failed) { ok = SUNFALSE; }
-    }
+      return failed ? Part{1} : Part{};
+    }, c, x);
     return ok;
   }
 
   static sunrealtype nvMinQuotient_Serial(N_Vector num, N_Vector denom)
   {
-    sunrealtype min = SUN_BIG_REAL;
-    bool found      = false;
-    for (sunindextype i = 0; i < Length(num); ++i)
+    Part min{};
+    bool found = false;
+    // Skip zero denominators and order the real part of each quotient.
+    Visit(Length(num), [&](T n, T d)
     {
-      const T d = Load(denom, i);
-      if (d == T{}) { continue; }
-      const auto q = std::real(Load(num, i) / d);
+      if (d == T{}) { return; }
+      const auto q = std::real(n / d);
       min          = found ? SUNMIN(min, q) : q;
       found        = true;
-    }
-    return min;
+    }, num, denom);
+    return found ? static_cast<sunrealtype>(min) : SUN_BIG_REAL;
   }
 
-  static void LinearCombination(int n, const SerialScalar* c, N_Vector* x,
+  template<class C>
+  static void LinearCombination(int n, const C* c, N_Vector* x,
                                 N_Vector** array, int column, N_Vector z)
   {
-    for (sunindextype i = 0; i < Length(z); ++i)
+    const auto term = [&](int j) { return x ? x[j] : array[j][column]; };
+    if constexpr (Base::mixed)
     {
-      T sum = Coefficient(c[0]) * Load(x ? x[0] : array[0][column], i);
-      for (int j = 1; j < n; ++j)
+      for (sunindextype offset = 0; offset < Length(z);)
       {
-        sum += Coefficient(c[j]) * Load(x ? x[j] : array[j][column], i);
+        const auto count = std::min(Tile, Length(z) - offset);
+        T values[Tile], sum[Tile];
+        Base::Read(term(0), offset, values, count);
+        const T first = Coefficient(c[0]);
+        for (sunindextype i = 0; i < count; ++i) { sum[i] = first * values[i]; }
+        for (int j = 1; j < n; ++j)
+        {
+          Base::Read(term(j), offset, values, count);
+          const T coeff = Coefficient(c[j]);
+          for (sunindextype i = 0; i < count; ++i) { sum[i] += coeff * values[i]; }
+        }
+        Base::Write(z, offset, sum, count);
+        offset += count;
       }
-      Store(z, i, sum);
+    }
+    else
+    {
+      for (sunindextype i = 0; i < Length(z); ++i)
+      {
+        T sum = Coefficient(c[0]) * Load(term(0), i);
+        for (int j = 1; j < n; ++j) { sum += Coefficient(c[j]) * Load(term(j), i); }
+        Store(z, i, sum);
+      }
     }
   }
 
-  static SUNErrCode nvLinearCombination_Serial(int n, SerialScalar* c,
-                                               N_Vector* x, N_Vector z)
+  template<class C>
+  static SUNErrCode nvLinearCombination_Serial(int n, const C* c, N_Vector* x,
+                                                N_Vector z)
   {
+    for (int j = 0; j < n; ++j)
+    {
+      if (!CanWrite(z, __func__, x[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
+    }
     const auto err = CheckCoefficients(z, __func__, c, n);
     if (err == SUN_SUCCESS) { LinearCombination(n, c, x, nullptr, 0, z); }
     return err;
   }
 
-  static SUNErrCode nvScaleAddMulti_Serial(int n, SerialScalar* a, N_Vector x,
-                                           N_Vector* y, N_Vector* z)
+  template<class C>
+  static SUNErrCode nvScaleAddMulti_Serial(int n, const C* a, N_Vector x,
+                                            N_Vector* y, N_Vector* z)
   {
-    const auto err = CheckCoefficients(x, __func__, a, n);
-    if (err != SUN_SUCCESS) { return err; }
     for (int j = 0; j < n; ++j)
     {
-      LinearSum(Coefficient(a[j]), x, T{1}, y[j], z[j]);
+      if (!CanWrite(z[j], __func__, x, y[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
+      const auto err = CheckCoefficients(z[j], __func__, a + j, 1);
+      if (err != SUN_SUCCESS) { return err; }
+    }
+    for (int j = 0; j < n; ++j)
+    {
+      ForResult<void>([&](auto k)
+      {
+        k.LinearSum(k.Coefficient(a[j]), x, typename decltype(k)::T{1}, y[j], z[j]);
+      }, a[j], x, y[j], z[j]);
     }
     return SUN_SUCCESS;
   }
@@ -437,40 +693,78 @@ struct SameFormatKernels : Storage<Id>
                                           SerialScalar* result)
   {
     if (!result) { return SUN_ERR_ARG_CORRUPT; }
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
     for (int j = 0; j < n; ++j)
     {
-      const auto err = nvDotProd_Serial(y[j], x, result + j);
+      if (IsComplex(x) || IsComplex(y[j]))
+      {
+        return Reject(x, __func__, "Complex dot product requires a complex scalar result ABI");
+      }
+    }
+#endif
+    for (int j = 0; j < n; ++j)
+    {
+      // Multi-dot conjugates Y, as does the generic multi-dot fallback.
+      const auto err = ForResult<SUNErrCode>([&](auto k)
+      {
+        return k.nvDotProd_Serial(y[j], x, result + j);
+      }, y[j], x, result);
       if (err != SUN_SUCCESS) { return err; }
     }
     return SUN_SUCCESS;
   }
 
-  static SUNErrCode nvLinearSumVectorArray_Serial(int n, SerialScalar a,
-                                                  N_Vector* x, SerialScalar b,
-                                                  N_Vector* y, N_Vector* z)
+  template<class C>
+  static SUNErrCode nvLinearSumVectorArray_Serial(int n, C a, N_Vector* x, C b,
+                                                   N_Vector* y, N_Vector* z)
   {
-    const SerialScalar coeffs[] = {a, b};
-    const auto err              = CheckCoefficients(z[0], __func__, coeffs, 2);
-    if (err != SUN_SUCCESS) { return err; }
-    const T ca = Coefficient(a), cb = Coefficient(b);
-    for (int j = 0; j < n; ++j) { LinearSum(ca, x[j], cb, y[j], z[j]); }
+    const C coeffs[] = {a, b};
+    for (int j = 0; j < n; ++j)
+    {
+      if (!CanWrite(z[j], __func__, x[j], y[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
+      const auto err = CheckCoefficients(z[j], __func__, coeffs, 2);
+      if (err != SUN_SUCCESS) { return err; }
+    }
+    for (int j = 0; j < n; ++j)
+    {
+      ForResult<void>([&](auto k)
+      {
+        k.LinearSum(k.Coefficient(a), x[j], k.Coefficient(b), y[j], z[j]);
+      }, a, x[j], b, y[j], z[j]);
+    }
     return SUN_SUCCESS;
   }
 
-  static SUNErrCode nvScaleVectorArray_Serial(int n, SerialScalar* a,
+  template<class C>
+  static SUNErrCode nvScaleVectorArray_Serial(int n, const C* a,
                                               N_Vector* x, N_Vector* z)
   {
-    const auto err = CheckCoefficients(z[0], __func__, a, n);
-    if (err != SUN_SUCCESS) { return err; }
-    for (int j = 0; j < n; ++j) { nvScale_Serial(a[j], x[j], z[j]); }
+    for (int j = 0; j < n; ++j)
+    {
+      if (!CanWrite(z[j], __func__, x[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
+      const auto err = CheckCoefficients(z[j], __func__, a + j, 1);
+      if (err != SUN_SUCCESS) { return err; }
+    }
+    for (int j = 0; j < n; ++j)
+    {
+      ForResult<void>([&](auto k) { k.nvScale_Serial(a[j], x[j], z[j]); },
+                      a[j], x[j], z[j]);
+    }
     return SUN_SUCCESS;
   }
 
-  static SUNErrCode nvConstVectorArray_Serial(int n, SerialScalar a, N_Vector* z)
+  template<class C>
+  static SUNErrCode nvConstVectorArray_Serial(int n, C a, N_Vector* z)
   {
-    const auto err = CheckCoefficients(z[0], __func__, &a, 1);
-    if (err != SUN_SUCCESS) { return err; }
-    for (int j = 0; j < n; ++j) { nvConst_Serial(a, z[j]); }
+    for (int j = 0; j < n; ++j)
+    {
+      const auto err = CheckCoefficients(z[j], __func__, &a, 1);
+      if (err != SUN_SUCCESS) { return err; }
+    }
+    for (int j = 0; j < n; ++j)
+    {
+      ForResult<void>([&](auto k) { k.nvConst_Serial(a, z[j]); }, a, z[j]);
+    }
     return SUN_SUCCESS;
   }
 
@@ -481,7 +775,9 @@ struct SameFormatKernels : Storage<Id>
     if (!result) { return SUN_ERR_ARG_CORRUPT; }
     for (int j = 0; j < n; ++j)
     {
-      result[j] = nvWrmsNormMask_Serial(x[j], w[j], id);
+      const auto norm = [&](auto k) { return k.nvWrmsNormMask_Serial(x[j], w[j], id); };
+      result[j] = id ? ForResult<sunrealtype>(norm, x[j], w[j], id, result)
+                     : ForResult<sunrealtype>(norm, x[j], w[j], result);
     }
     return SUN_SUCCESS;
   }
@@ -492,38 +788,116 @@ struct SameFormatKernels : Storage<Id>
     return nvWrmsNormMaskVectorArray_Serial(n, x, w, nullptr, result);
   }
 
-  static SUNErrCode nvScaleAddMultiVectorArray_Serial(int n, int m,
-                                                      SerialScalar* a,
+  template<class C>
+  static SUNErrCode nvScaleAddMultiVectorArray_Serial(int n, int m, const C* a,
                                                       N_Vector* x, N_Vector** y,
                                                       N_Vector** z)
   {
-    const auto err = CheckCoefficients(x[0], __func__, a, m);
-    if (err != SUN_SUCCESS) { return err; }
     for (int k = 0; k < m; ++k)
     {
-      const T c = Coefficient(a[k]);
       for (int j = 0; j < n; ++j)
       {
-        LinearSum(c, x[j], T{1}, y[k][j], z[k][j]);
+        if (!CanWrite(z[k][j], __func__, x[j], y[k][j]))
+        {
+          return SUN_ERR_ARG_INCOMPATIBLE;
+        }
+        const auto err = CheckCoefficients(z[k][j], __func__, a + k, 1);
+        if (err != SUN_SUCCESS) { return err; }
+      }
+    }
+    for (int k = 0; k < m; ++k)
+    {
+      for (int j = 0; j < n; ++j)
+      {
+        ForResult<void>([&](auto kernels)
+        {
+          kernels.LinearSum(kernels.Coefficient(a[k]), x[j],
+                            typename decltype(kernels)::T{1}, y[k][j], z[k][j]);
+        }, a[k], x[j], y[k][j], z[k][j]);
       }
     }
     return SUN_SUCCESS;
   }
 
-  static SUNErrCode nvLinearCombinationVectorArray_Serial(int n, int m,
-                                                          SerialScalar* c,
+  template<class C>
+  static SUNErrCode nvLinearCombinationVectorArray_Serial(int n, int m, const C* c,
                                                           N_Vector** x,
                                                           N_Vector* z)
   {
-    const auto err = CheckCoefficients(z[0], __func__, c, m);
-    if (err != SUN_SUCCESS) { return err; }
     for (int j = 0; j < n; ++j)
     {
-      LinearCombination(m, c, nullptr, x, j, z[j]);
+      for (int k = 0; k < m; ++k)
+      {
+        if (!CanWrite(z[j], __func__, x[k][j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
+      }
+      const auto err = CheckCoefficients(z[j], __func__, c, m);
+      if (err != SUN_SUCCESS) { return err; }
+    }
+    for (int j = 0; j < n; ++j)
+    {
+      if constexpr (Base::mixed)
+      {
+        Operands operands;
+        operands.CheckAll(c, z[j]);
+        for (int k = 0; k < m; ++k) { operands.Check(x[k][j]); }
+        RunFormat<void>(operands, [&](auto kernels)
+        {
+          kernels.LinearCombination(m, c, nullptr, x, j, z[j]);
+        });
+      }
+      else { LinearCombination(m, c, nullptr, x, j, z[j]); }
     }
     return SUN_SUCCESS;
   }
 };
+
+// An array call is preflighted as a whole, then each output's arithmetic
+// joins only the formats contributing to it (including its destination).
+using ComputeFormats = sp::format_list<
+  SUN_PRECISION_SINGLE, SUN_PRECISION_DOUBLE, SUN_PRECISION_COMPLEX_SINGLE,
+  SUN_PRECISION_COMPLEX_DOUBLE
+#if defined(SUNDIALS_EXTENDED_PRECISION)
+  , SUN_PRECISION_EXTENDED, SUN_PRECISION_COMPLEX_EXTENDED
+#endif
+  >;
+
+template<class R, class F>
+R RunFormat(const Operands& operands, F&& op)
+{
+  std::conditional_t<std::is_void_v<R>, bool, R> result{};
+  const auto invoke = [&](auto kernel)
+  {
+    if constexpr (std::is_void_v<R>) { op(kernel); }
+    else { result = op(kernel); }
+  };
+  if (operands.uniform != SUN_PRECISION_COMPOSITE)
+  {
+    sp::dispatch_known<Formats>(operands.uniform, [&](auto id)
+    {
+      constexpr auto free = sp::compute_for<sp::op_kind::scalar_free, id.value>;
+      constexpr auto scalar = sp::join(WorkingReal,
+        sp::compute_for<sp::op_kind::scalar_carrying, id.value>);
+      using Free = Storage<id.value, sp::compute_type<free>>;
+      using Scalar = Storage<id.value, sp::compute_type<scalar>>;
+      if constexpr (free != scalar)
+      {
+        if (operands.carries_scalar) { invoke(SameFormatKernels<Scalar>{}); }
+        else { invoke(SameFormatKernels<Free>{}); }
+      }
+      else { invoke(SameFormatKernels<Free>{}); }
+      return SUN_SUCCESS;
+    });
+  }
+  else
+  {
+    sp::dispatch_known<ComputeFormats>(operands.Compute(), [&](auto id)
+    {
+      invoke(SameFormatKernels<MixedStorage<id.value>>{});
+      return SUN_SUCCESS;
+    });
+  }
+  if constexpr (!std::is_void_v<R>) { return result; }
+}
 
 } // namespace sundials::serial
 

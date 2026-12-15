@@ -189,7 +189,10 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   v->ops->nvconstrmask     = nvConstrMask_Serial;
   v->ops->nvminquotient    = nvMinQuotient_Serial;
 
-  /* fused and vector array operations are disabled (NULL) by default */
+  /* Fused and vector array optimizations are disabled by default. */
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+  N_VEnableFusedOps_Serial(v, SUNFALSE);
+#endif
 
   /* local reduction operations */
   v->ops->nvdotprodlocalreal        = nvDotProdReal_Serial;
@@ -696,101 +699,88 @@ SUNErrCode nvBufUnpack_Serial(N_Vector x, void* buf)
  * -----------------------------------------------------------------
  */
 
+/* Generic fallbacks cannot preflight arrays or accumulate before a narrow
+   store. In opt-in builds even a working-format vector can dispatch a mixed
+   call, so disabling the fast fused slot selects a guarded Serial fallback. */
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+#define SERIAL_OPTION(F) (tf ? F : F##Fallback)
+#else
+#define SERIAL_OPTION(F) (tf ? F : NULL)
+#endif
+
 SUNErrCode N_VEnableFusedOps_Serial(N_Vector v, sunbooleantype tf)
 {
-  if (tf)
-  {
-    /* enable all fused vector operations */
-    v->ops->nvlinearcombination = nvLinearCombination_Serial;
-    v->ops->nvscaleaddmulti     = nvScaleAddMulti_Serial;
-    v->ops->nvdotprodmulti      = nvDotProdMulti_Serial;
-    /* enable all vector array operations */
-    v->ops->nvlinearsumvectorarray     = nvLinearSumVectorArray_Serial;
-    v->ops->nvscalevectorarray         = nvScaleVectorArray_Serial;
-    v->ops->nvconstvectorarray         = nvConstVectorArray_Serial;
-    v->ops->nvwrmsnormvectorarray      = nvWrmsNormVectorArray_Serial;
-    v->ops->nvwrmsnormmaskvectorarray  = nvWrmsNormMaskVectorArray_Serial;
-    v->ops->nvscaleaddmultivectorarray = nvScaleAddMultiVectorArray_Serial;
-    v->ops->nvlinearcombinationvectorarray = nvLinearCombinationVectorArray_Serial;
-    /* enable single buffer reduction operations */
-    v->ops->nvdotprodmultilocal = nvDotProdMulti_Serial;
-  }
-  else
-  {
-    /* disable all fused vector operations */
-    v->ops->nvlinearcombination = NULL;
-    v->ops->nvscaleaddmulti     = NULL;
-    v->ops->nvdotprodmulti      = NULL;
-    /* disable all vector array operations */
-    v->ops->nvlinearsumvectorarray         = NULL;
-    v->ops->nvscalevectorarray             = NULL;
-    v->ops->nvconstvectorarray             = NULL;
-    v->ops->nvwrmsnormvectorarray          = NULL;
-    v->ops->nvwrmsnormmaskvectorarray      = NULL;
-    v->ops->nvscaleaddmultivectorarray     = NULL;
-    v->ops->nvlinearcombinationvectorarray = NULL;
-    /* disable single buffer reduction operations */
-    v->ops->nvdotprodmultilocal = NULL;
-  }
-
-  /* return success */
+  v->ops->nvlinearcombination       = SERIAL_OPTION(nvLinearCombination_Serial);
+  v->ops->nvscaleaddmulti           = SERIAL_OPTION(nvScaleAddMulti_Serial);
+  v->ops->nvdotprodmulti            = SERIAL_OPTION(nvDotProdMulti_Serial);
+  v->ops->nvdotprodmultilocal       = SERIAL_OPTION(nvDotProdMulti_Serial);
+  v->ops->nvlinearsumvectorarray   = SERIAL_OPTION(nvLinearSumVectorArray_Serial);
+  v->ops->nvscalevectorarray       = SERIAL_OPTION(nvScaleVectorArray_Serial);
+  v->ops->nvconstvectorarray       = SERIAL_OPTION(nvConstVectorArray_Serial);
+  v->ops->nvwrmsnormvectorarray    = SERIAL_OPTION(nvWrmsNormVectorArray_Serial);
+  v->ops->nvwrmsnormmaskvectorarray =
+    SERIAL_OPTION(nvWrmsNormMaskVectorArray_Serial);
+  v->ops->nvscaleaddmultivectorarray =
+    SERIAL_OPTION(nvScaleAddMultiVectorArray_Serial);
+  v->ops->nvlinearcombinationvectorarray =
+    SERIAL_OPTION(nvLinearCombinationVectorArray_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableLinearCombination_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvlinearcombination = tf ? nvLinearCombination_Serial : NULL;
+  v->ops->nvlinearcombination = SERIAL_OPTION(nvLinearCombination_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableScaleAddMulti_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvscaleaddmulti = tf ? nvScaleAddMulti_Serial : NULL;
+  v->ops->nvscaleaddmulti = SERIAL_OPTION(nvScaleAddMulti_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableDotProdMulti_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvdotprodmulti      = tf ? nvDotProdMulti_Serial : NULL;
-  v->ops->nvdotprodmultilocal = tf ? nvDotProdMulti_Serial : NULL;
+  v->ops->nvdotprodmulti      = SERIAL_OPTION(nvDotProdMulti_Serial);
+  v->ops->nvdotprodmultilocal = SERIAL_OPTION(nvDotProdMulti_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableLinearSumVectorArray_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvlinearsumvectorarray = tf ? nvLinearSumVectorArray_Serial : NULL;
+  v->ops->nvlinearsumvectorarray = SERIAL_OPTION(nvLinearSumVectorArray_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableScaleVectorArray_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvscalevectorarray = tf ? nvScaleVectorArray_Serial : NULL;
+  v->ops->nvscalevectorarray = SERIAL_OPTION(nvScaleVectorArray_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableConstVectorArray_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvconstvectorarray = tf ? nvConstVectorArray_Serial : NULL;
+  v->ops->nvconstvectorarray = SERIAL_OPTION(nvConstVectorArray_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableWrmsNormVectorArray_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvwrmsnormvectorarray = tf ? nvWrmsNormVectorArray_Serial : NULL;
+  v->ops->nvwrmsnormvectorarray = SERIAL_OPTION(nvWrmsNormVectorArray_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableWrmsNormMaskVectorArray_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvwrmsnormmaskvectorarray = tf ? nvWrmsNormMaskVectorArray_Serial
-                                         : NULL;
+  v->ops->nvwrmsnormmaskvectorarray =
+    SERIAL_OPTION(nvWrmsNormMaskVectorArray_Serial);
   return SUN_SUCCESS;
 }
 
 SUNErrCode N_VEnableScaleAddMultiVectorArray_Serial(N_Vector v, sunbooleantype tf)
 {
-  v->ops->nvscaleaddmultivectorarray = tf ? nvScaleAddMultiVectorArray_Serial
-                                          : NULL;
+  v->ops->nvscaleaddmultivectorarray =
+    SERIAL_OPTION(nvScaleAddMultiVectorArray_Serial);
   return SUN_SUCCESS;
 }
 
@@ -798,9 +788,11 @@ SUNErrCode N_VEnableLinearCombinationVectorArray_Serial(N_Vector v,
                                                         sunbooleantype tf)
 {
   v->ops->nvlinearcombinationvectorarray =
-    tf ? nvLinearCombinationVectorArray_Serial : NULL;
+    SERIAL_OPTION(nvLinearCombinationVectorArray_Serial);
   return SUN_SUCCESS;
 }
+
+#undef SERIAL_OPTION
 
 /* Deprecated concrete operation wrappers */
 

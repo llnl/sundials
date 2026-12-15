@@ -43,6 +43,7 @@
 
 #ifdef SUNDIALS_SERIAL_MULTI_FORMAT
 #include <cstdint>
+#include <tuple>
 #include "nvector_serial_formats.hpp"
 #endif
 
@@ -1746,51 +1747,69 @@ extern "C" void serialPrint(N_Vector v, FILE* outfile)
 }
 
 namespace {
-template<class R, class F>
-R RunAlternate(SUNPrecision precision, F&& op)
-{
-  std::conditional_t<std::is_void_v<R>, bool, R> result{};
-  const auto run = [&](auto id)
-  {
-    if constexpr (id.value != SUN_PRECISION_WORKING)
-    {
-      if constexpr (std::is_void_v<R>)
-      {
-        op(serial::SameFormatKernels<id.value>{});
-      }
-      else { result = op(serial::SameFormatKernels<id.value>{}); }
-    }
-    return SUN_SUCCESS;
+#define SERIAL_CALL(R, F, P, A)                          \
+  struct F##Call                                         \
+  {                                                      \
+    template<class K, class... Args>                     \
+    R operator()(K, Args... args) const                  \
+    {                                                    \
+      if constexpr (std::is_void_v<R>) { K::F(args...); } \
+      else { return K::F(args...); }                     \
+    }                                                    \
   };
-  sp::dispatch<serial::Formats>(precision, run);
-  if constexpr (!std::is_void_v<R>) { return result; }
+SERIAL_KERNELS(SERIAL_CALL)
+#undef SERIAL_CALL
+
+template<class R, class F, class... Args>
+R DispatchSerial(bool fallback, const char* name, F op, Args... args)
+{
+  if constexpr (std::is_same_v<F, nvDotProdMulti_SerialCall>)
+  {
+    if (fallback && std::get<0>(std::tie(args...)) == 0) { return SUN_SUCCESS; }
+  }
+  serial::Operands operands;
+  if (!operands.CheckAll(args...))
+  {
+    const auto code = operands.scalar_pointers_valid ? SUN_ERR_ARG_INCOMPATIBLE
+                                                     : SUN_ERR_ARG_CORRUPT;
+    serial::Reject(operands.first, name,
+                   "Invalid Serial operand, length, count, or pointer", code);
+    if constexpr (std::is_same_v<R, SUNErrCode>) { return code; }
+    else if constexpr (std::is_same_v<R, sunrealtype>)
+    {
+      return std::numeric_limits<sunrealtype>::quiet_NaN();
+    }
+    else if constexpr (!std::is_void_v<R>) { return SUNFALSE; }
+    else { return; }
+  }
+  if (!fallback && operands.uniform == SUN_PRECISION_WORKING &&
+      NV_CONTENT_S(operands.first)->length != 0)
+  {
+    return op(WorkingKernels{}, args...);
+  }
+  operands.carries_scalar |= std::is_same_v<R, sunrealtype>;
+  const auto run = [&](auto kernels) { return op(kernels, args...); };
+  return serial::RunFormat<R>(operands, run);
 }
 } // namespace
 
-#define SERIAL_FAILURE_void           return
-#define SERIAL_FAILURE_sunbooleantype return SUNFALSE
-#define SERIAL_FAILURE_sunrealtype \
-  return std::numeric_limits<sunrealtype>::quiet_NaN()
-#define SERIAL_FAILURE_SUNErrCode return SUN_ERR_ARG_INCOMPATIBLE
-
-#define SERIAL_FORWARD(R, F, P, A)                                          \
-  extern "C" R F P noexcept                                                 \
-  {                                                                         \
-    serial::Operands operands;                                              \
-    if (!operands.CheckAll A)                                               \
-    {                                                                       \
-      serial::Reject(operands.first, #F,                                    \
-                     "Serial operands must match in format and length");    \
-      SERIAL_FAILURE_##R;                                                   \
-    }                                                                       \
-    const auto precision = serial::Precision(operands.first);               \
-    if (precision == SUN_PRECISION_WORKING) { return WorkingKernels::F A; } \
-    return RunAlternate<R>(precision,                                       \
-                           [&](auto kernels) { return kernels.F A; });      \
+#define SERIAL_ARGS(...) __VA_ARGS__
+#define SERIAL_FORWARD(R, F, P, A)                                 \
+  extern "C" R F P noexcept                                       \
+  {                                                                \
+    return DispatchSerial<R>(false, #F, F##Call{}, SERIAL_ARGS A); \
   }
+#define SERIAL_FALLBACK(R, F, P, A)                                   \
+  extern "C" R F##Fallback P noexcept                             \
+  {                                                                \
+    return DispatchSerial<R>(true, #F, F##Call{}, SERIAL_ARGS A);  \
+  }
+SERIAL_OPTIONAL_KERNELS(SERIAL_FALLBACK)
+#undef SERIAL_FALLBACK
 #else
 #define SERIAL_FORWARD(R, F, P, A) \
   extern "C" R F P noexcept { return WorkingKernels::F A; }
 #endif
 SERIAL_KERNELS(SERIAL_FORWARD)
 #undef SERIAL_FORWARD
+#undef SERIAL_ARGS

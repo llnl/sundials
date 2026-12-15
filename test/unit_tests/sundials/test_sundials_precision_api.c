@@ -20,7 +20,9 @@
 #include <sundials/sundials_errors.h>
 #include <sundials/sundials_math.h>
 #include <sundials/sundials_nvector_senswrapper.h>
+#include <sunmatrix/sunmatrix_band.h>
 #include <sunmatrix/sunmatrix_dense.h>
+#include <sunmatrix/sunmatrix_sparse.h>
 
 #define CHECK(condition)                                              \
   do {                                                                \
@@ -324,6 +326,7 @@ static int test_custom_vector(SUNContext ctx)
   CHECK(check_precision_api_cpp(w, &cd[0], &cd[1]) == 0);
 
   CHECK(test_dot_fallback(v, w) == 0);
+  (void)SUNContext_GetLastError(ctx);
 
   sunscalartype data = 3;
   N_Vector serial    = N_VMake_Serial(1, &data, ctx);
@@ -553,6 +556,63 @@ static int test_senswrapper_domain(SUNContext ctx)
 }
 #endif
 
+static int test_matvec_guards(SUNContext ctx)
+{
+  (void)SUNContext_GetLastError(ctx);
+  sunscalartype input        = 2, output;
+  alternate_real tagged_data = 17;
+  N_Vector x                 = N_VMake_Serial(1, &input, ctx);
+  N_Vector y                 = N_VMake_Serial(1, &output, ctx);
+  N_Vector tagged = N_VMakeWithPrecision_Serial(1, ALTERNATE_PRECISION,
+                                                &tagged_data, ctx);
+  struct vector_content mock = {.precision = ALTERNATE_PRECISION,
+                                .host      = &tagged_data};
+  if (!tagged)
+  {
+    /* Keep the guard test active in working-only builds. */
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    tagged = N_VNewEmpty(ctx);
+    CHECK(tagged);
+    tagged->content                = &mock;
+    tagged->ops->nvgetarraypointer = get_legacy_host;
+    tagged->ops->nvgetlength       = vector_length;
+    tagged->ops->nvgetprecision    = vector_precision;
+  }
+  CHECK(x && y && N_VGetPrecision(tagged) == ALTERNATE_PRECISION);
+
+  SUNMatrix matrices[] = {SUNDenseMatrix(1, 1, ctx), SUNBandMatrix(1, 0, 0, ctx),
+                          SUNSparseMatrix(1, 1, 1, SUN_CSC_MAT, ctx),
+                          SUNSparseMatrix(1, 1, 1, SUN_CSR_MAT, ctx)};
+  typedef SUNErrCode (*Matvec)(SUNMatrix, N_Vector, N_Vector);
+  const Matvec products[] = {SUNMatMatvec, SUNMatHermitianTransposeVec};
+  for (size_t i = 0; i < sizeof(matrices) / sizeof(matrices[0]); ++i)
+  {
+    SUNMatrix A = matrices[i];
+    CHECK(A);
+    for (size_t j = 0; j < sizeof(products) / sizeof(products[0]); ++j)
+    {
+      output = 23;
+      CHECK(products[j](A, tagged, y) == SUN_ERR_ARG_INCOMPATIBLE);
+      CHECK(output == 23);
+      CHECK(products[j](A, x, tagged) == SUN_ERR_ARG_INCOMPATIBLE);
+      CHECK(tagged_data == 17);
+      A->ops->getprecision = matrix_precision;
+      CHECK(products[j](A, x, y) == SUN_ERR_ARG_INCOMPATIBLE);
+      CHECK(output == 23);
+      A->ops->getprecision = NULL;
+      (void)SUNContext_GetLastError(ctx);
+      CHECK(products[j](A, x, y) == SUN_SUCCESS && output == 0);
+    }
+    SUNMatDestroy(A);
+  }
+
+  if (tagged->content == &mock) { N_VFreeEmpty(tagged); }
+  else { N_VDestroy(tagged); }
+  N_VDestroy(y);
+  N_VDestroy(x);
+  return 0;
+}
+
 int main(void)
 {
   SUNContext ctx = NULL;
@@ -563,6 +623,9 @@ int main(void)
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
   failed = failed || test_senswrapper_domain(ctx);
 #endif
+
+               test_custom_matrix(ctx) || test_senswrapper_clone(ctx) ||
+               test_matvec_guards(ctx);
   CHECK(SUNContext_Free(&ctx) == SUN_SUCCESS);
   return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }

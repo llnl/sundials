@@ -64,6 +64,9 @@ struct N_VectorContent_Serial_
   OP(sunrealtype, nvWSqrSumLocal_Serial, (N_Vector x, N_Vector w), (x, w))       \
   OP(sunrealtype, nvWSqrSumMaskLocal_Serial,                                     \
      (N_Vector x, N_Vector w, N_Vector id), (x, w, id))                          \
+  SERIAL_OPTIONAL_KERNELS(OP)
+
+#define SERIAL_OPTIONAL_KERNELS(OP)                                             \
   OP(SUNErrCode, nvLinearCombination_Serial,                                     \
      (int nvec, SerialScalar* c, N_Vector* X, N_Vector z), (nvec, c, X, z))      \
   OP(SUNErrCode, nvScaleAddMulti_Serial,                                         \
@@ -110,6 +113,12 @@ SUNDIALS_NO_EXPORT void serialPrint(N_Vector v, FILE* outfile);
   SUNDIALS_NO_EXPORT R F P SERIAL_KERNEL_NOEXCEPT;
 SERIAL_KERNELS(SERIAL_DECLARE)
 #undef SERIAL_DECLARE
+#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
+#define SERIAL_DECLARE_FALLBACK(R, F, P, A) \
+  SUNDIALS_NO_EXPORT R F##Fallback P SERIAL_KERNEL_NOEXCEPT;
+SERIAL_OPTIONAL_KERNELS(SERIAL_DECLARE_FALLBACK)
+#undef SERIAL_DECLARE_FALLBACK
+#endif
 #undef SERIAL_KERNEL_NOEXCEPT
 
 #ifdef __cplusplus
