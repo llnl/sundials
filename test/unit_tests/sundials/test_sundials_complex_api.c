@@ -50,35 +50,37 @@ static int test_arithmetic(N_Vector x, N_Vector y, N_Vector* z, SUNMatrix A,
   N_Vector* XX[] = {X, Y};
   N_Vector* YY[] = {Y, X};
   N_Vector* ZZ[] = {z, z + 2};
-  NV_Ith_S(x, 0) = u;
-  NV_Ith_S(y, 0) = v;
+  sunscalartype* z_data[] = {N_VGetArrayPointer(z[0]), N_VGetArrayPointer(z[1]),
+                             N_VGetArrayPointer(z[2]), N_VGetArrayPointer(z[3])};
+  N_VGetArrayPointer(x)[0] = u;
+  N_VGetArrayPointer(y)[0] = v;
 
   CHECK(N_VConstComplex(c[0], z[0]) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a);
+  CHECK(z_data[0][0] == a);
   CHECK(N_VAddConstComplex(x, c[1], z[0]) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == u + b);
+  CHECK(z_data[0][0] == u + b);
   CHECK(N_VScaleComplex(c[0], x, z[0]) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u);
+  CHECK(z_data[0][0] == a * u);
   CHECK(N_VLinearSumComplex(c[0], x, c[1], y, z[0]) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u + b * v);
+  CHECK(z_data[0][0] == a * u + b * v);
 
-  NV_Ith_S(z[0], 0) = 42;
+  z_data[0][0] = 42;
   CHECK(N_VLinearCombinationComplex(2, c, X, z[0]) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u + b * v);
+  CHECK(z_data[0][0] == a * u + b * v);
   CHECK(N_VScaleAddMultiComplex(2, c, x, Y, z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u + v && NV_Ith_S(z[1], 0) == b * u + u);
+  CHECK(z_data[0][0] == a * u + v && z_data[1][0] == b * u + u);
   CHECK(N_VLinearSumVectorArrayComplex(2, c[0], X, c[1], Y, z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u + b * v && NV_Ith_S(z[1], 0) == a * v + b * u);
+  CHECK(z_data[0][0] == a * u + b * v && z_data[1][0] == a * v + b * u);
   CHECK(N_VScaleVectorArrayComplex(2, c, X, z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u && NV_Ith_S(z[1], 0) == b * v);
+  CHECK(z_data[0][0] == a * u && z_data[1][0] == b * v);
   CHECK(N_VConstVectorArrayComplex(2, c[1], z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == b && NV_Ith_S(z[1], 0) == b);
+  CHECK(z_data[0][0] == b && z_data[1][0] == b);
 
   CHECK(N_VScaleAddMultiVectorArrayComplex(2, 2, c, X, YY, ZZ) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u + v && NV_Ith_S(z[1], 0) == a * v + u);
-  CHECK(NV_Ith_S(z[2], 0) == b * u + u && NV_Ith_S(z[3], 0) == b * v + v);
+  CHECK(z_data[0][0] == a * u + v && z_data[1][0] == a * v + u);
+  CHECK(z_data[2][0] == b * u + u && z_data[3][0] == b * v + v);
   CHECK(N_VLinearCombinationVectorArrayComplex(2, 2, c, XX, z) == SUN_SUCCESS);
-  CHECK(NV_Ith_S(z[0], 0) == a * u + b * v && NV_Ith_S(z[1], 0) == a * v + b * u);
+  CHECK(z_data[0][0] == a * u + b * v && z_data[1][0] == a * v + b * u);
 
   SM_ELEMENT_D(A, 0, 0) = u;
   SM_ELEMENT_D(B, 0, 0) = v;
@@ -91,7 +93,7 @@ static int test_arithmetic(N_Vector x, N_Vector y, N_Vector* z, SUNMatrix A,
 
 static int test_dot_products(N_Vector x, N_Vector y)
 {
-  const sunscalartype u = NV_Ith_S(x, 0), v = NV_Ith_S(y, 0);
+  const sunscalartype u = N_VGetArrayPointer(x)[0], v = N_VGetArrayPointer(y)[0];
   const suncomplextype dot      = SUNCONJ(u) * v;
   const suncomplextype multidot = SUNCONJ(v) * u;
   N_Vector Y[]                  = {y, x};
@@ -136,19 +138,24 @@ static int test_rejection(N_Vector x, N_Vector y, N_Vector* z, SUNMatrix A,
   /* Keep legacy kernels installed so an accidental fallback is observable. */
   N_Vector tagged = N_VClone(x);
   CHECK(tagged);
+  /* The generic getter rejects vectors tagged with a non-working format. */
+  sunscalartype* tagged_data = N_VGetArrayPointer(tagged);
+  CHECK(tagged_data);
   tagged->ops->nvgetprecision = complex_vector_precision;
-  NV_Ith_S(tagged, 0)         = 5;
+  tagged_data[0]              = 5;
   suncomplextype c[]          = {SUN_CCONST(2.0, 3.0), SUN_CCONST(-4.0, 5.0)};
   N_Vector X[] = {x, y}, Y[] = {y, tagged};
   N_Vector* XY[]          = {X, Y};
   N_Vector* ZZ[]          = {z, z + 2};
   suncomplextype result[] = {SUN_CCONST(7.0, 8.0), SUN_CCONST(9.0, 10.0)};
-  for (int i = 0; i < 4; ++i) { NV_Ith_S(z[i], 0) = 40 + i; }
+  sunscalartype* z_data[] = {N_VGetArrayPointer(z[0]), N_VGetArrayPointer(z[1]),
+                             N_VGetArrayPointer(z[2]), N_VGetArrayPointer(z[3])};
+  for (int i = 0; i < 4; ++i) { z_data[i][0] = 40 + i; }
 
   CHECK(N_VScaleComplex(c[0], tagged, z[0]) == SUN_ERR_NOT_IMPLEMENTED);
-  CHECK(NV_Ith_S(z[0], 0) == 40);
+  CHECK(z_data[0][0] == 40);
   CHECK(N_VConstComplex(c[0], tagged) == SUN_ERR_NOT_IMPLEMENTED);
-  CHECK(NV_Ith_S(tagged, 0) == 5);
+  CHECK(tagged_data[0] == 5);
   CHECK(N_VDotProdComplex(x, tagged, result) == SUN_ERR_NOT_IMPLEMENTED);
   CHECK(result[0] == SUN_CCONST(7.0, 8.0));
   CHECK(N_VDotProdMultiComplex(2, x, Y, result) == SUN_ERR_NOT_IMPLEMENTED);
@@ -160,18 +167,18 @@ static int test_rejection(N_Vector x, N_Vector y, N_Vector* z, SUNMatrix A,
      last nested operand has been checked. */
   CHECK(N_VScaleAddMultiVectorArrayComplex(2, 2, c, X, XY, ZZ) ==
         SUN_ERR_NOT_IMPLEMENTED);
-  for (int i = 0; i < 4; ++i) { CHECK(NV_Ith_S(z[i], 0) == 40 + i); }
+  for (int i = 0; i < 4; ++i) { CHECK(z_data[i][0] == 40 + i); }
   CHECK(N_VLinearCombinationVectorArrayComplex(2, 2, c, XY, z) ==
         SUN_ERR_NOT_IMPLEMENTED);
-  CHECK(NV_Ith_S(z[0], 0) == 40 && NV_Ith_S(z[1], 0) == 41);
+  CHECK(z_data[0][0] == 40 && z_data[1][0] == 41);
 
   N_Vector late_outputs[] = {z[2], tagged};
   N_Vector* XX[]          = {X, X};
   ZZ[1]                   = late_outputs;
   CHECK(N_VScaleAddMultiVectorArrayComplex(2, 2, c, X, XX, ZZ) ==
         SUN_ERR_NOT_IMPLEMENTED);
-  for (int i = 0; i < 4; ++i) { CHECK(NV_Ith_S(z[i], 0) == 40 + i); }
-  CHECK(NV_Ith_S(tagged, 0) == 5);
+  for (int i = 0; i < 4; ++i) { CHECK(z_data[i][0] == 40 + i); }
+  CHECK(tagged_data[0] == 5);
 
   sunscalartype original                  = SM_ELEMENT_D(A, 0, 0);
   SUNPrecision (*getprecision)(SUNMatrix) = B->ops->getprecision;
