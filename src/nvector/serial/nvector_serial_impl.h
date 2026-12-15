@@ -92,6 +92,38 @@ struct N_VectorContent_Serial_
      (nvec, nsum, a, X, Y, Z))                                                   \
   OP(SUNErrCode, nvLinearCombinationVectorArray_Serial,                          \
      (int nvec, int nsum, SerialScalar* c, N_Vector** X, N_Vector* Z),           \
+      (nvec, nsum, c, X, Z))
+
+/* By-value arguments use the C ABI carrier. Pointer arguments have the
+   public vtable types in both C and C++. */
+#define SERIAL_COMPLEX_KERNELS(OP)                                              \
+  OP(nvLinearSum,                                                               \
+     (SUNComplexCoefficient a, N_Vector x, SUNComplexCoefficient b,              \
+      N_Vector y, N_Vector z), (a, x, b, y, z))                                  \
+  OP(nvConst, (SUNComplexCoefficient c, N_Vector z), (c, z))                     \
+  OP(nvScale, (SUNComplexCoefficient c, N_Vector x, N_Vector z), (c, x, z))      \
+  OP(nvAddConst, (N_Vector x, SUNComplexCoefficient b, N_Vector z), (x, b, z))   \
+  OP(nvDotProd, (N_Vector x, N_Vector y, suncomplextype* result),                 \
+     (x, y, result))                                                            \
+  OP(nvDotProdMulti, (int nvec, N_Vector x, N_Vector* Y, suncomplextype* result), \
+     (nvec, x, Y, result))                                                       \
+  OP(nvLinearCombination, (int nvec, suncomplextype* c, N_Vector* X, N_Vector z),\
+     (nvec, c, X, z))                                                            \
+  OP(nvScaleAddMulti, (int nvec, suncomplextype* a, N_Vector x, N_Vector* Y,      \
+                       N_Vector* Z), (nvec, a, x, Y, Z))                        \
+  OP(nvLinearSumVectorArray,                                                     \
+     (int nvec, SUNComplexCoefficient a, N_Vector* X, SUNComplexCoefficient b,   \
+      N_Vector* Y, N_Vector* Z),                                                 \
+     (nvec, a, X, b, Y, Z))                                                      \
+  OP(nvScaleVectorArray, (int nvec, suncomplextype* c, N_Vector* X, N_Vector* Z), \
+     (nvec, c, X, Z))                                                            \
+  OP(nvConstVectorArray, (int nvec, SUNComplexCoefficient c, N_Vector* Z),       \
+     (nvec, c, Z))                                                               \
+  OP(nvScaleAddMultiVectorArray, (int nvec, int nsum, suncomplextype* a,         \
+                                  N_Vector* X, N_Vector** Y, N_Vector** Z),     \
+     (nvec, nsum, a, X, Y, Z))                                                   \
+  OP(nvLinearCombinationVectorArray, (int nvec, int nsum, suncomplextype* c,     \
+                                      N_Vector** X, N_Vector* Z),               \
      (nvec, nsum, c, X, Z))
 
 #ifdef __cplusplus
@@ -116,6 +148,10 @@ SERIAL_KERNELS(SERIAL_DECLARE)
   SUNDIALS_NO_EXPORT R F##Fallback P SERIAL_KERNEL_NOEXCEPT;
 SERIAL_OPTIONAL_KERNELS(SERIAL_DECLARE_FALLBACK)
 #undef SERIAL_DECLARE_FALLBACK
+#define SERIAL_DECLARE_COMPLEX(F, P, A) \
+  SUNDIALS_NO_EXPORT SUNErrCode F##Complex_Serial P SERIAL_KERNEL_NOEXCEPT;
+SERIAL_COMPLEX_KERNELS(SERIAL_DECLARE_COMPLEX)
+#undef SERIAL_DECLARE_COMPLEX
 #endif
 #undef SERIAL_KERNEL_NOEXCEPT
 

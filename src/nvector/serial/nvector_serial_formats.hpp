@@ -15,6 +15,7 @@
 #include <cassert>
 
 #include <sundials/precision/sundials_format_dispatch.hpp>
+#include <sundials/sundials_logger.h>
 
 namespace sundials::serial {
 
@@ -61,12 +62,34 @@ inline constexpr SUNPrecision WorkingReal = SUN_PRECISION_DOUBLE;
 inline constexpr SUNPrecision WorkingReal = SUN_PRECISION_EXTENDED;
 #endif
 
-inline std::complex<sunrealtype> CoefficientParts(SUNComplexCoefficient value)
+// The carrier and both language views of complex pointer data have the
+// interleaved component representation. Use the traits' byte access at the ABI.
+using ComplexABI =
+  sp::format_traits<sp::join(WorkingReal, SUN_PRECISION_COMPLEX_SINGLE)>;
+
+template<class C>
+inline suncomplextype CoefficientParts(const C& value)
 {
-  using Format =
-    sp::format_traits<sp::join(WorkingReal, SUN_PRECISION_COMPLEX_SINGLE)>;
-  static_assert(sizeof(value) == Format::bytes);
-  return Format::load<std::complex<sunrealtype>>(&value);
+  static_assert(sizeof(value) == ComplexABI::bytes);
+  return ComplexABI::load<suncomplextype>(&value);
+}
+
+inline void WarnProjection(bool projected, N_Vector v, const char* op)
+{
+#if defined(SUNDIALS_ENABLE_ERROR_CHECKS)
+  SUNLogger logger = nullptr;
+  if (projected && SUNContext_GetLogger(v->sunctx, &logger) == SUN_SUCCESS &&
+      logger)
+  {
+    (void)SUNLogger_QueueMsg(logger, SUN_LOGLEVEL_WARNING, op,
+                             "complex-coefficient-projection",
+                             "Ignoring nonzero imaginary coefficient parts");
+  }
+#else
+  (void)projected;
+  (void)v;
+  (void)op;
+#endif
 }
 
 inline SUNErrCode Reject(N_Vector v, const char* operation, const char* message,
@@ -89,10 +112,12 @@ struct Operands
   SUNPrecision scalar_compute = SUN_PRECISION_NONE;
   bool carries_scalar         = false;
   bool scalar_pointers_valid  = true;
+  bool vector_pointers_valid  = true;
 
   bool Check(N_Vector v)
   {
-    if (!first && v) { first = v; }
+    if (!v) { return vector_pointers_valid = false; }
+    if (!first) { first = v; }
     if (!IsSerial(v)) { return false; }
     const auto* c = NV_CONTENT_S(v);
     if (c->length < 0 || c->length != NV_CONTENT_S(first)->length ||
@@ -127,7 +152,7 @@ struct Operands
 
   bool Check(N_Vector* vectors)
   {
-    if (!vectors) { return false; }
+    if (!vectors) { return vector_pointers_valid = false; }
     for (int i = 0; i < columns; ++i)
     {
       if (!Check(vectors[i])) { return false; }
@@ -137,7 +162,7 @@ struct Operands
 
   bool Check(N_Vector** vectors)
   {
-    if (!vectors) { return false; }
+    if (!vectors) { return vector_pointers_valid = false; }
     for (int i = 0; i < rows; ++i)
     {
       if (!Check(vectors[i])) { return false; }
@@ -273,29 +298,46 @@ struct SameFormatKernels : Base
   static sunindextype Length(N_Vector v) { return NV_CONTENT_S(v)->length; }
 
   template<class C>
-  static T Coefficient(C x)
+  static T Coefficient(const C& x)
   {
-    if constexpr (std::is_same_v<C, SUNComplexCoefficient>)
+    if constexpr (std::is_same_v<C, SUNComplexCoefficient> ||
+                  std::is_same_v<C, suncomplextype>)
     {
       const auto parts = CoefficientParts(x);
-      if constexpr (complex) { return static_cast<T>(parts); }
+      if constexpr (complex)
+      {
+        return T{static_cast<Part>(parts.real()),
+                 static_cast<Part>(parts.imag())};
+      }
       else { return static_cast<T>(parts.real()); }
     }
     else { return static_cast<T>(x); }
   }
 
   template<class C>
-  static SUNErrCode CheckCoefficients(N_Vector v, const char* op, const C* a, int n)
+  static SUNErrCode CheckCoefficients(N_Vector v, const char* op, const C* a,
+                                      int n, bool& projected)
   {
     if (!a) { return SUN_ERR_ARG_CORRUPT; }
-    if constexpr (std::is_same_v<C, SUNComplexCoefficient>)
+    if constexpr (std::is_same_v<C, SUNComplexCoefficient> ||
+                  std::is_same_v<C, suncomplextype>)
     {
       if (IsComplex(v)) { return SUN_SUCCESS; }
       for (int i = 0; i < n; ++i)
       {
         if (CoefficientParts(a[i]).imag() != 0)
         {
-          return Reject(v, op, "Real Serial storage requires real coefficients");
+          // Only the explicit complex API opts in to coefficient projection.
+          if constexpr (std::is_same_v<C, suncomplextype>)
+          {
+            projected = true;
+            break;
+          }
+          else
+          {
+            return Reject(v, op,
+                          "Real Serial storage requires real coefficients");
+          }
         }
       }
     }
@@ -397,18 +439,27 @@ struct SameFormatKernels : Base
   {
     const C coeffs[] = {a, b};
     if (!CanWrite(z, __func__, x, y)) { return SUN_ERR_ARG_INCOMPATIBLE; }
-    const auto err = CheckCoefficients(z, __func__, coeffs, 2);
-    if (err == SUN_SUCCESS) { LinearSum(Coefficient(a), x, Coefficient(b), y, z); }
-    return err;
+    bool projected = false;
+    const auto err = CheckCoefficients(z, __func__, coeffs, 2, projected);
+    if (err != SUN_SUCCESS) { return err; }
+    WarnProjection(projected, z, __func__);
+    LinearSum(Coefficient(a), x, Coefficient(b), y, z);
+    return SUN_SUCCESS;
+  }
+
+  static void Const(T c, N_Vector z)
+  {
+    Map(z, [=] { return c; });
   }
 
   template<class C>
   static SUNErrCode nvConst_Serial(C a, N_Vector z)
   {
-    const auto err = CheckCoefficients(z, __func__, &a, 1);
+    bool projected = false;
+    const auto err = CheckCoefficients(z, __func__, &a, 1, projected);
     if (err != SUN_SUCCESS) { return err; }
-    const T c = Coefficient(a);
-    Map(z, [=] { return c; });
+    WarnProjection(projected, z, __func__);
+    Const(Coefficient(a), z);
     return SUN_SUCCESS;
   }
 
@@ -424,14 +475,21 @@ struct SameFormatKernels : Base
     Map(z, [](T u, T v) { return u / v; }, x, y);
   }
 
+  static void Scale(T c, N_Vector x, N_Vector z)
+  {
+    Map(
+      z, [=](T value) { return c == T{1} ? value : c * value; }, x);
+  }
+
   template<class C>
   static SUNErrCode nvScale_Serial(C a, N_Vector x, N_Vector z)
   {
     if (!CanWrite(z, __func__, x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
-    const auto err = CheckCoefficients(z, __func__, &a, 1);
+    bool projected = false;
+    const auto err = CheckCoefficients(z, __func__, &a, 1, projected);
     if (err != SUN_SUCCESS) { return err; }
-    const T c = Coefficient(a);
-    Map(z, [=](T value) { return c == T{1} ? value : c * value; }, x);
+    WarnProjection(projected, z, __func__);
+    Scale(Coefficient(a), x, z);
     return SUN_SUCCESS;
   }
 
@@ -451,8 +509,10 @@ struct SameFormatKernels : Base
   static SUNErrCode nvAddConst_Serial(N_Vector x, C a, N_Vector z)
   {
     if (!CanWrite(z, __func__, x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
-    const auto err = CheckCoefficients(z, __func__, &a, 1);
+    bool projected = false;
+    const auto err = CheckCoefficients(z, __func__, &a, 1, projected);
     if (err != SUN_SUCCESS) { return err; }
+    WarnProjection(projected, z, __func__);
     const T c = Coefficient(a);
     Map(z, [=](T value) { return value + c; }, x);
     return SUN_SUCCESS;
@@ -475,21 +535,22 @@ struct SameFormatKernels : Base
     return std::real(Dot(x, y));
   }
 
-  static SUNErrCode nvDotProd_Serial(N_Vector x, N_Vector y, SerialScalar* result)
+  template<class R>
+  static SUNErrCode nvDotProd_Serial(N_Vector x, N_Vector y, R* result)
   {
     if (!result) { return SUN_ERR_ARG_CORRUPT; }
-#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
-    const T dot       = Dot(x, y);
-    __real__(*result) = std::real(dot);
-    __imag__(*result) = std::imag(dot);
-#else
-    if constexpr (complex)
+    if constexpr (std::is_same_v<R, suncomplextype> ||
+                  std::is_same_v<R, SUNComplexCoefficient>)
+    {
+      static_assert(sizeof(R) == ComplexABI::bytes);
+      ComplexABI::store(result, Dot(x, y));
+    }
+    else if constexpr (complex)
     {
       return Reject(x, __func__,
                     "Complex dot product requires a complex scalar result ABI");
     }
     else { *result = Dot(x, y); }
-#endif
     return SUN_SUCCESS;
   }
 
@@ -664,21 +725,26 @@ struct SameFormatKernels : Base
     {
       if (!CanWrite(z, __func__, x[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
     }
-    const auto err = CheckCoefficients(z, __func__, c, n);
-    if (err == SUN_SUCCESS) { LinearCombination(n, c, x, nullptr, 0, z); }
-    return err;
+    bool projected = false;
+    const auto err = CheckCoefficients(z, __func__, c, n, projected);
+    if (err != SUN_SUCCESS) { return err; }
+    WarnProjection(projected, z, __func__);
+    LinearCombination(n, c, x, nullptr, 0, z);
+    return SUN_SUCCESS;
   }
 
   template<class C>
   static SUNErrCode nvScaleAddMulti_Serial(int n, const C* a, N_Vector x,
                                             N_Vector* y, N_Vector* z)
   {
+    bool projected = false;
     for (int j = 0; j < n; ++j)
     {
       if (!CanWrite(z[j], __func__, x, y[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
-      const auto err = CheckCoefficients(z[j], __func__, a + j, 1);
+      const auto err = CheckCoefficients(z[j], __func__, a + j, 1, projected);
       if (err != SUN_SUCCESS) { return err; }
     }
+    WarnProjection(projected, x, __func__);
     for (int j = 0; j < n; ++j)
     {
       ForResult<void>([&](auto k)
@@ -689,19 +755,22 @@ struct SameFormatKernels : Base
     return SUN_SUCCESS;
   }
 
+  template<class R>
   static SUNErrCode nvDotProdMulti_Serial(int n, N_Vector x, N_Vector* y,
-                                          SerialScalar* result)
+                                          R* result)
   {
     if (!result) { return SUN_ERR_ARG_CORRUPT; }
-#if defined(SUNDIALS_SCALAR_TYPE_REAL)
-    for (int j = 0; j < n; ++j)
+    if constexpr (std::is_same_v<R, sunrealtype>)
     {
-      if (IsComplex(x) || IsComplex(y[j]))
+      for (int j = 0; j < n; ++j)
       {
-        return Reject(x, __func__, "Complex dot product requires a complex scalar result ABI");
+        if (IsComplex(x) || IsComplex(y[j]))
+        {
+          return Reject(x, __func__,
+                        "Complex dot product requires a complex scalar result ABI");
+        }
       }
     }
-#endif
     for (int j = 0; j < n; ++j)
     {
       // Multi-dot conjugates Y, as does the generic multi-dot fallback.
@@ -719,12 +788,14 @@ struct SameFormatKernels : Base
                                                    N_Vector* y, N_Vector* z)
   {
     const C coeffs[] = {a, b};
+    bool projected   = false;
     for (int j = 0; j < n; ++j)
     {
       if (!CanWrite(z[j], __func__, x[j], y[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
-      const auto err = CheckCoefficients(z[j], __func__, coeffs, 2);
+      const auto err = CheckCoefficients(z[j], __func__, coeffs, 2, projected);
       if (err != SUN_SUCCESS) { return err; }
     }
+    WarnProjection(projected, z[0], __func__);
     for (int j = 0; j < n; ++j)
     {
       ForResult<void>([&](auto k)
@@ -739,15 +810,17 @@ struct SameFormatKernels : Base
   static SUNErrCode nvScaleVectorArray_Serial(int n, const C* a,
                                               N_Vector* x, N_Vector* z)
   {
+    bool projected = false;
     for (int j = 0; j < n; ++j)
     {
       if (!CanWrite(z[j], __func__, x[j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
-      const auto err = CheckCoefficients(z[j], __func__, a + j, 1);
+      const auto err = CheckCoefficients(z[j], __func__, a + j, 1, projected);
       if (err != SUN_SUCCESS) { return err; }
     }
+    WarnProjection(projected, z[0], __func__);
     for (int j = 0; j < n; ++j)
     {
-      ForResult<void>([&](auto k) { k.nvScale_Serial(a[j], x[j], z[j]); },
+      ForResult<void>([&](auto k) { k.Scale(k.Coefficient(a[j]), x[j], z[j]); },
                       a[j], x[j], z[j]);
     }
     return SUN_SUCCESS;
@@ -756,14 +829,16 @@ struct SameFormatKernels : Base
   template<class C>
   static SUNErrCode nvConstVectorArray_Serial(int n, C a, N_Vector* z)
   {
+    bool projected = false;
     for (int j = 0; j < n; ++j)
     {
-      const auto err = CheckCoefficients(z[j], __func__, &a, 1);
+      const auto err = CheckCoefficients(z[j], __func__, &a, 1, projected);
       if (err != SUN_SUCCESS) { return err; }
     }
+    WarnProjection(projected, z[0], __func__);
     for (int j = 0; j < n; ++j)
     {
-      ForResult<void>([&](auto k) { k.nvConst_Serial(a, z[j]); }, a, z[j]);
+      ForResult<void>([&](auto k) { k.Const(k.Coefficient(a), z[j]); }, a, z[j]);
     }
     return SUN_SUCCESS;
   }
@@ -793,6 +868,7 @@ struct SameFormatKernels : Base
                                                       N_Vector* x, N_Vector** y,
                                                       N_Vector** z)
   {
+    bool projected = false;
     for (int k = 0; k < m; ++k)
     {
       for (int j = 0; j < n; ++j)
@@ -801,10 +877,12 @@ struct SameFormatKernels : Base
         {
           return SUN_ERR_ARG_INCOMPATIBLE;
         }
-        const auto err = CheckCoefficients(z[k][j], __func__, a + k, 1);
+        const auto err = CheckCoefficients(z[k][j], __func__, a + k, 1,
+                                           projected);
         if (err != SUN_SUCCESS) { return err; }
       }
     }
+    WarnProjection(projected, x[0], __func__);
     for (int k = 0; k < m; ++k)
     {
       for (int j = 0; j < n; ++j)
@@ -824,15 +902,17 @@ struct SameFormatKernels : Base
                                                           N_Vector** x,
                                                           N_Vector* z)
   {
+    bool projected = false;
     for (int j = 0; j < n; ++j)
     {
       for (int k = 0; k < m; ++k)
       {
         if (!CanWrite(z[j], __func__, x[k][j])) { return SUN_ERR_ARG_INCOMPATIBLE; }
       }
-      const auto err = CheckCoefficients(z[j], __func__, c, m);
+      const auto err = CheckCoefficients(z[j], __func__, c, m, projected);
       if (err != SUN_SUCCESS) { return err; }
     }
+    WarnProjection(projected, z[0], __func__);
     for (int j = 0; j < n; ++j)
     {
       if constexpr (Base::mixed)

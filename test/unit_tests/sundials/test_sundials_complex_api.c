@@ -141,6 +141,15 @@ static int test_rejection(N_Vector x, N_Vector y, N_Vector* z, SUNMatrix A,
   /* The generic getter rejects vectors tagged with a non-working format. */
   sunscalartype* tagged_data = N_VGetArrayPointer(tagged);
   CHECK(tagged_data);
+  /* Exercise the generic fallback, even when built-in complex slots exist. */
+  struct N_Vector_Ops_ xops = *x->ops, zops = *z[0]->ops;
+  x->ops->nvdotprodmulticomplex = NULL;
+  x->ops->nvdotprodmultilocalcomplex = NULL;
+  x->ops->nvscaleaddmultivectorarraycomplex = NULL;
+  z[0]->ops->nvscalecomplex = NULL;
+  z[0]->ops->nvlinearcombinationvectorarraycomplex = NULL;
+  tagged->ops->nvconstcomplex = NULL;
+  tagged->ops->nvdotprodcomplex = NULL;
   tagged->ops->nvgetprecision = complex_vector_precision;
   tagged_data[0]              = 5;
   suncomplextype c[]          = {SUN_CCONST(2.0, 3.0), SUN_CCONST(-4.0, 5.0)};
@@ -189,6 +198,8 @@ static int test_rejection(N_Vector x, N_Vector y, N_Vector* z, SUNMatrix A,
   CHECK(SUNMatScaleAddIComplex(c[0], B) == SUN_ERR_NOT_IMPLEMENTED);
   CHECK(SM_ELEMENT_D(B, 0, 0) == original);
   B->ops->getprecision = getprecision;
+  *x->ops = xops;
+  *z[0]->ops = zops;
   N_VDestroy(tagged);
   return 0;
 }

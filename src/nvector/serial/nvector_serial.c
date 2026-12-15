@@ -165,6 +165,27 @@ N_Vector N_VNewEmpty_Serial(sunindextype length, SUNContext sunctx)
   v->ops->nvconvert            = serialConvert;
   v->ops->nvgetarraypointerraw = nvGetArrayPointerRaw_Serial;
   v->ops->nvsetarraypointerraw = nvSetArrayPointerRaw_Serial;
+
+  /* Mixed calls may dispatch here even when the owner uses working storage.
+     Keep these guarded slots installed independently of the legacy toggles. */
+  v->ops->nvlinearsumcomplex            = nvLinearSumComplex_Serial;
+  v->ops->nvscalecomplex                = nvScaleComplex_Serial;
+  v->ops->nvconstcomplex                = nvConstComplex_Serial;
+  v->ops->nvaddconstcomplex             = nvAddConstComplex_Serial;
+  v->ops->nvdotprodcomplex              = nvDotProdComplex_Serial;
+  v->ops->nvdotprodlocalcomplex         = nvDotProdComplex_Serial;
+  v->ops->nvdotprodmulticomplex         = nvDotProdMultiComplex_Serial;
+  v->ops->nvdotprodmultilocalcomplex    = nvDotProdMultiComplex_Serial;
+  /* Serial has no separate allreduce operation. */
+  v->ops->nvlinearcombinationcomplex    = nvLinearCombinationComplex_Serial;
+  v->ops->nvscaleaddmulticomplex        = nvScaleAddMultiComplex_Serial;
+  v->ops->nvlinearsumvectorarraycomplex = nvLinearSumVectorArrayComplex_Serial;
+  v->ops->nvscalevectorarraycomplex     = nvScaleVectorArrayComplex_Serial;
+  v->ops->nvconstvectorarraycomplex     = nvConstVectorArrayComplex_Serial;
+  v->ops->nvscaleaddmultivectorarraycomplex =
+    nvScaleAddMultiVectorArrayComplex_Serial;
+  v->ops->nvlinearcombinationvectorarraycomplex =
+    nvLinearCombinationVectorArrayComplex_Serial;
 #endif
 
   /* standard vector operations */

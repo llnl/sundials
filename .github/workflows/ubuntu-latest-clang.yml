@@ -81,3 +81,16 @@ jobs:
         path: |
           ${{ github.workspace }}/build/Testing/
 
+    - name: Test mixed Serial formats with real default scalars
+      if: matrix.logging_level == 2
+      run: |
+        cmake -B build-serial-formats \
+          -D CMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
+          -D CMAKE_C_COMPILER=clang \
+          -D CMAKE_CXX_COMPILER=clang++ \
+          -D SUNDIALS_SCALAR_TYPE=REAL \
+          -D SUNDIALS_SERIAL_PRECISIONS=ESSENTIAL \
+          -D SUNDIALS_TEST_ENABLE_UNIT_TESTS=ON
+        cmake --build build-serial-formats --target test_nvector_serial_formats --parallel
+        ctest --test-dir build-serial-formats \
+          -R '^test_nvector_serial_formats$' --no-tests=error --output-on-failure
