@@ -191,7 +191,7 @@ static ARKodeSPRKTable arkodeSymplecticMcLachlan4(void)
   sprk_table->ahat[0] = SUN_RCONST(0.134496199277431089);
   sprk_table->ahat[1] = -SUN_RCONST(0.224819803079420806);
   sprk_table->ahat[2] = SUN_RCONST(0.756320000515668291);
-  sprk_table->ahat[3] = SUN_RCONST(0.33400360328632142);
+  sprk_table->ahat[3] = SUN_RCONST(0.334003603286321425);
   return sprk_table;
 }
 

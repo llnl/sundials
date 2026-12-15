@@ -36,11 +36,18 @@ set(ARKODE_unit_tests
     "ark_test_interp\;-100"
     "ark_test_interp\;-10000"
     "ark_test_interp\;-1000000"
+    "ark_test_lsrkstep_resize_domeig\;"
     "ark_test_lsrkstep_domeig_warmups\;"
     "ark_test_mass\;"
     "ark_test_reset\;"
     "ark_test_splittingstep_coefficients\;"
     "ark_test_tstop\;")
+
+# High-order truncation errors reach roundoff too early in single precision.
+if(NOT SUNDIALS_PRECISION MATCHES "SINGLE")
+  list(APPEND ARKODE_unit_tests "ark_test_sprkstep_timedep\;0"
+       "ark_test_sprkstep_timedep\;1")
+endif()
 
 # Add the build and install targets for each test
 foreach(test_tuple ${ARKODE_unit_tests})
