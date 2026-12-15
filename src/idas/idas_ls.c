@@ -636,46 +636,6 @@ int IDAGetJacNumSteps(void* ida_mem, long int* nst_J)
   return IDALS_SUCCESS;
 }
 
-/* IDAGetLinWorkSpace returns the length of workspace allocated
-   for the IDALS linear solver interface */
-int IDAGetLinWorkSpace(void* ida_mem, long int* lenrwLS, long int* leniwLS)
-{
-  IDAMem IDA_mem;
-  IDALsMem idals_mem;
-  sunindextype lrw1, liw1;
-  long int lrw, liw;
-  int retval;
-
-  /* access IDALsMem structure */
-  retval = idaLs_AccessLMem(ida_mem, __func__, &IDA_mem, &idals_mem);
-  if (retval != IDALS_SUCCESS) { return (retval); }
-
-  /* start with fixed sizes plus vector/matrix pointers */
-  *lenrwLS = 3;
-  *leniwLS = 34;
-
-  /* add N_Vector sizes */
-  if (IDA_mem->ida_tempv1->ops->nvspace)
-  {
-    N_VSpace(IDA_mem->ida_tempv1, &lrw1, &liw1);
-    *lenrwLS += 3 * lrw1;
-    *leniwLS += 3 * liw1;
-  }
-
-  /* add LS sizes */
-  if (idals_mem->LS->ops->space)
-  {
-    retval = SUNLinSolSpace(idals_mem->LS, &lrw, &liw);
-    if (retval == 0)
-    {
-      *lenrwLS += lrw;
-      *leniwLS += liw;
-    }
-  }
-
-  return (IDALS_SUCCESS);
-}
-
 /* IDAGetNumJacEvals returns the number of Jacobian evaluations */
 int IDAGetNumJacEvals(void* ida_mem, long int* njevals)
 {
@@ -1750,21 +1710,12 @@ int idaLsFree(IDAMem IDA_mem)
   idals_mem = (IDALsMem)IDA_mem->ida_lmem;
 
   /* Free N_Vector memory */
-  if (idals_mem->ytemp)
-  {
-    N_VDestroy(idals_mem->ytemp);
-    idals_mem->ytemp = NULL;
-  }
-  if (idals_mem->yptemp)
-  {
-    N_VDestroy(idals_mem->yptemp);
-    idals_mem->yptemp = NULL;
-  }
-  if (idals_mem->x)
-  {
-    N_VDestroy(idals_mem->x);
-    idals_mem->x = NULL;
-  }
+  N_VDestroy(idals_mem->ytemp);
+  idals_mem->ytemp = NULL;
+  N_VDestroy(idals_mem->yptemp);
+  idals_mem->yptemp = NULL;
+  N_VDestroy(idals_mem->x);
+  idals_mem->x = NULL;
 
   /* Nullify other N_Vector pointers */
   idals_mem->ycur  = NULL;
@@ -1779,6 +1730,7 @@ int idaLsFree(IDAMem IDA_mem)
 
   /* free IDALs interface structure */
   free(IDA_mem->ida_lmem);
+  IDA_mem->ida_lmem = NULL;
 
   return (IDALS_SUCCESS);
 }
@@ -1915,7 +1867,7 @@ int IDASetLinearSolverB(void* ida_mem, int which, SUNLinearSolver LS, SUNMatrix 
   retval   = IDASetLinearSolver(ida_memB, LS, A);
   if (retval != IDALS_SUCCESS)
   {
-    free(idalsB_mem);
+    idaLsFreeB(IDAB_mem);
     idalsB_mem = NULL;
   }
 
@@ -2635,6 +2587,7 @@ int idaLsFreeB(IDABMem IDAB_mem)
 
   /* free IDALsMemB interface structure */
   free(idalsB_mem);
+  IDAB_mem->ida_lmem = NULL;
 
   return (IDALS_SUCCESS);
 }
@@ -2644,51 +2597,29 @@ int idaLsFreeB(IDABMem IDAB_mem)
    If any are missing it returns IDALS_MEM_NULL, IDALS_NO_ADJ,
    IDAS_ILL_INPUT, or IDALS_LMEMB_NULL. */
 int idaLs_AccessLMemB(void* ida_mem, int which, const char* fname,
-                      IDAMem* IDA_mem, IDAadjMem* IDAADJ_mem, IDABMem* IDAB_mem,
-                      IDALsMemB* idalsB_mem)
+                      IDAMem* IDA_mem_out, IDAadjMem* IDAADJ_mem_out,
+                      IDABMem* IDAB_mem_out, IDALsMemB* idalsB_mem_out)
 {
-  /* access IDAMem structure */
-  if (ida_mem == NULL)
+  /* access integrator memory structures */
+  void* ida_memB_out = NULL;
+  int flag           = idaaGetMem(ida_mem, which, IDA_mem_out, IDAADJ_mem_out,
+                                  IDAB_mem_out, &ida_memB_out);
+  if (flag != IDA_SUCCESS)
   {
-    IDAProcessError(NULL, IDALS_MEM_NULL, __LINE__, fname, __FILE__,
-                    MSG_LS_IDAMEM_NULL);
-    return (IDALS_MEM_NULL);
-  }
-  *IDA_mem = (IDAMem)ida_mem;
-
-  /* access IDAadjMem structure */
-  if ((*IDA_mem)->ida_adjMallocDone == SUNFALSE)
-  {
-    IDAProcessError(*IDA_mem, IDALS_NO_ADJ, __LINE__, fname, __FILE__,
-                    MSG_LS_NO_ADJ);
-    return (IDALS_NO_ADJ);
-  }
-  *IDAADJ_mem = (*IDA_mem)->ida_adj_mem;
-
-  /* Check the value of which */
-  if (which >= (*IDAADJ_mem)->ia_nbckpbs)
-  {
-    IDAProcessError(*IDA_mem, IDALS_ILL_INPUT, __LINE__, fname, __FILE__,
-                    MSG_LS_BAD_WHICH);
-    return (IDALS_ILL_INPUT);
+    IDAProcessError(NULL, IDA_MEM_NULL, __LINE__, fname, __FILE__,
+                    MSGAM_NULL_IDAMEM);
+    return flag;
   }
 
-  /* Find the IDABMem entry in the linked list corresponding to which */
-  *IDAB_mem = (*IDAADJ_mem)->IDAB_mem;
-  while ((*IDAB_mem) != NULL)
+  /* access linear solver memory structure */
+  *idalsB_mem_out = NULL;
+  if ((*IDAB_mem_out)->ida_lmem == NULL)
   {
-    if (which == (*IDAB_mem)->ida_index) { break; }
-    *IDAB_mem = (*IDAB_mem)->ida_next;
-  }
-
-  /* access IDALsMemB structure */
-  if ((*IDAB_mem)->ida_lmem == NULL)
-  {
-    IDAProcessError(*IDA_mem, IDALS_LMEMB_NULL, __LINE__, __func__, __FILE__,
-                    MSG_LS_LMEMB_NULL);
+    IDAProcessError(*IDA_mem_out, IDALS_LMEMB_NULL, __LINE__, __func__,
+                    __FILE__, MSG_LS_LMEMB_NULL);
     return (IDALS_LMEMB_NULL);
   }
-  *idalsB_mem = (IDALsMemB)((*IDAB_mem)->ida_lmem);
+  *idalsB_mem_out = (IDALsMemB)((*IDAB_mem_out)->ida_lmem);
 
   return (IDALS_SUCCESS);
 }

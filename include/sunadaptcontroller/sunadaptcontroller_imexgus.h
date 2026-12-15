@@ -31,7 +31,7 @@ extern "C" {
  * ImEx Gustafsson implementation of SUNAdaptController
  * ---------------------------------------------------- */
 
-struct _SUNAdaptControllerContent_ImExGus
+struct SUNAdaptControllerContent_ImExGus_
 {
   sunrealtype k1i; /* internal controller parameters */
   sunrealtype k2i;
@@ -45,7 +45,7 @@ struct _SUNAdaptControllerContent_ImExGus
   sunbooleantype firststep; /* flag indicating first step */
 };
 
-typedef struct _SUNAdaptControllerContent_ImExGus* SUNAdaptControllerContent_ImExGus;
+typedef struct SUNAdaptControllerContent_ImExGus_* SUNAdaptControllerContent_ImExGus;
 
 /* ------------------
  * Exported Functions
@@ -58,36 +58,6 @@ SUNDIALS_EXPORT
 SUNErrCode SUNAdaptController_SetParams_ImExGus(SUNAdaptController C,
                                                 sunrealtype k1e, sunrealtype k2e,
                                                 sunrealtype k1i, sunrealtype k2i);
-
-SUNDIALS_EXPORT
-SUNAdaptController_Type SUNAdaptController_GetType_ImExGus(SUNAdaptController C);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_EstimateStep_ImExGus(SUNAdaptController C,
-                                                   sunrealtype h, int p,
-                                                   sunrealtype dsm,
-                                                   sunrealtype* hnew);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_Reset_ImExGus(SUNAdaptController C);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_SetDefaults_ImExGus(SUNAdaptController C);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_Write_ImExGus(SUNAdaptController C, FILE* fptr);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_SetErrorBias_ImExGus(SUNAdaptController C,
-                                                   sunrealtype bias);
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_UpdateH_ImExGus(SUNAdaptController C,
-                                              sunrealtype h, sunrealtype dsm);
-
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNAdaptController_Space_ImExGus(SUNAdaptController C,
-                                            long int* lenrw, long int* leniw);
 
 #ifdef __cplusplus
 }

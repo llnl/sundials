@@ -17,7 +17,7 @@
  * SUNDIALS Copyright End
  * -----------------------------------------------------------------
  * This is the header file for a generic linear solver package.
- * It defines the SUNLinearSolver structure (_generic_SUNLinearSolver)
+ * It defines the SUNLinearSolver structure (SUNLinearSolver_)
  * which contains the following fields:
  *   - an implementation-dependent 'content' field which contains
  *     any internal data required by the solver
@@ -34,8 +34,8 @@
  *   - enumeration constants for all SUNDIALS-defined linear solver
  *     types, as well as a generic type for user-supplied linear
  *     solver types,
- *   - type declarations for the _generic_SUNLinearSolver and
- *     _generic_SUNLinearSolver_Ops structures, as well as references
+ *   - type declarations for the SUNLinearSolver_ and
+ *     SUNLinearSolver_Ops_ structures, as well as references
  *     to pointers to such structures (SUNLinearSolver),
  *   - prototypes for the linear solver functions which operate
  *     on/by SUNLinearSolver objects, and
@@ -116,13 +116,13 @@ typedef enum SUNLinearSolver_ID SUNLinearSolver_ID;
  * ----------------------------------------------------------------- */
 
 /* Forward reference for pointer to SUNLinearSolver_Ops object */
-typedef _SUNDIALS_STRUCT_ _generic_SUNLinearSolver_Ops* SUNLinearSolver_Ops;
+typedef SUNDIALS_STRUCT SUNLinearSolver_Ops_* SUNLinearSolver_Ops;
 
 /* Forward reference for pointer to SUNLinearSolver object */
-typedef _SUNDIALS_STRUCT_ _generic_SUNLinearSolver* SUNLinearSolver;
+typedef SUNDIALS_STRUCT SUNLinearSolver_* SUNLinearSolver;
 
 /* Structure containing function pointers to linear solver operations */
-struct _generic_SUNLinearSolver_Ops
+struct SUNLinearSolver_Ops_
 {
   SUNLinearSolver_Type (*gettype)(SUNLinearSolver);
   SUNLinearSolver_ID (*getid)(SUNLinearSolver);
@@ -139,7 +139,6 @@ struct _generic_SUNLinearSolver_Ops
   int (*numiters)(SUNLinearSolver);
   sunrealtype (*resnorm)(SUNLinearSolver);
   sunindextype (*lastflag)(SUNLinearSolver);
-  SUNErrCode (*space)(SUNLinearSolver, long int*, long int*);
   N_Vector (*resid)(SUNLinearSolver);
   SUNErrCode (*free)(SUNLinearSolver);
 };
@@ -147,7 +146,7 @@ struct _generic_SUNLinearSolver_Ops
 /* A linear solver is a structure with an implementation-dependent
    'content' field, and a pointer to a structure of linear solver
    operations corresponding to that implementation. */
-struct _generic_SUNLinearSolver
+struct SUNLinearSolver_
 {
   void* content;
   void* python;
@@ -215,11 +214,6 @@ N_Vector SUNLinSolResid(SUNLinearSolver S); // nb::rv_policy::reference
               sunindextype happened to be smaller than an int.  */
 SUNDIALS_EXPORT
 sunindextype SUNLinSolLastFlag(SUNLinearSolver S);
-
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNLinSolSpace(SUNLinearSolver S, long int* lenrwLS,
-                          long int* leniwLS);
 
 SUNDIALS_EXPORT
 SUNErrCode SUNLinSolFree(SUNLinearSolver S);

@@ -38,7 +38,7 @@
 /* private functions */
 static double get_time(void);
 
-int print_time = 0;
+static int print_time = 0;
 
 #define PRINT_TIME(format, time) \
   if (print_time) printf(format, time)
@@ -127,37 +127,6 @@ int Test_SUNLinSolLastFlag(SUNLinearSolver S, int myid)
     printf("    PASSED test -- SUNLinSolLastFlag (%ld) \n", (long int)lastflag);
     PRINT_TIME("    SUNLinSolLastFlag Time: %22.15e \n \n",
                stop_time - start_time);
-  }
-
-  return (0);
-}
-
-/* ----------------------------------------------------------------------
- * Test_SUNLinSolSpace Test
- * --------------------------------------------------------------------*/
-int Test_SUNLinSolSpace(SUNLinearSolver S, int myid)
-{
-  int failure;
-  double start_time, stop_time;
-  long int lenrw, leniw;
-
-  /* call SUNLinSolSpace (failure based on output flag) */
-  start_time = get_time();
-  failure    = SUNLinSolSpace(S, &lenrw, &leniw);
-  sync_device();
-  stop_time = get_time();
-
-  if (failure)
-  {
-    printf(">>> FAILED test -- SUNLinSolSpace, Proc %d \n", myid);
-    PRINT_TIME("    SUNLinSolSpace Time: %22.15e \n \n", stop_time - start_time);
-    return (1);
-  }
-  else if (myid == 0)
-  {
-    printf("    PASSED test -- SUNLinSolSpace, lenrw = %li, leniw = %li\n",
-           lenrw, leniw);
-    PRINT_TIME("    SUNLinSolSpace Time: %22.15e \n \n", stop_time - start_time);
   }
 
   return (0);
@@ -523,11 +492,10 @@ int Test_SUNLinSolSolve(SUNLinearSolver S, SUNMatrix A, N_Vector x, N_Vector b,
  * ====================================================================*/
 
 #if defined(SUNDIALS_HAVE_POSIX_TIMERS)
-time_t base_time_tv_sec = 0; /* Base time; makes time values returned
-                                by get_time easier to read when
-                                printed since they will be zero
-                                based.
-                              */
+static time_t base_time_tv_sec = 0; /* Base time; makes time values returned
+                                       by get_time easier to read when
+                                       printed since they will be zero
+                                       based. */
 #endif
 
 void SetTiming(int onoff)

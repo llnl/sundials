@@ -343,7 +343,10 @@ int lsrkStep_ReInit_Commons(void* arkode_mem, ARKRhsFn rhs, sunrealtype t0,
   setup and allocations needed for the method and sets
   the call_fullrhs flag.
 
-  With other initialization types, this routine does nothing.
+  With RESIZE_INIT this routine reinitializes DEE and requests
+  a new dominant eigenvalue estimate.
+  
+  With RESET_INIT it does nothing.
   ---------------------------------------------------------------*/
 int lsrkStep_Init(ARKodeMem ark_mem, int init_type)
 {
@@ -354,28 +357,8 @@ int lsrkStep_Init(ARKodeMem ark_mem, int init_type)
   retval = lsrkStep_AccessStepMem(ark_mem, __func__, &step_mem);
   if (retval != ARK_SUCCESS) { return retval; }
 
-  /* immediately return if resize or reset */
-  if (init_type == RESIZE_INIT || init_type == RESET_INIT)
-  {
-    return ARK_SUCCESS;
-  }
-  /* enforce use of arkEwtSmallReal if using a fixed step size
-     and an internal error weight function */
-  if (ark_mem->fixedstep && !ark_mem->user_efun)
-  {
-    ark_mem->user_efun = SUNFALSE;
-    ark_mem->efun      = arkEwtSetSmallReal;
-    ark_mem->e_data    = ark_mem;
-  }
-
-  /* Check if user has provided dom_eig_fn or DEE */
-  if (!step_mem->is_SSP && step_mem->dom_eig_fn == NULL && step_mem->DEE == NULL)
-  {
-    arkProcessError(ark_mem, ARK_DOMEIG_FAIL, __LINE__, __func__, __FILE__,
-                    "STS methods require either a user provided dominant "
-                    "eigenvalue function or a SUNDomEigEstimator");
-    return ARK_DOMEIG_FAIL;
-  }
+  /* immediately return if reset */
+  if (init_type == RESET_INIT) { return ARK_SUCCESS; }
 
   /* Initialize the DEE */
   if (step_mem->DEE != NULL)
@@ -399,19 +382,42 @@ int lsrkStep_Init(ARKodeMem ark_mem, int init_type)
     }
   }
 
+  /* the spectrum changes with the new problem size, so force a new estimate;
+  otherwise it is the default behavior with FIRST_INIT */
+  step_mem->dom_eig_update     = SUNTRUE;
+  step_mem->dom_eig_is_current = SUNFALSE;
+
+  if (init_type == RESIZE_INIT) { return ARK_SUCCESS; }
+
+  /* enforce use of arkEwtSmallReal if using a fixed step size
+     and an internal error weight function */
+  if (ark_mem->fixedstep && !ark_mem->user_efun)
+  {
+    ark_mem->user_efun = SUNFALSE;
+    ark_mem->efun      = arkEwtSetSmallReal;
+    ark_mem->e_data    = ark_mem;
+  }
+
+  /* Check if user has provided dom_eig_fn or DEE */
+  if (!step_mem->is_SSP && step_mem->dom_eig_fn == NULL && step_mem->DEE == NULL)
+  {
+    arkProcessError(ark_mem, ARK_DOMEIG_FAIL, __LINE__, __func__, __FILE__,
+                    "STS methods require either a user provided dominant "
+                    "eigenvalue function or a SUNDomEigEstimator");
+    return ARK_DOMEIG_FAIL;
+  }
+
   /* Allocate reusable arrays for fused vector interface */
   if (step_mem->cvals == NULL)
   {
     step_mem->cvals = (sunrealtype*)calloc(step_mem->nfusedopvecs,
                                            sizeof(sunrealtype));
     if (step_mem->cvals == NULL) { return ARK_MEM_FAIL; }
-    ark_mem->lrw += step_mem->nfusedopvecs;
   }
   if (step_mem->Xvecs == NULL)
   {
     step_mem->Xvecs = (N_Vector*)calloc(step_mem->nfusedopvecs, sizeof(N_Vector));
     if (step_mem->Xvecs == NULL) { return ARK_MEM_FAIL; }
-    ark_mem->liw += step_mem->nfusedopvecs; /* pointers */
   }
 
   /* While LSRKStep does not currently call the full RHS function directly (later
@@ -2692,18 +2698,10 @@ void lsrkStep_Free(ARKodeMem ark_mem)
     step_mem = (ARKodeLSRKStepMem)ark_mem->step_mem;
 
     /* free the reusable arrays for fused vector interface */
-    if (step_mem->cvals != NULL)
-    {
-      free(step_mem->cvals);
-      step_mem->cvals = NULL;
-      ark_mem->lrw -= step_mem->nfusedopvecs;
-    }
-    if (step_mem->Xvecs != NULL)
-    {
-      free(step_mem->Xvecs);
-      step_mem->Xvecs = NULL;
-      ark_mem->liw -= step_mem->nfusedopvecs;
-    }
+    free(step_mem->cvals);
+    step_mem->cvals = NULL;
+    free(step_mem->Xvecs);
+    step_mem->Xvecs = NULL;
 
     /* free the time stepper module itself */
     free(ark_mem->step_mem);
@@ -3429,29 +3427,28 @@ int lsrkStep_SetInnerForcing(ARKodeMem ark_mem, sunrealtype tshift,
     step_mem->user_data_wrap = (void*)ark_mem;
 
     /* verify that cvals and Xvecs are long enough to accommodate forcing */
-    if (step_mem->nfusedopvecs < (nvecs + 1))
+    if ((step_mem->cvals == NULL) || (step_mem->Xvecs == NULL) ||
+        (step_mem->nfusedopvecs < (nvecs + 1)))
     {
       /* free current work space */
-      if (step_mem->cvals != NULL)
+      free(step_mem->cvals);
+      step_mem->cvals = NULL;
+      free(step_mem->Xvecs);
+      step_mem->Xvecs        = NULL;
+      step_mem->nfusedopvecs = 0;
+
+      /* allocate reusable arrays for fused vector operations */
+      int nfusedopvecs = nvecs + 1;
+      step_mem->cvals = (sunrealtype*)calloc(nfusedopvecs, sizeof(sunrealtype));
+      if (step_mem->cvals == NULL) { return (ARK_MEM_FAIL); }
+      step_mem->Xvecs = (N_Vector*)calloc(nfusedopvecs, sizeof(N_Vector));
+      if (step_mem->Xvecs == NULL)
       {
         free(step_mem->cvals);
         step_mem->cvals = NULL;
+        return (ARK_MEM_FAIL);
       }
-      if (step_mem->Xvecs != NULL)
-      {
-        free(step_mem->Xvecs);
-        step_mem->Xvecs = NULL;
-      }
-
-      /* allocate reusable arrays for fused vector operations */
-      step_mem->nfusedopvecs = nvecs + 1;
-
-      step_mem->cvals = (sunrealtype*)calloc(step_mem->nfusedopvecs,
-                                             sizeof(sunrealtype));
-      if (step_mem->cvals == NULL) { return (ARK_MEM_FAIL); }
-      step_mem->Xvecs = (N_Vector*)calloc(step_mem->nfusedopvecs,
-                                          sizeof(N_Vector));
-      if (step_mem->Xvecs == NULL) { return (ARK_MEM_FAIL); }
+      step_mem->nfusedopvecs = nfusedopvecs;
     }
   }
   else
