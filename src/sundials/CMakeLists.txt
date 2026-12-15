@@ -60,6 +60,7 @@ set(sundials_HEADERS
     sundials_nvector.h
     sundials_nvector.hpp
     sundials_precision.h
+    sundials_precision.hpp
     sundials_profiler.h
     sundials_profiler.hpp
     sundials_stepper.h
@@ -153,7 +154,13 @@ sundials_add_library(
   VERSION ${sundialslib_VERSION}
   SOVERSION ${sundialslib_SOVERSION})
 
-# Install private headers
+# Install precision helpers and private headers
+install(
+  FILES
+    ${SUNDIALS_SOURCE_DIR}/include/sundials/precision/sundials_format_dispatch.hpp
+    ${SUNDIALS_SOURCE_DIR}/include/sundials/precision/sundials_low_precision.hpp
+  DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/sundials/precision")
+
 install(
   FILES ${SUNDIALS_SOURCE_DIR}/include/sundials/priv/sundials_context_impl.h
         ${SUNDIALS_SOURCE_DIR}/include/sundials/priv/sundials_errors_impl.h
