@@ -32,6 +32,7 @@
 #include <sunmatrix/sunmatrix_band.h>
 
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 #define ZERO SUN_RCONST(0.0)
 #define ONE  SUN_RCONST(1.0)
@@ -402,6 +403,11 @@ SUNErrCode SUNMatMatvec_Band(SUNMatrix A, N_Vector x, N_Vector y)
   sunindextype i, j, is, ie;
   sunscalartype *col_j, *xd, *yd;
 
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A) &&
+                     sunVectorHasWorkingStorage(x) &&
+                     sunVectorHasWorkingStorage(y),
+                   "Matvec requires working matrix and vector storage",
+                   SUN_ERR_ARG_INCOMPATIBLE);
   SUNCheck(compatibleMatrixAndVectors(A, x, y), SUN_ERR_ARG_DIMSMISMATCH);
 
   /* access vector data (return if failure) */
@@ -431,6 +437,11 @@ SUNErrCode SUNMatHermitianTransposeVec_Band(SUNMatrix A, N_Vector x, N_Vector y)
   sunindextype i, j, is, ie;
   sunscalartype *col_j, *xd, *yd;
 
+  SUNRequireFormat(sunMatrixHasWorkingStorage(A) &&
+                     sunVectorHasWorkingStorage(x) &&
+                     sunVectorHasWorkingStorage(y),
+                   "Matvec requires working matrix and vector storage",
+                   SUN_ERR_ARG_INCOMPATIBLE);
   SUNCheck(compatibleMatrixAndVectors(A, y, x), SUN_ERR_ARG_DIMSMISMATCH);
 
   /* access vector data (return if failure) */

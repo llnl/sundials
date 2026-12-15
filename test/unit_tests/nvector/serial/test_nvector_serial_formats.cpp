@@ -12,14 +12,18 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <memory>
 #include <string_view>
 #include <type_traits>
 
 #include <nvector/nvector_serial.h>
 #include <sundials/sundials_nvector.hpp>
+
+#include "../../sundials/precision/sundials_precision_reference.hpp"
 
 #define CHECK(condition)                                                   \
   do {                                                                     \
@@ -33,27 +37,270 @@
 
 using Vector = std::unique_ptr<N_Vector_, decltype(&N_VDestroy)>;
 
-template<class T>
-bool test_mixed(SUNContext ctx, N_Vector tagged, const std::array<T, 2>& data)
+template<class T, std::size_t N>
+Vector borrow(SUNContext ctx, SUNPrecision precision, T (&data)[N])
 {
-  if (N_VGetPrecision(tagged) == SUN_PRECISION_WORKING) { return true; }
+  return Vector(N_VMakeWithPrecision_Serial(N, precision, data, ctx), N_VDestroy);
+}
 
-  sunscalartype work_data[] = {1, 2};
-  Vector working(N_VMake_Serial(2, work_data, ctx), N_VDestroy);
-  CHECK(working);
-  const auto before = data;
+bool near(sunrealtype actual, long double expected)
+{
+  return std::abs(actual - expected) <=
+         4 * std::numeric_limits<sunrealtype>::epsilon() * std::abs(expected);
+}
 
-  N_VLinearSum(2, working.get(), 1, tagged, tagged);
+bool test_mixed_batch(SUNContext ctx, sunbooleantype enabled)
+{
+  float a[]    = {2, -4}, b[2]{}, c[2]{};
+  double d[]   = {8, 2}, e[2]{}, f[2]{};
+  auto narrow  = borrow(ctx, SUN_PRECISION_SINGLE, a);
+  auto wide    = borrow(ctx, SUN_PRECISION_DOUBLE, d);
+  auto z1      = borrow(ctx, SUN_PRECISION_SINGLE, b);
+  auto z2      = borrow(ctx, SUN_PRECISION_DOUBLE, e);
+  auto z3      = borrow(ctx, SUN_PRECISION_SINGLE, c);
+  auto z4      = borrow(ctx, SUN_PRECISION_DOUBLE, f);
+  const auto x = narrow.get(), y = wide.get();
+  for (auto v : {x, y, z1.get(), z2.get(), z3.get(), z4.get()})
+  {
+    CHECK(v && N_VEnableFusedOps_Serial(v, enabled) == SUN_SUCCESS);
+  }
+
+  // The first pair is homogeneous; the second mixes widths.
+  N_Vector X[] = {y, y}, Y[] = {y, x}, Z[] = {z2.get(), z1.get()};
+  sunscalartype coeff[] = {2, -1}, dots[2]{};
+  sunrealtype norms[2]{};
+  CHECK(N_VLinearCombination(2, coeff, Y, Z[1]) == SUN_SUCCESS);
+  CHECK(b[0] == 14 && b[1] == 8);
+  CHECK(N_VScaleAddMulti(2, coeff, y, Y, Z) == SUN_SUCCESS);
+  CHECK(e[0] == 24 && e[1] == 6 && b[0] == -6 && b[1] == -6);
+  CHECK(N_VDotProdMulti(2, y, Y, dots) == SUN_SUCCESS);
+  CHECK(dots[0] == sunscalartype(68) && dots[1] == sunscalartype(8));
+  dots[0] = dots[1] = 0;
+  CHECK(N_VDotProdMultiLocal(2, y, Y, dots) == SUN_SUCCESS);
+  CHECK(dots[0] == sunscalartype(68) && dots[1] == sunscalartype(8));
+
+  CHECK(N_VLinearSumVectorArray(2, 2, X, -1, Y, Z) == SUN_SUCCESS);
+  CHECK(e[0] == 8 && e[1] == 2 && b[0] == 14 && b[1] == 8);
+  CHECK(N_VScaleVectorArray(2, coeff, X, Z) == SUN_SUCCESS);
+  CHECK(e[0] == 16 && e[1] == 4 && b[0] == -8 && b[1] == -2);
+  CHECK(N_VConstVectorArray(2, 3, Z) == SUN_SUCCESS);
+  CHECK(e[0] == 3 && e[1] == 3 && b[0] == 3 && b[1] == 3);
+  CHECK(N_VWrmsNormVectorArray(2, X, Y, norms) == SUN_SUCCESS);
+  CHECK(near(norms[0], std::sqrt(2056.0L)) && near(norms[1], std::sqrt(160.0L)));
+  CHECK(N_VWrmsNormMaskVectorArray(2, X, Y, x, norms) == SUN_SUCCESS);
+  CHECK(near(norms[0], std::sqrt(2048.0L)) && near(norms[1], std::sqrt(128.0L)));
+
+  N_Vector second[] = {x, y}, outputs[] = {z4.get(), z3.get()};
+  N_Vector* inputs2d[]  = {Y, second};
+  N_Vector* outputs2d[] = {Z, outputs};
+  CHECK(N_VScaleAddMultiVectorArray(2, 2, coeff, X, inputs2d, outputs2d) ==
+        SUN_SUCCESS);
+  CHECK(e[0] == 24 && e[1] == 6 && b[0] == 18 && b[1] == 0);
+  CHECK(f[0] == -6 && f[1] == -6 && c[0] == 0 && c[1] == 0);
+  CHECK(N_VLinearCombinationVectorArray(2, 2, coeff, inputs2d, Z) == SUN_SUCCESS);
+  CHECK(e[0] == 14 && e[1] == 8 && b[0] == -4 && b[1] == -10);
+
+  // In-place combination with the first operand as the output.
+  N_Vector alias[] = {x, y};
+  CHECK(N_VLinearCombination(2, coeff, alias, x) == SUN_SUCCESS);
+  CHECK(a[0] == -4 && a[1] == -10 && d[0] == 8 && d[1] == 2);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+  return true;
+}
+
+bool test_mixed_widths(SUNContext ctx)
+{
+  namespace ref = sundials::precision_test;
+  float a[]     = {2, -4}, out[2]{};
+  double b[]    = {8, 2};
+  auto narrow   = borrow(ctx, SUN_PRECISION_SINGLE, a);
+  if (!narrow)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto wide = borrow(ctx, SUN_PRECISION_DOUBLE, b);
+  if (!wide)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto dest = borrow(ctx, SUN_PRECISION_SINGLE, out);
+  CHECK(dest);
+  const auto x = narrow.get(), y = wide.get(), z = dest.get();
+  const auto matches = [&](float first, float second)
+  { return out[0] == first && out[1] == second; };
+
+  N_VLinearSum(2, x, 1, y, z);
+  CHECK(matches(12, -6));
+  N_VProd(x, y, z);
+  CHECK(matches(16, -8));
+  N_VDiv(x, y, z);
+  CHECK(matches(0.25f, -2));
+  N_VScale(-2, y, z);
+  CHECK(matches(-16, -4));
+  N_VAbs(y, z);
+  CHECK(matches(8, 2));
+  N_VInv(y, z);
+  CHECK(matches(0.125f, 0.5f));
+  N_VAddConst(y, 1, z);
+  CHECK(matches(9, 3));
+  N_VCompare(3, y, z);
+  CHECK(matches(1, 0));
+  CHECK(N_VInvTest(y, z) && matches(0.125f, 0.5f));
+  CHECK(N_VInvTestLocal(y, z) && matches(0.125f, 0.5f));
+  b[0] = 2;
+  CHECK(!N_VConstrMask(y, x, z) && matches(0, 1));
+  CHECK(!N_VConstrMaskLocal(y, x, z) && matches(0, 1));
+  b[0] = 8;
+  CHECK(N_VMinQuotient(x, y) == -2 && N_VMinQuotientLocal(x, y) == -2);
+  CHECK(N_VMaxNorm(y) == 8 && N_VMaxNormLocal(y) == 8);
+  CHECK(N_VL1Norm(x) == 6 && N_VL1NormLocal(x) == 6);
+  CHECK(N_VMin(x) == -4 && N_VMinLocal(x) == -4);
+  CHECK(near(N_VWrmsNorm(x, y), std::sqrt(160.0L)));
+  CHECK(near(N_VWrmsNormMask(x, y, x), std::sqrt(128.0L)));
+  CHECK(near(N_VWL2Norm(x, y), std::sqrt(320.0L)));
+  CHECK(N_VWSqrSumLocal(x, y) == 320 && N_VWSqrSumMaskLocal(x, y, x) == 256);
+  sunrealtype dot = 0;
+  CHECK(N_VDotProdReal(x, y, &dot) == SUN_SUCCESS && dot == 8);
+  dot = 0;
+  CHECK(N_VDotProdLocalReal(x, y, &dot) == SUN_SUCCESS && dot == 8);
+  sunscalartype scalar{};
+  CHECK(N_VDotProd(x, y, &scalar) == SUN_SUCCESS && scalar == sunscalartype(8));
+  scalar = 0;
+  CHECK(N_VDotProdLocal(x, y, &scalar) == SUN_SUCCESS &&
+        scalar == sunscalartype(8));
+
+  const auto& single = *SUNPrecision_GetDescriptor(ctx, SUN_PRECISION_SINGLE);
+  const auto& dbl    = *SUNPrecision_GetDescriptor(ctx, SUN_PRECISION_DOUBLE);
+  // The residual survives wider compute even though the destination is single.
+  a[0] = -1;
+  b[0] = 1 + 0x1p-30;
+  N_VLinearSum(1, x, 1, y, z);
+  CHECK(ref::within(out[0], 0x1p-30,
+                    ref::elementwise_bound(0x1p-30, 2 + 0x1p-30, single, dbl, 3)));
+
+  // Just above the single rounding midpoint: loading in single too early
+  // (before adding the residual) or storing a truncated result is observable.
+  a[0] = 0x1p-30f;
+  b[0] = 1 + 0x1p-24;
+  N_VLinearSum(1, x, 1, y, z);
+  const double expected = 1 + 0x1p-24 + 0x1p-30;
+  CHECK(ref::within(out[0], expected, ref::conversion_bound(expected, single)));
+  CHECK(out[0] == std::nextafter(1.0f, 2.0f));
+
+  // Fusing the three terms avoids rounding the partial sum to the output width.
+  CHECK(N_VEnableFusedOps_Serial(z, SUNTRUE) == SUN_SUCCESS);
+  N_Vector terms[]      = {y, x, y};
+  sunscalartype coeff[] = {1, 1, -1};
+  CHECK(N_VLinearCombination(3, coeff, terms, z) == SUN_SUCCESS);
+  const auto bound = ref::elementwise_bound(0x1p-30, 2 * expected, single, dbl,
+                                            5);
+  CHECK(ref::within(out[0], 0x1p-30, bound));
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+  return test_mixed_batch(ctx, SUNTRUE) && test_mixed_batch(ctx, SUNFALSE);
+}
+
+bool test_working_reduction(SUNContext ctx)
+{
+  if constexpr (std::numeric_limits<sunrealtype>::digits <=
+                std::numeric_limits<float>::digits)
+  {
+    return true;
+  }
+  float terms[] = {0x1p24f, 1, -0x1p24f}, ones[] = {1, 1, 1};
+  auto x = borrow(ctx, SUN_PRECISION_SINGLE, terms);
+  if (!x)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto y = borrow(ctx, SUN_PRECISION_SINGLE, ones);
+  CHECK(y);
+  namespace ref    = sundials::precision_test;
+  const auto& work = *SUNPrecision_GetDescriptor(ctx, SUN_PRECISION_WORKING);
+  const auto bound = ref::reduction_bound(1.0, 0x1p25 + 1, work, 3);
+  sunrealtype dot  = 0;
+  CHECK(N_VDotProdReal(x.get(), y.get(), &dot) == SUN_SUCCESS);
+  CHECK(ref::within(static_cast<double>(dot), 1.0, bound));
+  return true;
+}
+
+bool test_mixed_domains(SUNContext ctx)
+{
+  float a[] = {2, -4}, b[] = {17, 19};
+  suncomplexfloat c[] = {{3, 4}, {1, -2}}, d[2]{};
+  auto real           = borrow(ctx, SUN_PRECISION_SINGLE, a);
+  if (!real)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto complex = borrow(ctx, SUN_PRECISION_COMPLEX_SINGLE, c);
+  if (!complex)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto real_dest    = borrow(ctx, SUN_PRECISION_SINGLE, b);
+  auto complex_dest = borrow(ctx, SUN_PRECISION_COMPLEX_SINGLE, d);
+  CHECK(real_dest && complex_dest);
+  const auto x = real.get(), y = complex.get();
+  const auto r = real_dest.get(), z = complex_dest.get();
+  N_VLinearSum(2, x, 1, y, z);
+  CHECK(d[0] == suncomplexfloat(7, 4) && d[1] == suncomplexfloat(-7, -2));
+  N_VLinearSum(2, x, 1, y, r);
   CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
-  CHECK(data == before);
+  CHECK(b[0] == 17 && b[1] == 19);
+  sunrealtype dot = 0;
+  CHECK(N_VDotProdReal(x, y, &dot) == SUN_SUCCESS && dot == 2);
 
-  // The second operand is incompatible; neither reduction result may change.
-  N_Vector operands[]  = {working.get(), tagged};
-  sunscalartype dots[] = {17, 19};
-  CHECK(N_VDotProdMultiLocal(2, working.get(), operands, dots) ==
+  sunscalartype coeff[] = {2, 1};
+  N_Vector operands[] = {x, y}, outputs[] = {r, z};
+  for (auto enabled : {SUNFALSE, SUNTRUE})
+  {
+    CHECK(N_VEnableFusedOps_Serial(x, enabled) == SUN_SUCCESS);
+    CHECK(N_VScaleAddMulti(2, coeff, x, operands, outputs) == SUN_SUCCESS);
+    CHECK(b[0] == 6 && b[1] == -12);
+    CHECK(d[0] == suncomplexfloat(5, 4) && d[1] == suncomplexfloat(-3, -2));
+  }
+
+  b[0] = 17;
+  b[1] = 19;
+  N_VConst(9, z);
+  // The first result is valid; the later destination cannot hold complex data.
+  std::swap(outputs[0], outputs[1]);
+  CHECK(N_VScaleAddMulti(2, coeff, x, operands, outputs) ==
         SUN_ERR_ARG_INCOMPATIBLE);
-  CHECK(dots[0] == sunscalartype(17) && dots[1] == sunscalartype(19));
+  CHECK(d[0] == suncomplexfloat(9) && d[1] == suncomplexfloat(9));
+  CHECK(b[0] == 17 && b[1] == 19);
   (void)SUNContext_GetLastError(ctx);
+
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  sunscalartype scalar{};
+  CHECK(N_VDotProd(x, y, &scalar) == SUN_SUCCESS &&
+        scalar == sunscalartype(2, 16));
+  scalar = 0;
+  CHECK(N_VDotProdLocal(y, x, &scalar) == SUN_SUCCESS &&
+        scalar == sunscalartype(2, -16));
+  for (auto enabled : {SUNTRUE, SUNFALSE})
+  {
+    CHECK(N_VEnableFusedOps_Serial(x, enabled) == SUN_SUCCESS);
+    sunscalartype dots[2]{};
+    CHECK(N_VDotProdMulti(2, x, operands, dots) == SUN_SUCCESS);
+    CHECK(dots[0] == sunscalartype(20) && dots[1] == sunscalartype(2, -16));
+    dots[0] = dots[1] = 0;
+    CHECK(N_VDotProdMultiLocal(2, x, operands, dots) == SUN_SUCCESS);
+    CHECK(dots[0] == sunscalartype(20) && dots[1] == sunscalartype(2, -16));
+  }
+#else
+  // A real result ABI cannot represent the later Hermitian product.
+  sunscalartype dots[] = {17, 19};
+  CHECK(N_VDotProdMultiLocal(2, x, operands, dots) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(dots[0] == 17 && dots[1] == 19);
+  (void)SUNContext_GetLastError(ctx);
+#endif
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
   return true;
 }
 
@@ -129,6 +376,9 @@ bool test_format(SUNContext ctx, SUNPrecision precision, const char* name,
       std::fill_n(values, input.size(), T{});
       CHECK(N_VConvert(working.get(), clone.get()) == SUN_SUCCESS);
       CHECK(std::equal(input.begin(), input.end(), values));
+      N_VLinearSum(2, working.get(), -1, borrowed.get(), clone.get());
+      CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+      CHECK(std::equal(input.begin(), input.end(), values));
     }
   }
   sunindextype bytes = 0;
@@ -156,7 +406,6 @@ bool test_format(SUNContext ctx, SUNPrecision precision, const char* name,
     CHECK(dot == 29 && N_VMaxNorm(allocated.get()) == 5);
   }
 
-  CHECK(test_mixed(ctx, borrowed.get(), data));
   CHECK(data == input);
   return true;
 }
@@ -191,7 +440,9 @@ int main(int argc, char* argv[])
                 std::array{suncomplexfloat{3, 4}, suncomplexfloat{-2, 0}}) &&
     test_format(ctx, SUN_PRECISION_COMPLEX_DOUBLE, "COMPLEX_DOUBLE",
                 required("COMPLEX_DOUBLE", SUN_PRECISION_COMPLEX_DOUBLE),
-                std::array{suncomplexdouble{3, 4}, suncomplexdouble{-2, 0}});
+                std::array{suncomplexdouble{3, 4}, suncomplexdouble{-2, 0}}) &&
+    test_mixed_widths(ctx) && test_working_reduction(ctx) &&
+    test_mixed_domains(ctx);
   return SUNContext_Free(&ctx) == SUN_SUCCESS && passed ? EXIT_SUCCESS
                                                         : EXIT_FAILURE;
 }

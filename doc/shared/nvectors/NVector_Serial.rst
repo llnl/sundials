@@ -62,6 +62,22 @@ Fortran 2003 interface by prepending an ``F`` to the generic function name
 The module NVECTOR_SERIAL provides the following additional
 user-callable routines:
 
+.. c:function:: N_Vector N_VNewWithPrecision_Serial(sunindextype length, SUNPrecision precision, SUNContext sunctx)
+
+   Allocates a Serial vector in a compiled storage format. Select additional
+   single, double, complex single, and complex double formats with
+   ``SUNDIALS_SERIAL_PRECISIONS``. Unavailable formats return ``NULL`` and
+   report ``SUN_ERR_ARG_INCOMPATIBLE``. The existing constructor still creates
+   vectors at working precision.
+
+   In builds that enable additional formats, Serial arithmetic can combine
+   compatible vectors of different formats. Computation accounts for the
+   operands and destination; the result is rounded on store. Real values may
+   be promoted to complex. Operations writing a complex-valued result require
+   complex storage; explicitly real reductions and magnitudes are supported.
+   Legacy typed array access is restricted to the working format. A packed
+   buffer has no format header and requires a matching destination format.
+
 .. c:function:: N_Vector N_VNew_Serial(sunindextype vec_length, SUNContext sunctx)
 
    This function creates a serial ``N_Vector`` and allocates its data array

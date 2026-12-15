@@ -67,8 +67,9 @@ add_test(NAME test_sundials_precision_header
 add_executable(test_sundials_precision_api test_sundials_precision_api.c
                                            test_sundials_precision_api.cpp)
 target_link_libraries(
-  test_sundials_precision_api PRIVATE sundials_core sundials_nvecserial
-                                      sundials_sunmatrixdense)
+  test_sundials_precision_api
+  PRIVATE sundials_core sundials_nvecserial sundials_sunmatrixband
+          sundials_sunmatrixdense sundials_sunmatrixsparse)
 add_test(NAME test_sundials_precision_api COMMAND test_sundials_precision_api)
 
 add_executable(test_sundials_complex_api test_sundials_complex_api.c
