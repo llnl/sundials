@@ -44,7 +44,7 @@
 #include <sunlinsol/sunlinsol_dense.h> /* access to band SUNLinearSolver       */
 #include <sunmatrix/sunmatrix_dense.h> /* access to band SUNMatrix             */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1)
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1])
 
 #define ZERO SUN_RCONST(0.0)
 #define ONE  SUN_RCONST(1.0)

@@ -155,7 +155,7 @@
    IJ_Vptr(vv,i,j) returns a pointer to the location in vv corresponding to
    indices is = 0, jx = i, jy = j.    */
 
-#define IJ_Vptr(vv, i, j) (&NV_Ith_OMP(vv, i * NUM_SPECIES + j * NSMX))
+#define IJ_Vptr(data, i, j) ((data) + (i) * NUM_SPECIES + (j) * NSMX)
 
 /* Type : UserData
    contains preconditioner blocks, pivot arrays, and problem constants */
@@ -193,9 +193,9 @@ static void PrintHeader(int globalstrategy, int maxl, int maxlrst,
                         sunrealtype fnormtol, sunrealtype scsteptol);
 static void PrintOutput(N_Vector cc);
 static void PrintFinalStats(void* kmem);
-static void WebRate(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
-                    sunrealtype* ratesxy, void* user_data);
-static sunrealtype DotProd(sunindextype size, sunrealtype* x1, sunrealtype* x2);
+static void WebRate(sunrealtype xx, sunrealtype yy, sunscalartype* cxy,
+                    sunscalartype* ratesxy, void* user_data);
+static sunrealtype DotProd(sunindextype size, sunscalartype* x1, sunrealtype* x2);
 static int check_retval(void* retvalvalue, const char* funcname, int opt);
 
 /*
@@ -349,13 +349,17 @@ int main(int argc, char* argv[])
 
 static int func(N_Vector cc, N_Vector fval, void* user_data)
 {
-  sunrealtype xx, yy, delx, dely, *cxy, *rxy, *fxy, dcyli, dcyui, dcxli, dcxri;
+  sunrealtype xx, yy, delx, dely, dcyli, dcyui, dcxli, dcxri;
+  sunscalartype *cxy, *rxy, *fxy;
   sunindextype jx, jy, is, idyu, idyl, idxr, idxl;
   UserData data;
 
   data = (UserData)user_data;
   delx = data->dx;
   dely = data->dy;
+  sunscalartype* ccdata = N_VGetArrayPointer(cc);
+  sunscalartype* ratesdata = N_VGetArrayPointer(data->rates);
+  sunscalartype* fdata = N_VGetArrayPointer(fval);
 
   /* Loop over all mesh points, evaluating rate array at each point*/
   for (jy = 0; jy < MY; jy++)
@@ -374,9 +378,9 @@ static int func(N_Vector cc, N_Vector fval, void* user_data)
       idxl = (jx != 0) ? NUM_SPECIES : -NUM_SPECIES;
       idxr = (jx != MX - 1) ? NUM_SPECIES : -NUM_SPECIES;
 
-      cxy = IJ_Vptr(cc, jx, jy);
-      rxy = IJ_Vptr(data->rates, jx, jy);
-      fxy = IJ_Vptr(fval, jx, jy);
+      cxy = IJ_Vptr(ccdata, jx, jy);
+      rxy = IJ_Vptr(ratesdata, jx, jy);
+      fxy = IJ_Vptr(fdata, jx, jy);
 
       /* Get species interaction rate array at (xx,yy) */
       WebRate(xx, yy, cxy, rxy, user_data);
@@ -412,7 +416,8 @@ static int PrecSetupBD(N_Vector cc, N_Vector cscale, N_Vector fval,
                        N_Vector fscale, void* user_data)
 {
   sunrealtype r, r0, uround, sqruround, xx, yy, delx, dely, csave, fac;
-  sunrealtype *cxy, *scxy, **Pxy, *ratesxy, *Pxycol, perturb_rates[NUM_SPECIES];
+  sunscalartype *cxy, *scxy, *ratesxy, perturb_rates[NUM_SPECIES];
+  sunrealtype **Pxy, *Pxycol;
   sunindextype i, j, jx, jy, ret;
   UserData data;
 
@@ -421,6 +426,9 @@ static int PrecSetupBD(N_Vector cc, N_Vector cscale, N_Vector fval,
   data = (UserData)user_data;
   delx = data->dx;
   dely = data->dy;
+  sunscalartype* ccdata = N_VGetArrayPointer(cc);
+  sunscalartype* scdata = N_VGetArrayPointer(cscale);
+  sunscalartype* ratesdata = N_VGetArrayPointer(data->rates);
 
   uround    = data->uround;
   sqruround = data->sqruround;
@@ -437,9 +445,9 @@ static int PrecSetupBD(N_Vector cc, N_Vector cscale, N_Vector fval,
     {
       xx      = jx * delx;
       Pxy     = (data->P)[jx][jy];
-      cxy     = IJ_Vptr(cc, jx, jy);
-      scxy    = IJ_Vptr(cscale, jx, jy);
-      ratesxy = IJ_Vptr((data->rates), jx, jy);
+      cxy     = IJ_Vptr(ccdata, jx, jy);
+      scxy    = IJ_Vptr(scdata, jx, jy);
+      ratesxy = IJ_Vptr(ratesdata, jx, jy);
 
       /* Compute difference quotients of interaction rate fn. */
       for (j = 0; j < NUM_SPECIES; j++)
@@ -484,7 +492,9 @@ static int PrecSetupBD(N_Vector cc, N_Vector cscale, N_Vector fval,
 static int PrecSolveBD(N_Vector cc, N_Vector cscale, N_Vector fval,
                        N_Vector fscale, N_Vector vv, void* user_data)
 {
-  sunrealtype **Pxy, *vxy;
+  sunscalartype* vdata = N_VGetArrayPointer(vv);
+  sunrealtype** Pxy;
+  sunscalartype* vxy;
   sunindextype *piv, jx, jy;
   UserData data;
 
@@ -502,7 +512,7 @@ static int PrecSolveBD(N_Vector cc, N_Vector cscale, N_Vector fval,
          vxy is the address of the corresponding portion of the vector vv;
          Pxy is the address of the corresponding block of the matrix P;
          piv is the address of the corresponding block of the array pivot. */
-      vxy = IJ_Vptr(vv, jx, jy);
+      vxy = IJ_Vptr(vdata, jx, jy);
       Pxy = (data->P)[jx][jy];
       piv = (data->pivot)[jx][jy];
       SUNDlsMat_denseGETRS(Pxy, NUM_SPECIES, piv, vxy);
@@ -518,8 +528,8 @@ static int PrecSolveBD(N_Vector cc, N_Vector cscale, N_Vector fval,
  * Interaction rate function routine
  */
 
-static void WebRate(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
-                    sunrealtype* ratesxy, void* user_data)
+static void WebRate(sunrealtype xx, sunrealtype yy, sunscalartype* cxy,
+                    sunscalartype* ratesxy, void* user_data)
 {
   sunindextype i;
   sunrealtype fac;
@@ -545,10 +555,11 @@ static void WebRate(sunrealtype xx, sunrealtype yy, sunrealtype* cxy,
  * Dot product routine for sunrealtype arrays
  */
 
-static sunrealtype DotProd(sunindextype size, sunrealtype* x1, sunrealtype* x2)
+static sunrealtype DotProd(sunindextype size, sunscalartype* x1, sunrealtype* x2)
 {
   sunindextype i;
-  sunrealtype *xx1, *xx2, temp = ZERO;
+  sunscalartype* xx1;
+  sunrealtype *xx2, temp = ZERO;
 
   xx1 = x1;
   xx2 = x2;
@@ -679,8 +690,10 @@ static void FreeUserData(UserData data)
 
 static void SetInitialProfiles(N_Vector cc, N_Vector sc)
 {
+  sunscalartype* ccdata = N_VGetArrayPointer(cc);
+  sunscalartype* scdata = N_VGetArrayPointer(sc);
   int i, jx, jy;
-  sunrealtype *cloc, *sloc;
+  sunscalartype *cloc, *sloc;
   sunrealtype ctemp[NUM_SPECIES], stemp[NUM_SPECIES];
 
   /* Initialize arrays ctemp and stemp used in the loading process */
@@ -700,8 +713,8 @@ static void SetInitialProfiles(N_Vector cc, N_Vector sc)
   {
     for (jx = 0; jx < MX; jx++)
     {
-      cloc = IJ_Vptr(cc, jx, jy);
-      sloc = IJ_Vptr(sc, jx, jy);
+      cloc = IJ_Vptr(ccdata, jx, jy);
+      sloc = IJ_Vptr(scdata, jx, jy);
       for (i = 0; i < NUM_SPECIES; i++)
       {
         cloc[i] = ctemp[i];
@@ -756,12 +769,13 @@ static void PrintHeader(int globalstrategy, int maxl, int maxlrst,
 
 static void PrintOutput(N_Vector cc)
 {
+  sunscalartype* ccdata = N_VGetArrayPointer(cc);
   int is, jx, jy;
-  sunrealtype* ct;
+  sunscalartype* ct;
 
   jy = 0;
   jx = 0;
-  ct = IJ_Vptr(cc, jx, jy);
+  ct = IJ_Vptr(ccdata, jx, jy);
   printf("\nAt bottom left:");
 
   /* Print out lines with up to 6 values per line */
@@ -779,7 +793,7 @@ static void PrintOutput(N_Vector cc)
 
   jy = MY - 1;
   jx = MX - 1;
-  ct = IJ_Vptr(cc, jx, jy);
+  ct = IJ_Vptr(ccdata, jx, jy);
   printf("\n\nAt top right:");
 
   /* Print out lines with up to 6 values per line */

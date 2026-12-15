@@ -22,8 +22,8 @@
 #include <nvector/nvector_cuda.h>
 
 #include "sundials_cuda_kernels.cuh"
-using SUNExecPolicy  = SUNCudaExecPolicy;
-using NVectorContent = N_VectorContent_Cuda;
+using SUNExecPolicy = SUNCudaExecPolicy;
+constexpr auto N_VGetKernelExecPolicy_GPU = N_VGetKernelExecPolicy_Cuda;
 #ifdef SUNDIALS_DEBUG_CUDA_LASTERROR
 constexpr auto gpuDeviceSynchronize = cudaDeviceSynchronize;
 constexpr auto gpuGetLastError      = cudaGetLastError;
@@ -38,8 +38,8 @@ constexpr auto gpuAssert            = SUNDIALS_CUDA_Assert;
 #include <nvector/nvector_hip.h>
 
 #include "sundials_hip_kernels.hip.hpp"
-using SUNExecPolicy  = SUNHipExecPolicy;
-using NVectorContent = N_VectorContent_Hip;
+using SUNExecPolicy = SUNHipExecPolicy;
+constexpr auto N_VGetKernelExecPolicy_GPU = N_VGetKernelExecPolicy_Hip;
 #ifdef SUNDIALS_DEBUG_HIP_LASTERROR
 constexpr auto gpuDeviceSynchronize = hipDeviceSynchronize;
 constexpr auto gpuGetLastError      = hipGetLastError;
@@ -84,7 +84,7 @@ extern "C" int cvEwtSetSS_fused(const sunbooleantype atolMin0,
                                 N_Vector tempv, N_Vector weight)
 {
   const SUNExecPolicy* exec_policy =
-    ((NVectorContent)weight->content)->stream_exec_policy;
+    N_VGetKernelExecPolicy_GPU(weight);
   const sunindextype N = N_VGetLength(weight);
   size_t block         = exec_policy->blockSize(N);
   size_t grid          = exec_policy->gridSize(N);
@@ -134,7 +134,7 @@ extern "C" int cvEwtSetSV_fused(const sunbooleantype atolMin0,
                                 N_Vector tempv, N_Vector weight)
 {
   const SUNExecPolicy* exec_policy =
-    ((NVectorContent)weight->content)->stream_exec_policy;
+    N_VGetKernelExecPolicy_GPU(weight);
   const sunindextype N = N_VGetLength(weight);
   size_t block         = exec_policy->blockSize(N);
   size_t grid          = exec_policy->gridSize(N);
@@ -194,7 +194,7 @@ extern "C" int cvCheckConstraints_fused(const N_Vector c, const N_Vector ewt,
                                         N_Vector tempv, N_Vector save)
 {
   const SUNExecPolicy* exec_policy =
-    ((NVectorContent)c->content)->stream_exec_policy;
+    N_VGetKernelExecPolicy_GPU(c);
   const sunindextype N = N_VGetLength(c);
   size_t block         = exec_policy->blockSize(N);
   size_t grid          = exec_policy->gridSize(N);
@@ -241,7 +241,7 @@ extern "C" int cvNlsResid_fused(const sunrealtype rl1, const sunrealtype ngamma,
                                 const N_Vector ftemp, N_Vector res)
 {
   const SUNExecPolicy* exec_policy =
-    ((NVectorContent)res->content)->stream_exec_policy;
+    N_VGetKernelExecPolicy_GPU(res);
   const sunindextype N = N_VGetLength(res);
   size_t block         = exec_policy->blockSize(N);
   size_t grid          = exec_policy->gridSize(N);
@@ -288,7 +288,7 @@ extern "C" int cvDiagSetup_formY(const sunrealtype h, const sunrealtype r,
                                  const N_Vector ypred, N_Vector ftemp, N_Vector y)
 {
   const SUNExecPolicy* exec_policy =
-    ((NVectorContent)y->content)->stream_exec_policy;
+    N_VGetKernelExecPolicy_GPU(y);
   const sunindextype N = N_VGetLength(y);
   size_t block         = exec_policy->blockSize(N);
   size_t grid          = exec_policy->gridSize(N);
@@ -355,7 +355,7 @@ extern "C" int cvDiagSetup_buildM(const sunrealtype fract,
                                   N_Vector bitcomp, N_Vector y, N_Vector M)
 {
   const SUNExecPolicy* exec_policy =
-    ((NVectorContent)M->content)->stream_exec_policy;
+    N_VGetKernelExecPolicy_GPU(M);
   const sunindextype N = N_VGetLength(M);
   size_t block         = exec_policy->blockSize(N);
   size_t grid          = exec_policy->gridSize(N);
@@ -402,7 +402,7 @@ __global__ void cvDiagSolve_updateM_kernel(const sunindextype length,
 extern "C" int cvDiagSolve_updateM(const sunrealtype r, N_Vector M)
 {
   const SUNExecPolicy* exec_policy =
-    ((NVectorContent)M->content)->stream_exec_policy;
+    N_VGetKernelExecPolicy_GPU(M);
   const sunindextype N = N_VGetLength(M);
   size_t block         = exec_policy->blockSize(N);
   size_t grid          = exec_policy->gridSize(N);

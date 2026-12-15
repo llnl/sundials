@@ -401,12 +401,14 @@ int J_reaction(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   UserData* udata = (UserData*)user_data;
 
   // Access data array
-  sunrealtype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   if (check_ptr(ydata, "N_VGetArrayPointer")) { return 1; }
 
   sunrealtype u, v, w;
 
   SUNMatZero(J);
+  sunscalartype** cols = SUNBandMatrix_Cols(J);
+  sunindextype smu = SUNBandMatrix_StoredUpperBandwidth(J);
   for (sunindextype i = 1; i < udata->nx - 1; i++)
   {
     u = ydata[UIDX(i)];
@@ -414,18 +416,18 @@ int J_reaction(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
     w = ydata[WIDX(i)];
 
     // all vars wrt u
-    SM_ELEMENT_B(J, UIDX(i), UIDX(i)) = -(w + ONE) + TWO * u * v;
-    SM_ELEMENT_B(J, VIDX(i), UIDX(i)) = w - TWO * u * v;
-    SM_ELEMENT_B(J, WIDX(i), UIDX(i)) = -w;
+    cols[UIDX(i)][smu] = -(w + ONE) + TWO * u * v;
+    cols[UIDX(i)][smu + 1] = w - TWO * u * v;
+    cols[UIDX(i)][smu + 2] = -w;
 
     // all vars wrt v
-    SM_ELEMENT_B(J, UIDX(i), VIDX(i)) = u * u;
-    SM_ELEMENT_B(J, VIDX(i), VIDX(i)) = -u * u;
+    cols[VIDX(i)][smu - 1] = u * u;
+    cols[VIDX(i)][smu] = -u * u;
 
     // all vars wrt w
-    SM_ELEMENT_B(J, UIDX(i), WIDX(i)) = -u;
-    SM_ELEMENT_B(J, VIDX(i), WIDX(i)) = u;
-    SM_ELEMENT_B(J, WIDX(i), WIDX(i)) = (-ONE / udata->eps) - u;
+    cols[WIDX(i)][smu - 2] = -u;
+    cols[WIDX(i)][smu - 1] = u;
+    cols[WIDX(i)][smu] = (-ONE / udata->eps) - u;
   }
 
   return 0;

@@ -64,9 +64,10 @@ int jacobian(N_Vector, N_Vector, SUNMatrix matrix, void*, N_Vector, N_Vector)
 {
   for (sunindextype j = 0; j < length; ++j)
   {
+    sunscalartype* column = SUNDenseMatrix_Column(matrix, j);
     for (sunindextype i = 0; i < length; ++i)
     {
-      SM_ELEMENT_D(matrix, i, j) = i == j ? SUN_RCONST(1.0) : SUN_RCONST(0.0);
+      column[i] = i == j ? SUN_RCONST(1.0) : SUN_RCONST(0.0);
     }
   }
   return 0;

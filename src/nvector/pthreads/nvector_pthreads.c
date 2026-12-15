@@ -385,6 +385,12 @@ N_Vector N_VMake_Pthreads(sunindextype length, int num_threads,
 sunindextype nvGetLength_Pthreads(N_Vector v) { return NV_LENGTH_PT(v); }
 
 /* ----------------------------------------------------------------------------
+ * Function to return the number of POSIX threads used by the vector
+ */
+
+int N_VGetNumThreads_Pthreads(N_Vector v) { return NV_NUM_THREADS_PT(v); }
+
+/* ----------------------------------------------------------------------------
  * Function to print a vector to stdout
  */
 

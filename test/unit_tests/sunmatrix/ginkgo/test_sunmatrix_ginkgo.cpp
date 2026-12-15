@@ -201,6 +201,9 @@ int main(int argc, char* argv[])
 
   /* Compute true solution */
   SUNMatrix Aref{SUNDenseMatrix(matrows, matcols, sunctx)};
+
+  sunscalartype** Aref_cols = SUNDenseMatrix_Cols(Aref);
+
   if (using_csr_matrix_type)
   {
     auto gko_matrix{GkoCsrMat::create(gko_exec, matrix_dim)};
@@ -221,7 +224,7 @@ int main(int argc, char* argv[])
       for (auto inz = gko_exec->copy_val_to_host(Arowptrs + irow);
            inz < gko_exec->copy_val_to_host(Arowptrs + irow + 1); inz++)
       {
-        SM_ELEMENT_D(Aref, irow, gko_exec->copy_val_to_host(Acolidxs + inz)) =
+        Aref_cols[gko_exec->copy_val_to_host(Acolidxs + inz)][irow] =
           gko_exec->copy_val_to_host(Avalues + inz);
       }
     }
@@ -249,7 +252,7 @@ int main(int argc, char* argv[])
     {
       for (sunindextype i = 0; i < matrows; i++)
       {
-        SM_ELEMENT_D(Aref, i, j) =
+        Aref_cols[j][i] =
           gko_exec->copy_val_to_host(Avalues + i * gko_matrix->get_stride() + j);
       }
     }
@@ -305,10 +308,8 @@ int main(int argc, char* argv[])
 static int check_matrix_csr(SUNMatrix A, SUNMatrix B, sunrealtype tol)
 {
   int failure{0};
-  auto Amat{
-    static_cast<sundials::ginkgo::Matrix<GkoCsrMat>*>(A->content)->GkoMtx()};
-  auto Bmat{
-    static_cast<sundials::ginkgo::Matrix<GkoCsrMat>*>(B->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoCsrMat>(A)};
+  auto Bmat{sundials::ginkgo::GetMatrix<GkoCsrMat>(B)};
   auto Amat_ref = Amat->clone(Amat->get_executor()->get_master());
   auto Bmat_ref = Bmat->clone(Bmat->get_executor()->get_master());
   auto Arowptrs{Amat_ref->get_const_row_ptrs()};
@@ -338,10 +339,8 @@ static int check_matrix_csr(SUNMatrix A, SUNMatrix B, sunrealtype tol)
 static int check_matrix_dense(SUNMatrix A, SUNMatrix B, sunrealtype tol)
 {
   int failure{0};
-  auto Amat{
-    static_cast<sundials::ginkgo::Matrix<GkoDenseMat>*>(A->content)->GkoMtx()};
-  auto Bmat{
-    static_cast<sundials::ginkgo::Matrix<GkoDenseMat>*>(B->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoDenseMat>(A)};
+  auto Bmat{sundials::ginkgo::GetMatrix<GkoDenseMat>(B)};
   auto Amat_ref = Amat->clone(Amat->get_executor()->get_master());
   auto Bmat_ref = Bmat->clone(Bmat->get_executor()->get_master());
   auto rows{Amat->get_size()[0]};
@@ -376,8 +375,7 @@ extern "C" int check_matrix(SUNMatrix A, SUNMatrix B, sunrealtype tol)
 static int check_matrix_entry_csr(SUNMatrix A, sunrealtype val, sunrealtype tol)
 {
   int failure{0};
-  auto Amat{
-    static_cast<sundials::ginkgo::Matrix<GkoCsrMat>*>(A->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoCsrMat>(A)};
   auto Amat_ref = Amat->clone(Amat->get_executor()->get_master());
   auto Arowptrs{Amat_ref->get_const_row_ptrs()};
   auto Avalues{Amat_ref->get_const_values()};
@@ -404,8 +402,7 @@ static int check_matrix_entry_csr(SUNMatrix A, sunrealtype val, sunrealtype tol)
 static int check_matrix_entry_dense(SUNMatrix A, sunrealtype val, sunrealtype tol)
 {
   int failure{0};
-  auto Amat{
-    static_cast<sundials::ginkgo::Matrix<GkoDenseMat>*>(A->content)->GkoMtx()};
+  auto Amat{sundials::ginkgo::GetMatrix<GkoDenseMat>(A)};
   auto rows{Amat->get_size()[0]};
   auto cols{Amat->get_size()[1]};
 
@@ -492,15 +489,13 @@ extern "C" sunbooleantype has_data(SUNMatrix A)
 {
   if (using_csr_matrix_type)
   {
-    auto Amat{
-      static_cast<sundials::ginkgo::Matrix<GkoCsrMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoCsrMat>(A)};
     return !(Amat->get_values() == nullptr || Amat->get_size()[0] == 0 ||
              Amat->get_size()[1] == 0);
   }
   else if (using_dense_matrix_type)
   {
-    auto Amat{
-      static_cast<sundials::ginkgo::Matrix<GkoDenseMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoDenseMat>(A)};
     return !(Amat->get_values() == nullptr || Amat->get_size()[0] == 0 ||
              Amat->get_size()[1] == 0);
   }
@@ -511,14 +506,12 @@ extern "C" sunbooleantype is_square(SUNMatrix A)
 {
   if (using_csr_matrix_type)
   {
-    auto Amat{
-      static_cast<sundials::ginkgo::Matrix<GkoCsrMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoCsrMat>(A)};
     return Amat->get_size()[0] == Amat->get_size()[1];
   }
   else if (using_dense_matrix_type)
   {
-    auto Amat{
-      static_cast<sundials::ginkgo::Matrix<GkoDenseMat>*>(A->content)->GkoMtx()};
+    auto Amat{sundials::ginkgo::GetMatrix<GkoDenseMat>(A)};
     return Amat->get_size()[0] == Amat->get_size()[1];
   }
 
@@ -530,14 +523,14 @@ extern "C" void sync_device(SUNMatrix A)
 {
   if (using_csr_matrix_type)
   {
-    static_cast<sundials::ginkgo::Matrix<GkoCsrMat>*>(A->content)
-      ->GkoExec()
+    sundials::ginkgo::GetMatrix<GkoCsrMat>(A)
+      ->get_executor()
       ->synchronize();
   }
   else if (using_dense_matrix_type)
   {
-    static_cast<sundials::ginkgo::Matrix<GkoDenseMat>*>(A->content)
-      ->GkoExec()
+    sundials::ginkgo::GetMatrix<GkoDenseMat>(A)
+      ->get_executor()
       ->synchronize();
   }
 }

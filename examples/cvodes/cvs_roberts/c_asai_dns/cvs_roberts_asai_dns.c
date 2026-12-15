@@ -66,9 +66,9 @@
 
 /* Accessor macros */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component, i=1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i=1..NEQ */
 #define IJth(A, i, j) \
-  SM_ELEMENT_D(A, i - 1, j - 1) /* (i,j)-th matrix el., i,j=1..NEQ */
+  (SUNDenseMatrix_Column(A, (j) - 1)[(i) - 1]) /* i,j=1..NEQ */
 
 /* Problem Constants */
 

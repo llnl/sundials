@@ -159,9 +159,10 @@ int main(void)
   rdata[2] = ep;
   y        = N_VNew_Serial(NEQ, ctx); /* Create serial vector for solution */
   if (check_flag((void*)y, "N_VNew_Serial", 0)) { return 1; }
-  NV_Ith_S(y, 0) = u0; /* Set initial conditions */
-  NV_Ith_S(y, 1) = v0;
-  NV_Ith_S(y, 2) = w0;
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  ydata[0] = u0; /* Set initial conditions */
+  ydata[1] = v0;
+  ydata[2] = w0;
 
   /* Call ARKStepCreate to initialize the ARK timestepper module and
      specify the right-hand side function in y'=f(t,y), the initial time
@@ -214,7 +215,7 @@ int main(void)
 
   /* output initial condition to disk */
   fprintf(UFID, " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM "\n", T0,
-          NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+          ydata[0], ydata[1], ydata[2]);
 
   /* Main time-stepping loop: calls ARKodeEvolve to perform the integration, then
      prints results.  Stops when the final time has been reached */
@@ -223,7 +224,7 @@ int main(void)
   printf("        t           u           v           w\n");
   printf("   -------------------------------------------\n");
   printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "\n", t,
-         NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+         ydata[0], ydata[1], ydata[2]);
 
   for (iout = 0; iout < Nt; iout++)
   {
@@ -231,9 +232,9 @@ int main(void)
     if (check_flag(&flag, "ARKodeEvolve", 1)) { break; }
     printf("  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM "  %10.6" FSYM
            "\n", /* access/print solution */
-           t, NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+           t, ydata[0], ydata[1], ydata[2]);
     fprintf(UFID, " %.16" ESYM " %.16" ESYM " %.16" ESYM " %.16" ESYM "\n", t,
-            NV_Ith_S(y, 0), NV_Ith_S(y, 1), NV_Ith_S(y, 2));
+            ydata[0], ydata[1], ydata[2]);
     if (flag >= 0)
     { /* successful solve: update time */
       tout += dTout;
@@ -304,14 +305,16 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
   sunrealtype a  = rdata[0];                    /* access data entries */
   sunrealtype b  = rdata[1];
   sunrealtype ep = rdata[2];
-  sunrealtype u  = NV_Ith_S(y, 0); /* access solution values */
-  sunrealtype v  = NV_Ith_S(y, 1);
-  sunrealtype w  = NV_Ith_S(y, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* fdata = N_VGetArrayPointer(ydot);
+  sunrealtype u  = ydata[0]; /* access solution values */
+  sunrealtype v  = ydata[1];
+  sunrealtype w  = ydata[2];
 
   /* fill in the RHS function */
-  NV_Ith_S(ydot, 0) = a - (w + 1.0) * u + v * u * u;
-  NV_Ith_S(ydot, 1) = w * u - v * u * u;
-  NV_Ith_S(ydot, 2) = (b - w) / ep - w * u;
+  fdata[0] = a - (w + 1.0) * u + v * u * u;
+  fdata[1] = w * u - v * u * u;
+  fdata[2] = (b - w) / ep - w * u;
 
   return 0; /* Return with success */
 }
@@ -322,22 +325,24 @@ static int Jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
 {
   sunrealtype* rdata = (sunrealtype*)user_data; /* cast user_data to sunrealtype */
   sunrealtype ep = rdata[2];                    /* access data entries */
-  sunrealtype u  = NV_Ith_S(y, 0);              /* access solution values */
-  sunrealtype v  = NV_Ith_S(y, 1);
-  sunrealtype w  = NV_Ith_S(y, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunrealtype u  = ydata[0]; /* access solution values */
+  sunrealtype v  = ydata[1];
+  sunrealtype w  = ydata[2];
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(J);
 
-  /* fill in the Jacobian via SUNDenseMatrix macro, SM_ELEMENT_D (see sunmatrix_dense.h) */
-  SM_ELEMENT_D(J, 0, 0) = -(w + 1.0) + 2.0 * u * v;
-  SM_ELEMENT_D(J, 0, 1) = u * u;
-  SM_ELEMENT_D(J, 0, 2) = -u;
+  /* fill in the Jacobian by column */
+  Jcols[0][0] = -(w + 1.0) + 2.0 * u * v;
+  Jcols[1][0] = u * u;
+  Jcols[2][0] = -u;
 
-  SM_ELEMENT_D(J, 1, 0) = w - 2.0 * u * v;
-  SM_ELEMENT_D(J, 1, 1) = -u * u;
-  SM_ELEMENT_D(J, 1, 2) = u;
+  Jcols[0][1] = w - 2.0 * u * v;
+  Jcols[1][1] = -u * u;
+  Jcols[2][1] = u;
 
-  SM_ELEMENT_D(J, 2, 0) = -w;
-  SM_ELEMENT_D(J, 2, 1) = 0.0;
-  SM_ELEMENT_D(J, 2, 2) = -1.0 / ep - u;
+  Jcols[0][2] = -w;
+  Jcols[1][2] = 0.0;
+  Jcols[2][2] = -1.0 / ep - u;
 
   return 0; /* Return with success */
 }

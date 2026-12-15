@@ -69,7 +69,7 @@
    a vector starting from 0.
 */
 
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* Ith numbers components 1..NEQ */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* Ith numbers components 1..NEQ */
 
 /* Private functions */
 
@@ -341,9 +341,10 @@ static int check_ans(N_Vector u, sunrealtype rtol, sunrealtype atol)
   ewt = N_VClone(u);
 
   /* set the reference solution data */
-  NV_Ith_S(ref, 0) = SUN_RCONST(9.9678538655358029e-01);
-  NV_Ith_S(ref, 1) = SUN_RCONST(2.9530060962800345e-03);
-  NV_Ith_S(ref, 2) = SUN_RCONST(2.6160735013975683e-04);
+  sunscalartype* refdata = N_VGetArrayPointer(ref);
+  refdata[0] = SUN_RCONST(9.9678538655358029e-01);
+  refdata[1] = SUN_RCONST(2.9530060962800345e-03);
+  refdata[2] = SUN_RCONST(2.6160735013975683e-04);
 
   /* compute the error weight vector */
   N_VAbs(ref, ewt);

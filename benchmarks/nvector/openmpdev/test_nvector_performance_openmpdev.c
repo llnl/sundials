@@ -169,7 +169,7 @@ void N_VRand(N_Vector Xvec, sunindextype Xlen, sunrealtype lower,
 {
   sunrealtype* Xdata;
 
-  Xdata = N_VGetHostArrayPointer_OpenMPDEV(Xvec);
+  Xdata = N_VGetArrayPointer(Xvec);
   rand_realtype(Xdata, Xlen, lower, upper);
   N_VCopyToDevice_OpenMPDEV(Xvec);
 }
@@ -179,7 +179,7 @@ void N_VRandZeroOne(N_Vector Xvec, sunindextype Xlen)
 {
   sunrealtype* Xdata;
 
-  Xdata = N_VGetHostArrayPointer_OpenMPDEV(Xvec);
+  Xdata = N_VGetArrayPointer(Xvec);
   rand_realtype_zero_one(Xdata, Xlen);
   N_VCopyToDevice_OpenMPDEV(Xvec);
 }
@@ -189,7 +189,7 @@ void N_VRandConstraints(N_Vector Xvec, sunindextype Xlen)
 {
   sunrealtype* Xdata;
 
-  Xdata = N_VGetHostArrayPointer_OpenMPDEV(Xvec);
+  Xdata = N_VGetArrayPointer(Xvec);
   rand_realtype_constraints(Xdata, Xlen);
   N_VCopyToDevice_OpenMPDEV(Xvec);
 }

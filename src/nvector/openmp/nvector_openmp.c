@@ -313,6 +313,12 @@ N_Vector N_VMake_OpenMP(sunindextype length, sunscalartype* v_data,
 sunindextype nvGetLength_OpenMP(N_Vector v) { return NV_LENGTH_OMP(v); }
 
 /* ----------------------------------------------------------------------------
+ * Function to return the number of OpenMP threads used by the vector
+ */
+
+int N_VGetNumThreads_OpenMP(N_Vector v) { return NV_NUM_THREADS_OMP(v); }
+
+/* ----------------------------------------------------------------------------
  * Function to print a vector to stdout
  */
 

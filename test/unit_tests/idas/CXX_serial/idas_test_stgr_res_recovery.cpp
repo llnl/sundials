@@ -102,7 +102,7 @@ int residual(sunrealtype t, N_Vector y, N_Vector yp, N_Vector r, void* user_data
       return probe->failure == Failure::Fatal ? -7 : 7;
     }
   }
-  NV_Ith_S(r, 0) = NV_Ith_S(yp, 0) + NV_Ith_S(y, 0);
+  N_VGetArrayPointer(r)[0] = N_VGetArrayPointer(yp)[0] + N_VGetArrayPointer(y)[0];
   return 0;
 }
 
@@ -110,7 +110,9 @@ int residual(sunrealtype t, N_Vector y, N_Vector yp, N_Vector r, void* user_data
 int sensitivity(int, sunrealtype, N_Vector y, N_Vector, N_Vector, N_Vector* s,
                 N_Vector* sp, N_Vector* r, void*, N_Vector, N_Vector, N_Vector)
 {
-  NV_Ith_S(r[0], 0) = NV_Ith_S(sp[0], 0) + NV_Ith_S(s[0], 0) + NV_Ith_S(y, 0);
+  N_VGetArrayPointer(r[0])[0] = N_VGetArrayPointer(sp[0])[0] +
+                               N_VGetArrayPointer(s[0])[0] +
+                               N_VGetArrayPointer(y)[0];
   return 0;
 }
 
@@ -118,14 +120,14 @@ int sensitivity(int, sunrealtype, N_Vector y, N_Vector, N_Vector, N_Vector* s,
 int jacobian(sunrealtype, sunrealtype cj, N_Vector, N_Vector, N_Vector,
              SUNMatrix matrix, void*, N_Vector, N_Vector, N_Vector)
 {
-  SM_ELEMENT_D(matrix, 0, 0) = cj + SUN_RCONST(1.0);
+  SUNDenseMatrix_Column(matrix, 0)[0] = cj + SUN_RCONST(1.0);
   return 0;
 }
 
 // Integrate the state as an auxiliary variable.
 int quadrature(sunrealtype, N_Vector y, N_Vector, N_Vector qdot, void*)
 {
-  NV_Ith_S(qdot, 0) = NV_Ith_S(y, 0);
+  N_VGetArrayPointer(qdot)[0] = N_VGetArrayPointer(y)[0];
   return 0;
 }
 
@@ -134,7 +136,7 @@ int quad_sensitivity(int, sunrealtype, N_Vector, N_Vector, N_Vector* s,
                      N_Vector*, N_Vector, N_Vector* qsdot, void*, N_Vector,
                      N_Vector, N_Vector)
 {
-  NV_Ith_S(qsdot[0], 0) = NV_Ith_S(s[0], 0);
+  N_VGetArrayPointer(qsdot[0])[0] = N_VGetArrayPointer(s[0])[0];
   return 0;
 }
 
@@ -217,12 +219,13 @@ bool run_case(const Case& test)
     return false;
   }
   // Set consistent initial conditions for state and sensitivities.
-  probe.memory      = r.memory;
-  NV_Ith_S(r.y, 0)  = SUN_RCONST(1.0);
-  NV_Ith_S(r.yp, 0) = SUN_RCONST(-1.0);
-  NV_Ith_S(r.s, 0)  = SUN_RCONST(0.0);
-  NV_Ith_S(r.sp, 0) = SUN_RCONST(-1.0);
-  NV_Ith_S(r.q, 0) = NV_Ith_S(r.qs, 0) = SUN_RCONST(0.0);
+  probe.memory = r.memory;
+  N_VConst(SUN_RCONST(1.0), r.y);
+  N_VConst(SUN_RCONST(-1.0), r.yp);
+  N_VConst(SUN_RCONST(0.0), r.s);
+  N_VConst(SUN_RCONST(-1.0), r.sp);
+  N_VConst(SUN_RCONST(0.0), r.q);
+  N_VConst(SUN_RCONST(0.0), r.qs);
   const sunrealtype eps = std::numeric_limits<sunrealtype>::epsilon();
   const sunrealtype rtol = std::max(SUN_RCONST(1.0e-7), SUN_RCONST(100.0) * eps);
   const sunrealtype atol = rtol * SUN_RCONST(0.01);
@@ -354,13 +357,14 @@ bool run_case(const Case& test)
   // Compare state and sensitivity outputs against the analytic solution.
   const sunrealtype exact     = std::exp(-internal_time);
   const sunrealtype tolerance = SUN_RCONST(500.0) * rtol;
-  passed = passed && std::abs(NV_Ith_S(r.y, 0) - exact) <= tolerance &&
-           std::abs(NV_Ith_S(r.yp, 0) + exact) <= tolerance &&
-           std::abs(NV_Ith_S(r.s, 0) + internal_time * exact) <= tolerance;
+  passed = passed && std::abs(N_VGetArrayPointer(r.y)[0] - exact) <= tolerance &&
+           std::abs(N_VGetArrayPointer(r.yp)[0] + exact) <= tolerance &&
+           std::abs(N_VGetArrayPointer(r.s)[0] + internal_time * exact) <=
+             tolerance;
   if (accepted_steps > 0)
   {
     passed = passed &&
-             std::abs(NV_Ith_S(r.sp, 0) -
+             std::abs(N_VGetArrayPointer(r.sp)[0] -
                       (internal_time - SUN_RCONST(1.0)) * exact) <= tolerance;
   }
   if (test.auxiliary)
@@ -370,11 +374,12 @@ bool run_case(const Case& test)
     {
       return false;
     }
-    passed =
-      passed &&
-      std::abs(NV_Ith_S(r.q, 0) - (SUN_RCONST(1.0) - exact)) <= tolerance &&
-      std::abs(NV_Ith_S(r.qs, 0) - ((internal_time + SUN_RCONST(1.0)) * exact -
-                                    SUN_RCONST(1.0))) <= tolerance;
+    passed = passed &&
+             std::abs(N_VGetArrayPointer(r.q)[0] - (SUN_RCONST(1.0) - exact)) <=
+               tolerance &&
+             std::abs(N_VGetArrayPointer(r.qs)[0] -
+                      ((internal_time + SUN_RCONST(1.0)) * exact -
+                       SUN_RCONST(1.0))) <= tolerance;
   }
   if (!passed)
   {

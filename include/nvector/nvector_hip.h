@@ -81,6 +81,8 @@ N_Vector N_VMakeManagedWithPrecision_Hip(sunindextype length,
                                          SUNPrecision precision, void* vdata,
                                          SUNContext sunctx);
 SUNDIALS_EXPORT sunbooleantype N_VIsManagedMemory_Hip(N_Vector x);
+/* Borrowed streaming policy; invalidated by policy replacement or destruction. */
+SUNDIALS_EXPORT SUNHipExecPolicy* N_VGetKernelExecPolicy_Hip(N_Vector x);
 SUNDIALS_EXPORT
 SUNErrCode N_VSetKernelExecPolicy_Hip(N_Vector x,
                                       SUNHipExecPolicy* stream_exec_policy,

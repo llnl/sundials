@@ -128,15 +128,17 @@ int main(int argc, char* argv[])
   if (check_retval((void*)abstol, "N_VClone", 0)) { return (1); }
 
   /* Set initial conditions */
-  NV_Ith_S(y0, 0) = SUN_RCONST(1.0);
-  NV_Ith_S(y0, 1) = SUN_RCONST(0.0);
-  NV_Ith_S(y0, 2) = SUN_RCONST(0.0);
+  sunscalartype* y0data = N_VGetArrayPointer(y0);
+  y0data[0] = SUN_RCONST(1.0);
+  y0data[1] = SUN_RCONST(0.0);
+  y0data[2] = SUN_RCONST(0.0);
 
   /* Set integration tolerances */
   reltol              = SUN_RCONST(1e-6);
-  NV_Ith_S(abstol, 0) = SUN_RCONST(1e-8);
-  NV_Ith_S(abstol, 1) = SUN_RCONST(1e-14);
-  NV_Ith_S(abstol, 2) = SUN_RCONST(1e-6);
+  sunscalartype* atoldata = N_VGetArrayPointer(abstol);
+  atoldata[0] = SUN_RCONST(1e-8);
+  atoldata[1] = SUN_RCONST(1e-14);
+  atoldata[2] = SUN_RCONST(1e-6);
 
   /* Call CVodeCreate to create the solver memory and specify the
    * Backward Differentiation Formula */
@@ -367,17 +369,19 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* udata)
   UserData data;
   sunrealtype p1, p2, p3;
 
-  y1   = NV_Ith_S(y, 0);
-  y2   = NV_Ith_S(y, 1);
-  y3   = NV_Ith_S(y, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* dydata = N_VGetArrayPointer(ydot);
+  y1   = ydata[0];
+  y2   = ydata[1];
+  y3   = ydata[2];
   data = (UserData)udata;
   p1   = data->p[0];
   p2   = data->p[1];
   p3   = data->p[2];
 
-  yd1 = NV_Ith_S(ydot, 0) = -p1 * y1 + p2 * y2 * y3;
-  yd3 = NV_Ith_S(ydot, 2) = p3 * y2 * y2;
-  NV_Ith_S(ydot, 1)       = -yd1 - yd3;
+  yd1 = dydata[0] = -p1 * y1 + p2 * y2 * y3;
+  yd3 = dydata[2] = p3 * y2 * y2;
+  dydata[1] = -yd1 - yd3;
 
   return (0);
 }
@@ -393,20 +397,22 @@ static int Jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J, void* udata,
   UserData data;
   sunrealtype p1, p2, p3;
 
-  y2   = NV_Ith_S(y, 1);
-  y3   = NV_Ith_S(y, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype** cols = SUNDenseMatrix_Cols(J);
+  y2   = ydata[1];
+  y3   = ydata[2];
   data = (UserData)udata;
   p1   = data->p[0];
   p2   = data->p[1];
   p3   = data->p[2];
 
-  SM_ELEMENT_D(J, 0, 0) = -p1;
-  SM_ELEMENT_D(J, 0, 1) = p2 * y3;
-  SM_ELEMENT_D(J, 0, 2) = p2 * y2;
-  SM_ELEMENT_D(J, 1, 0) = p1;
-  SM_ELEMENT_D(J, 1, 1) = -p2 * y3 - 2 * p3 * y2;
-  SM_ELEMENT_D(J, 1, 2) = -p2 * y2;
-  SM_ELEMENT_D(J, 2, 1) = 2 * p3 * y2;
+  cols[0][0] = -p1;
+  cols[1][0] = p2 * y3;
+  cols[2][0] = p2 * y2;
+  cols[0][1] = p1;
+  cols[1][1] = -p2 * y3 - 2 * p3 * y2;
+  cols[2][1] = -p2 * y2;
+  cols[1][2] = 2 * p3 * y2;
 
   return (0);
 }
@@ -430,12 +436,15 @@ static int fS(int Ns, sunrealtype t, N_Vector y, N_Vector ydot, int iS,
   p2   = data->p[1];
   p3   = data->p[2];
 
-  y1 = NV_Ith_S(y, 0);
-  y2 = NV_Ith_S(y, 1);
-  y3 = NV_Ith_S(y, 2);
-  s1 = NV_Ith_S(yS, 0);
-  s2 = NV_Ith_S(yS, 1);
-  s3 = NV_Ith_S(yS, 2);
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* sdata = N_VGetArrayPointer(yS);
+  sunscalartype* dsdata = N_VGetArrayPointer(ySdot);
+  y1 = ydata[0];
+  y2 = ydata[1];
+  y3 = ydata[2];
+  s1 = sdata[0];
+  s2 = sdata[1];
+  s3 = sdata[2];
 
   sd1 = -p1 * s1 + p2 * y3 * s2 + p2 * y2 * s3;
   sd3 = 2 * p3 * y2 * s2;
@@ -457,9 +466,9 @@ static int fS(int Ns, sunrealtype t, N_Vector y, N_Vector ydot, int iS,
     break;
   }
 
-  NV_Ith_S(ySdot, 0) = sd1;
-  NV_Ith_S(ySdot, 1) = sd2;
-  NV_Ith_S(ySdot, 2) = sd3;
+  dsdata[0] = sd1;
+  dsdata[1] = sd2;
+  dsdata[2] = sd3;
 
   return (0);
 }

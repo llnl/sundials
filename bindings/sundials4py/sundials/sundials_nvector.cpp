@@ -23,7 +23,6 @@
 #include "sundials4py.hpp"
 
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <optional>
 
@@ -45,13 +44,14 @@ void replace_host_array_pointer(N_Vector v, sunrealtype* ptr, nb::object owner)
   auto vector_id = N_VGetVectorID(v);
   if (vector_id == SUNDIALS_NVEC_SERIAL)
   {
-    auto content = static_cast<N_VectorContent_Serial>(v->content);
-    if (content->length == 0 || content->data == ptr) { return; }
+    if (N_VGetLength(v) == 0 || N_VGetArrayPointer(v) == ptr) { return; }
 
     nvector_detail::prepare_python_array_owners(v);
-    if (content->own_data && content->data) { std::free(content->data); }
-    content->data     = ptr;
-    content->own_data = SUNFALSE;
+    if (N_VReplaceArrayPointer_Serial(ptr, v) != SUN_SUCCESS)
+    {
+      throw sundials4py::error_returned(
+        "Failed to replace the serial array pointer");
+    }
     nvector_detail::retain_python_host_array(v, std::move(owner));
     return;
   }

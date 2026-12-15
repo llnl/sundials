@@ -77,6 +77,8 @@ SUNDIALS_EXPORT sunindextype SUNMatrix_MagmaDense_BlockColumns(SUNMatrix A);
 SUNDIALS_EXPORT sunindextype SUNMatrix_MagmaDense_BlockLData(SUNMatrix A);
 SUNDIALS_EXPORT sunindextype SUNMatrix_MagmaDense_NumBlocks(SUNMatrix A);
 SUNDIALS_EXPORT sunrealtype** SUNMatrix_MagmaDense_BlockData(SUNMatrix A);
+SUNDIALS_EXPORT SUNMemoryHelper SUNMatrix_MagmaDense_MemoryHelper(SUNMatrix A);
+SUNDIALS_EXPORT magma_queue_t SUNMatrix_MagmaDense_Queue(SUNMatrix A);
 SUNDIALS_EXPORT SUNErrCode SUNMatrix_MagmaDense_CopyToDevice(SUNMatrix A,
                                                              sunrealtype* h_data);
 SUNDIALS_EXPORT
@@ -85,23 +87,23 @@ SUNErrCode SUNMatrix_MagmaDense_CopyFromDevice(SUNMatrix A, sunrealtype* h_data)
 static inline sunrealtype* SUNMatrix_MagmaDense_Block(SUNMatrix Amat,
                                                       sunindextype k)
 {
-  SUNMatrixContent_MagmaDense A = (SUNMatrixContent_MagmaDense)Amat->content;
-  return (((sunrealtype*)A->data->ptr) + k * A->M * A->N);
+  return SUNMatrix_MagmaDense_Data(Amat) +
+         k * SUNMatrix_MagmaDense_BlockLData(Amat);
 }
 
 static inline sunrealtype* SUNMatrix_MagmaDense_Column(SUNMatrix Amat,
                                                        sunindextype j)
 {
-  SUNMatrixContent_MagmaDense A = (SUNMatrixContent_MagmaDense)Amat->content;
-  return (((sunrealtype*)A->data->ptr) + j * A->M);
+  return SUNMatrix_MagmaDense_Data(Amat) +
+         j * SUNMatrix_MagmaDense_BlockRows(Amat);
 }
 
 static inline sunrealtype* SUNMatrix_MagmaDense_BlockColumn(SUNMatrix Amat,
                                                             sunindextype k,
                                                             sunindextype j)
 {
-  SUNMatrixContent_MagmaDense A = (SUNMatrixContent_MagmaDense)Amat->content;
-  return (((sunrealtype*)A->data->ptr) + k * A->M * A->N + j * A->M);
+  return SUNMatrix_MagmaDense_Block(Amat, k) +
+         j * SUNMatrix_MagmaDense_BlockRows(Amat);
 }
 
 /* ---------------------------------------

@@ -53,7 +53,7 @@
 #define ONE  SUN_RCONST(1.0)
 #define TWO  SUN_RCONST(2.0)
 
-#define Ith(v, i) NV_Ith_S(v, i - 1)
+#define Ith(data, i) ((data)[(i) - 1])
 
 static int func(N_Vector y, N_Vector f, void* user_data);
 static int jac(N_Vector y, N_Vector f, SUNMatrix J, void* user_data,
@@ -115,7 +115,8 @@ int main(void)
   /* Set optional inputs */
 
   N_VConst(ZERO, constraints);
-  for (i = NVAR + 1; i <= NEQ; i++) { Ith(constraints, i) = ONE; }
+  sunscalartype* constraintsdata = N_VGetArrayPointer(constraints);
+  for (i = NVAR + 1; i <= NEQ; i++) { Ith(constraintsdata, i) = ONE; }
 
   retval = KINSetConstraints(kmem, constraints);
   if (check_retval(&retval, "KINSetConstraints", 1)) { return (1); }
@@ -155,7 +156,8 @@ int main(void)
   /* Initial guess */
 
   N_VConst(ONE, y);
-  for (i = 1; i <= NVAR; i++) { Ith(y, i) = SUNRsqrt(TWO) / TWO; }
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  for (i = 1; i <= NVAR; i++) { Ith(ydata, i) = SUNRsqrt(TWO) / TWO; }
 
   printf("Initial guess:\n");
   PrintOutput(y);
@@ -583,17 +585,18 @@ static void PrintOutput(N_Vector y)
   printf("     l=x+1          x         u=1-x\n");
   printf("   ----------------------------------\n");
 
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   for (i = 1; i <= NVAR; i++)
   {
 #if defined(SUNDIALS_EXTENDED_PRECISION)
-    printf(" %10.6Lg   %10.6Lg   %10.6Lg\n", Ith(y, i + NVAR), Ith(y, i),
-           Ith(y, i + 2 * NVAR));
+    printf(" %10.6Lg   %10.6Lg   %10.6Lg\n", Ith(ydata, i + NVAR), Ith(ydata, i),
+           Ith(ydata, i + 2 * NVAR));
 #elif defined(SUNDIALS_DOUBLE_PRECISION)
-    printf(" %10.6g   %10.6g   %10.6g\n", Ith(y, i + NVAR), Ith(y, i),
-           Ith(y, i + 2 * NVAR));
+    printf(" %10.6g   %10.6g   %10.6g\n", Ith(ydata, i + NVAR), Ith(ydata, i),
+           Ith(ydata, i + 2 * NVAR));
 #else
-    printf(" %10.6g   %10.6g   %10.6g\n", Ith(y, i + NVAR), Ith(y, i),
-           Ith(y, i + 2 * NVAR));
+    printf(" %10.6g   %10.6g   %10.6g\n", Ith(ydata, i + NVAR), Ith(ydata, i),
+           Ith(ydata, i + 2 * NVAR));
 #endif
   }
 }

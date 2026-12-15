@@ -55,7 +55,6 @@
 #if defined(USE_CUDA)
 #include <nvector/nvector_cuda.h>
 #define N_VNew_GPU                   N_VNew_Cuda
-#define N_VGetDeviceArrayPointer_GPU N_VGetDeviceArrayPointer_Cuda
 #define N_VCopyFromDevice_GPU        N_VCopyFromDevice_Cuda
 #define GPU_DEVICE_SYNCHRONIZE       cudaDeviceSynchronize
 #define GPU_GET_LAST_ERROR           cudaGetLastError
@@ -64,7 +63,6 @@
 #elif defined(USE_HIP)
 #include <nvector/nvector_hip.h>
 #define N_VNew_GPU                   N_VNew_Hip
-#define N_VGetDeviceArrayPointer_GPU N_VGetDeviceArrayPointer_Hip
 #define N_VCopyFromDevice_GPU        N_VCopyFromDevice_Hip
 #define GPU_DEVICE_SYNCHRONIZE       hipDeviceSynchronize
 #define GPU_GET_LAST_ERROR           hipGetLastError
@@ -108,8 +106,8 @@ int Solution_gpu(sunrealtype t, N_Vector u, UserData& udata)
   const auto dy = udata.dy;
 
   const auto cos_sqr_t = cos(PI * t) * cos(PI * t);
-  sunrealtype* uarray  = N_VGetDeviceArrayPointer_GPU(u);
-  if (check_ptr(uarray, "N_VGetDeviceArrayPointer_GPU")) return -1;
+  sunrealtype* uarray  = N_VGetDeviceArrayPointer(u);
+  if (check_ptr(uarray, "N_VGetDeviceArrayPointer")) return -1;
 
   dim3 threads_per_block{16, 16};
   const auto nbx{(static_cast<unsigned int>(nx) + threads_per_block.x - 1) /
@@ -178,10 +176,10 @@ int f_gpu(sunrealtype t, N_Vector u, N_Vector f, UserData* udata)
   const auto sin_t_cos_t = sin(PI * t) * cos(PI * t);
   const auto cos_sqr_t   = cos(PI * t) * cos(PI * t);
 
-  sunrealtype* uarray = N_VGetDeviceArrayPointer_GPU(u);
-  if (check_ptr(uarray, "N_VGetDeviceArrayPointer_GPU")) return -1;
-  sunrealtype* farray = N_VGetDeviceArrayPointer_GPU(f);
-  if (check_ptr(farray, "N_VGetDeviceArrayPointer_GPU")) return -1;
+  sunrealtype* uarray = N_VGetDeviceArrayPointer(u);
+  if (check_ptr(uarray, "N_VGetDeviceArrayPointer")) return -1;
+  sunrealtype* farray = N_VGetDeviceArrayPointer(f);
+  if (check_ptr(farray, "N_VGetDeviceArrayPointer")) return -1;
 
   dim3 threads_per_block{16, 16};
   const auto nbx{(static_cast<unsigned int>(nx) + threads_per_block.x - 1) /
@@ -290,7 +288,7 @@ int J_gpu(SUNMatrix J, UserData* udata)
   const sunrealtype cy = ky / (dy * dy);
   const sunrealtype cc = -TWO * (cx + cy);
 
-  auto J_gko    = static_cast<SUNGkoMatrixTypeGPU*>(J->content)->GkoMtx();
+  auto J_gko    = sundials::ginkgo::GetMatrix<GkoMatrixTypeGPU>(J);
   auto row_ptrs = J_gko->get_row_ptrs();
   auto col_idxs = J_gko->get_col_idxs();
   auto mat_data = J_gko->get_values();
@@ -321,7 +319,6 @@ int J_gpu(SUNMatrix J, UserData* udata)
 void copy_from_device_gpu(N_Vector v) { N_VCopyFromDevice_GPU(v); }
 
 #undef N_VNew_GPU
-#undef N_VGetDeviceArrayPointer_GPU
 #undef N_VCopyFromDevice_GPU
 #undef GPU_DEVICE_SYNCHRONIZE
 #undef GPU_GET_LAST_ERROR

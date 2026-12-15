@@ -118,6 +118,47 @@ Added `N_VMakeWithPrecision_Serial`, `N_VMakeWithPrecision_Cuda`,
 storage and accept only the configured working format; CUDA and HIP remain
 real-only.
 
+Migrated KINSOL examples from vector/matrix content macros to accessor
+functions, including OpenMP and SuperLU_MT variants.
+
+Migrated IDA and IDAS examples from vector/matrix content macros to accessor
+functions, including serial, MPI, and OpenMP variants.
+
+Migrated ARKODE examples from vector/matrix content macros to accessor
+functions, preserving cached data pointers and matrix column indexing.
+
+Migrated CVODE and CVODES examples from vector/matrix content macros to
+accessor functions, preferring generic N_Vector routines where available.
+Content macro definitions and public structs remain pending separate removal.
+
+Migrated unit-test and benchmark vector/matrix content accesses to accessor
+functions, preferring generic N_Vector routines where available. The Trilinos
+vector getter now returns an empty RCP for an empty vector clone.
+
+Replaced band-matrix content macros in package preconditioners, Jacobian
+code, and the band linear solver with existing accessors and column indexing.
+
+Added serial/CUDA data-replacement functions that release owned storage before
+borrowing external arrays while retaining ownership of unchanged pointers.
+CUDA also provides an external-array copy function using the vector's memory
+helper and stream. Handwritten Python bindings now use these APIs instead of
+direct content access, with additional ownership and copy tests.
+
+Added accessors for underlying Ginkgo matrices and MAGMA/oneMKL execution and
+memory resources. Their solvers, examples, and tests now use accessors rather
+than reading SUNMatrix content structs.
+
+Added sensitivity-wrapper subvector accessors and a pointer setter. CVODES
+and IDAS now attach and access wrapped vectors through these functions
+without changing vector ownership.
+
+Added borrowed execution-policy getters for CUDA/HIP vectors and a SYCL queue
+getter. CVODE fused GPU kernels and SYCL consumers now use these accessors
+instead of reading vector content structs.
+
+Added `N_VGetNumThreads_OpenMP` and `N_VGetNumThreads_Pthreads` to query
+vector thread counts without accessing content macros or structs.
+
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles

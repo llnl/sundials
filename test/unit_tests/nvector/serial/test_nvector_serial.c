@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sundials/sundials_math.h>
+#include <sundials/sundials_nvector_senswrapper.h>
 #include <sundials/sundials_types.h>
 
 #include "test_nvector.h"
@@ -106,6 +107,55 @@ int main(int argc, char* argv[])
   /* Test setting/getting array data */
   fails += Test_N_VSetArrayPointer(W, length, 0);
   fails += Test_N_VGetArrayPointer(X, length, 0);
+
+  /* Replacing owned or borrowed data must not transfer ownership of the array. */
+  {
+    sunscalartype first[2] = {ONE, TWO};
+    sunscalartype second[2] = {TWO, ONE};
+    N_Vector owned = N_VNew_Serial(2, sunctx);
+    N_Vector borrowed = N_VMake_Serial(2, first, sunctx);
+    N_Vector empty = N_VNewEmpty_Serial(0, sunctx);
+    if (owned == NULL || borrowed == NULL || empty == NULL)
+    {
+      fails++;
+    }
+    else
+    {
+      sunscalartype* data = N_VGetArrayPointer(owned);
+      fails += N_VReplaceArrayPointer_Serial(data, owned) != SUN_SUCCESS;
+      fails += N_VGetArrayPointer(owned) != data;
+      fails += N_VReplaceArrayPointer_Serial(first, owned) != SUN_SUCCESS;
+      fails += N_VGetArrayPointer(owned) != first;
+      fails += N_VReplaceArrayPointer_Serial(second, owned) != SUN_SUCCESS;
+      fails += N_VGetArrayPointer(owned) != second;
+      fails += N_VReplaceArrayPointer_Serial(first, borrowed) != SUN_SUCCESS;
+      fails += N_VReplaceArrayPointer_Serial(second, borrowed) != SUN_SUCCESS;
+      fails += N_VGetArrayPointer(borrowed) != second;
+      fails += N_VReplaceArrayPointer_Serial(NULL, empty) != SUN_SUCCESS;
+    }
+    N_VDestroy(owned);
+    N_VDestroy(borrowed);
+    N_VDestroy(empty);
+  }
+
+  /* SensWrapper accessors preserve borrowed identity and array ordering. */
+  {
+    N_Vector wrapper = N_VNewEmpty_SensWrapper(2, sunctx);
+    if (wrapper == NULL) { fails++; }
+    else
+    {
+      N_VSetSubvector_SensWrapper(wrapper, 0, W);
+      N_VSetSubvector_SensWrapper(wrapper, 1, X);
+      fails += N_VGetSubvector_SensWrapper(wrapper, 0) != W;
+      fails += N_VGetSubvector_SensWrapper(wrapper, 1) != X;
+      fails += N_VGetSubvectors_SensWrapper(wrapper)[0] != W;
+      fails += N_VGetSubvectors_SensWrapper(wrapper)[1] != X;
+      N_VSetSubvector_SensWrapper(wrapper, 0, X);
+      fails += N_VGetSubvector_SensWrapper(wrapper, 0) != X;
+      N_VDestroy(wrapper);
+      fails += N_VGetArrayPointer(X) == NULL;
+    }
+  }
 
   /* Clone additional vectors for testing */
   Y = N_VClone(X);
@@ -426,7 +476,7 @@ void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
 sunscalartype get_element(N_Vector X, sunindextype i)
 {
   /* get i-th element of data array */
-  return NV_Ith_S(X, i);
+  return N_VGetArrayPointer(X)[i];
 }
 
 double max_time(N_Vector X, double time)

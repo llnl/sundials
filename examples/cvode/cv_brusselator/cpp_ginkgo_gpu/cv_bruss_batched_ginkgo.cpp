@@ -84,6 +84,7 @@
 #include <cvode/cvode.h> /* prototypes for CVODE fcts., consts. */
 #include <sunlinsol/sunlinsol_ginkgobatch.hpp> /* access to Ginkgo batch SUNLinearSolver */
 #include <sunlinsol/sunlinsol_spbcgs.h> /* access to SUNDIALS BiCGSTAB SUNLinearSolver */
+#include <sunmatrix/sunmatrix_ginkgo.hpp>
 
 #include "cv_bruss_batched_ginkgo.hpp"
 
@@ -263,7 +264,7 @@ int f_gpu(sunrealtype t, N_Vector y, N_Vector ydot, UserData* udata)
 
 int Jac_gpu(N_Vector y, SUNMatrix J, UserData* udata)
 {
-  auto Jgko = static_cast<SUNGkoMatrixTypeGPU*>(J->content)->GkoMtx();
+  auto Jgko = sundials::ginkgo::GetMatrix<GkoBatchMatrixTypeGPU>(J);
 
   sunrealtype* Jdata = Jgko->get_values();
   sunscalartype* ydata = N_VGetArrayPointer(y);
@@ -593,7 +594,7 @@ int main(int argc, char* argv[])
 
 int JacInit(SUNMatrix J)
 {
-  auto Jgko     = static_cast<SUNGkoMatrixType*>(J->content)->GkoMtx();
+  auto Jgko     = sundials::ginkgo::GetMatrix<GkoBatchMatrixType>(J);
   auto gko_exec = Jgko->get_executor();
 
   sunindextype* rowptrs = Jgko->get_row_ptrs();

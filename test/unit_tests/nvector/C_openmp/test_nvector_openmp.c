@@ -91,6 +91,13 @@ int main(int argc, char* argv[])
   /* Check vector length */
   fails += Test_N_VGetLength(X, 0);
 
+  /* Check number of threads */
+  if (N_VGetNumThreads_OpenMP(X) != nthreads)
+  {
+    printf(">>> FAILED test -- N_VGetNumThreads_OpenMP\n");
+    fails += 1;
+  }
+
   /* Check vector communicator */
   fails += Test_N_VGetCommunicator(X, SUN_COMM_NULL, 0);
 
@@ -295,7 +302,7 @@ void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
 sunscalartype get_element(N_Vector X, sunindextype i)
 {
   /* get i-th element of data array */
-  return NV_Ith_OMP(X, i);
+  return N_VGetArrayPointer(X)[i];
 }
 
 double max_time(N_Vector X, double time)

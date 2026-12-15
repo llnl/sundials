@@ -979,6 +979,8 @@ static int TaskLocalLSolve(N_Vector delta, void* arkode_mem)
   if (check_retval((void*)Bdata, "N_VGetArrayPointer", 0)) { return (-1); }
 
   /* solve the linear system at each mesh node */
+  sunscalartype** Jcols = SUNDenseMatrix_Cols(Jac);
+  sunscalartype* bdata = N_VGetArrayPointer(b_node);
   for (i = 0; i < N; i++)
   {
     /* fill in Jacobian entries for this mesh node */
@@ -989,19 +991,19 @@ static int TaskLocalLSolve(N_Vector delta, void* arkode_mem)
     w = Zdata[IDX(nvar, i, 2)];
 
     /* all vars wrt u */
-    SM_ELEMENT_D(Jac, 0, 0) = -k2 * w + 2.0 * k3 * u * v - k4;
-    SM_ELEMENT_D(Jac, 1, 0) = k2 * w - 2.0 * k3 * u * v;
-    SM_ELEMENT_D(Jac, 2, 0) = -k2 * w;
+    Jcols[0][0] = -k2 * w + 2.0 * k3 * u * v - k4;
+    Jcols[0][1] = k2 * w - 2.0 * k3 * u * v;
+    Jcols[0][2] = -k2 * w;
 
     /* all vars wrt v */
-    SM_ELEMENT_D(Jac, 0, 1) = k3 * u * u;
-    SM_ELEMENT_D(Jac, 1, 1) = -k3 * u * u;
-    SM_ELEMENT_D(Jac, 2, 1) = 0.0;
+    Jcols[1][0] = k3 * u * u;
+    Jcols[1][1] = -k3 * u * u;
+    Jcols[1][2] = 0.0;
 
     /* all vars wrt w */
-    SM_ELEMENT_D(Jac, 0, 2) = -k2 * u;
-    SM_ELEMENT_D(Jac, 1, 2) = k2 * u;
-    SM_ELEMENT_D(Jac, 2, 2) = -k2 * u - k6;
+    Jcols[2][0] = -k2 * u;
+    Jcols[2][1] = k2 * u;
+    Jcols[2][2] = -k2 * u - k6;
 
     /* I - gamma*J */
     SUNMatScaleAddI(-gamma, Jac);
@@ -1009,7 +1011,7 @@ static int TaskLocalLSolve(N_Vector delta, void* arkode_mem)
     /* grab just the portion of the vector 'b' for this mesh node */
     for (j = 0; j < nvar; ++j)
     {
-      N_VGetArrayPointer(b_node)[j] = Bdata[IDX(nvar, i, j)];
+      bdata[j] = Bdata[IDX(nvar, i, j)];
     }
 
     /* setup the linear system */
@@ -1236,6 +1238,7 @@ static int PSetup(double t, N_Vector y, N_Vector ydot, sunbooleantype jok,
 
   if (!jok)
   {
+    sunscalartype** Pcols = SUNDenseMatrix_Cols(P);
     /* setup the block diagonal preconditioner matrix */
     for (i = 0; i < N; i++)
     {
@@ -1248,19 +1251,19 @@ static int PSetup(double t, N_Vector y, N_Vector ydot, sunbooleantype jok,
       w = Ydata[IDX(nvar, i, 2)];
 
       /* all vars wrt u */
-      SM_ELEMENT_D(P, blocki, blocki)     = -k2 * w + 2.0 * k3 * u * v - k4;
-      SM_ELEMENT_D(P, blocki + 1, blocki) = k2 * w - 2.0 * k3 * u * v;
-      SM_ELEMENT_D(P, blocki + 2, blocki) = -k2 * w;
+      Pcols[blocki][blocki]     = -k2 * w + 2.0 * k3 * u * v - k4;
+      Pcols[blocki][blocki + 1] = k2 * w - 2.0 * k3 * u * v;
+      Pcols[blocki][blocki + 2] = -k2 * w;
 
       /* all vars wrt v */
-      SM_ELEMENT_D(P, blocki, blocki + 1)     = k3 * u * u;
-      SM_ELEMENT_D(P, blocki + 1, blocki + 1) = -k3 * u * u;
-      SM_ELEMENT_D(P, blocki + 2, blocki + 1) = 0.0;
+      Pcols[blocki + 1][blocki]     = k3 * u * u;
+      Pcols[blocki + 1][blocki + 1] = -k3 * u * u;
+      Pcols[blocki + 1][blocki + 2] = 0.0;
 
       /* all vars wrt w */
-      SM_ELEMENT_D(P, blocki, blocki + 2)     = -k2 * u;
-      SM_ELEMENT_D(P, blocki + 1, blocki + 2) = k2 * u;
-      SM_ELEMENT_D(P, blocki + 2, blocki + 2) = -k2 * u - k6;
+      Pcols[blocki + 2][blocki]     = -k2 * u;
+      Pcols[blocki + 2][blocki + 1] = k2 * u;
+      Pcols[blocki + 2][blocki + 2] = -k2 * u - k6;
     }
     SUNMatScaleAddI(-gamma, P);
 

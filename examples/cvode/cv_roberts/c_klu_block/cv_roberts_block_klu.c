@@ -47,18 +47,6 @@
 #include <sunlinsol/sunlinsol_klu.h> /* access to KLU sparse direct solver   */
 #include <sunmatrix/sunmatrix_sparse.h> /* access to sparse SUNMatrix           */
 
-/* User-defined vector and matrix accessor macro: Ith */
-
-/* These macros are defined in order to write code which exactly matches
-   the mathematical problem description given above.
-
-   Ith(v,i) references the ith component of the vector v, where i is in
-   the range [1..neq] and neq is defined below. The Ith macro is defined
-   using the N_VIth macro in nvector.h. N_VIth numbers the components of
-   a vector starting from 0. */
-
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* Ith numbers components 1..neq */
-
 /* Problem Constants */
 
 #define GROUPSIZE 3               /* number of equations per group */
@@ -144,22 +132,24 @@ int main(int argc, char* argv[])
   if (check_retval((void*)abstol, "N_VNew_Serial", 0)) { return (1); }
 
   /* Initialize y */
+  sunscalartype* ydata = N_VGetArrayPointer(y);
   for (groupj = 0; groupj < neq; groupj += GROUPSIZE)
   {
-    Ith(y, 1 + groupj) = Y1;
-    Ith(y, 2 + groupj) = Y2;
-    Ith(y, 3 + groupj) = Y3;
+    ydata[groupj] = Y1;
+    ydata[groupj + 1] = Y2;
+    ydata[groupj + 2] = Y3;
   }
 
   /* Set the scalar relative tolerance */
   reltol = RTOL;
 
   /* Set the vector absolute tolerance */
+  sunscalartype* atoldata = N_VGetArrayPointer(abstol);
   for (groupj = 0; groupj < neq; groupj += GROUPSIZE)
   {
-    Ith(abstol, 1 + groupj) = ATOL1;
-    Ith(abstol, 2 + groupj) = ATOL2;
-    Ith(abstol, 3 + groupj) = ATOL3;
+    atoldata[groupj] = ATOL1;
+    atoldata[groupj + 1] = ATOL2;
+    atoldata[groupj + 2] = ATOL3;
   }
 
   /* Call CVodeCreate to create the solver memory and specify the
@@ -213,8 +203,8 @@ int main(int argc, char* argv[])
     for (groupj = 0; groupj < 1; groupj++)
     {
       printf("group %lld: ", (long long int)groupj);
-      PrintOutput(t, Ith(y, 1 + GROUPSIZE * groupj),
-                  Ith(y, 2 + GROUPSIZE * groupj), Ith(y, 3 + GROUPSIZE * groupj));
+      PrintOutput(t, ydata[GROUPSIZE * groupj],
+                  ydata[GROUPSIZE * groupj + 1], ydata[GROUPSIZE * groupj + 2]);
     }
 
     if (check_retval(&retval, "CVode", 1)) { break; }
@@ -262,16 +252,17 @@ static int f(sunrealtype t, N_Vector y, N_Vector ydot, void* user_data)
 
   udata = (UserData*)user_data;
 
+  sunscalartype* ydata = N_VGetArrayPointer(y);
+  sunscalartype* dydata = N_VGetArrayPointer(ydot);
   for (groupj = 0; groupj < udata->neq; groupj += GROUPSIZE)
   {
-    y1 = Ith(y, 1 + groupj);
-    y2 = Ith(y, 2 + groupj);
-    y3 = Ith(y, 3 + groupj);
+    y1 = ydata[groupj];
+    y2 = ydata[groupj + 1];
+    y3 = ydata[groupj + 2];
 
-    yd1 = Ith(ydot, 1 + groupj) = SUN_RCONST(-0.04) * y1 +
-                                  SUN_RCONST(1.0e4) * y2 * y3;
-    yd3 = Ith(ydot, 3 + groupj) = SUN_RCONST(3.0e7) * y2 * y2;
-    Ith(ydot, 2 + groupj)       = -yd1 - yd3;
+    yd1 = dydata[groupj] = SUN_RCONST(-0.04) * y1 + SUN_RCONST(1.0e4) * y2 * y3;
+    yd3 = dydata[groupj + 2] = SUN_RCONST(3.0e7) * y2 * y2;
+    dydata[groupj + 1] = -yd1 - yd3;
   }
 
   return (0);

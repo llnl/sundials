@@ -702,6 +702,11 @@ sunbooleantype N_VIsManagedMemory_Sycl(N_Vector x)
   return NVEC_SYCL_PRIVATE(x)->use_managed_mem;
 }
 
+::sycl::queue* N_VGetQueue_Sycl(N_Vector x)
+{
+  return NVEC_SYCL_QUEUE(x);
+}
+
 SUNErrCode N_VSetKernelExecPolicy_Sycl(N_Vector x,
                                        SUNSyclExecPolicy* stream_exec_policy,
                                        SUNSyclExecPolicy* reduce_exec_policy)

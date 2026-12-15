@@ -140,7 +140,8 @@ int main(int argc, char* argv[])
     {
       if (j - uband <= i && i <= j + lband)
       {
-        SM_ELEMENT_B(AT, j, i) = SUNCONJ(SM_ELEMENT_B(A, i, j));
+        SUNBandMatrix_Column(AT, i)[j - i] =
+          SUNCONJ(SUNBandMatrix_Column(A, j)[i - j]);
       }
     }
   }

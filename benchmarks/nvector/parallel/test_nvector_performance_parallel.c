@@ -235,7 +235,7 @@ void collect_times(N_Vector X, double* times, int ntimes)
   MPI_Comm comm;
   int myid;
 
-  comm = NV_COMM_P(X);
+  comm = N_VGetCommunicator(X);
   MPI_Comm_rank(comm, &myid);
 
   if (myid == 0)

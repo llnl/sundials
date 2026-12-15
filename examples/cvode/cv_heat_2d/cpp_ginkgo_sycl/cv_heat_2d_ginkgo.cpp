@@ -352,7 +352,7 @@ int J(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J, void* user_data,
   const sunrealtype cy = ky / (dy * dy);
   const sunrealtype cc = -TWO * (cx + cy);
 
-  auto J_gko = static_cast<SUNGkoMatrixType*>(J->content)->GkoMtx();
+  auto J_gko = sundials::ginkgo::GetMatrix<GkoMatrixType>(J);
 
   sunindextype* row_ptrs = J_gko->get_row_ptrs();
   sunindextype* col_idxs = J_gko->get_col_idxs();

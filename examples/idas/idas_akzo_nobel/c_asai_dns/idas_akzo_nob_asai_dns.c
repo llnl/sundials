@@ -40,7 +40,7 @@
 #include <sunmatrix/sunmatrix_dense.h> /* access to dense SUNMatrix            */
 
 /* Accessor macros */
-#define Ith(v, i) NV_Ith_S(v, i - 1) /* i-th vector component */
+#define Ith(v, i) (N_VGetArrayPointer(v)[(i) - 1]) /* i-th vector component */
 
 /* Problem Constants */
 #define NEQ 6

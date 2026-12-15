@@ -1057,12 +1057,15 @@ static int Js(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   // fill in the Jacobian:
   //   [G  e]*[1-(u^2-r(t)-2)/(2*u^2),  0] + [-r'(t)/(2*u^2),  0]
   //   [0  0] [0,  1-(v^2-s(t)-2)/(2*v^2)]   [0,               0]
-  t11                   = ONE - (u * u - r(t, opts) - TWO) / (TWO * u * u);
-  t22                   = ONE - (v * v - s(t, opts) - TWO) / (TWO * v * v);
-  SM_ELEMENT_D(J, 0, 0) = opts->G * t11 - rdot(t, opts) / (TWO * u * u);
-  SM_ELEMENT_D(J, 0, 1) = opts->e * t22;
-  SM_ELEMENT_D(J, 1, 0) = ZERO;
-  SM_ELEMENT_D(J, 1, 1) = ZERO;
+  t11 = ONE - (u * u - r(t, opts) - TWO) / (TWO * u * u);
+  t22 = ONE - (v * v - s(t, opts) - TWO) / (TWO * v * v);
+
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
+  J_cols[0][0] = opts->G * t11 - rdot(t, opts) / (TWO * u * u);
+  J_cols[1][0] = opts->e * t22;
+  J_cols[0][1] = ZERO;
+  J_cols[1][1] = ZERO;
 
   // Return with success
   return 0;
@@ -1080,12 +1083,15 @@ static int Jsi(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   // fill in the Jacobian:
   //   [G  e]*[1-(u^2-r(t)-2)/(2*u^2),  0]
   //   [0  0] [0,  1-(v^2-s(t)-2)/(2*v^2)]
-  t11                   = ONE - (u * u - r(t, opts) - TWO) / (TWO * u * u);
-  t22                   = ONE - (v * v - s(t, opts) - TWO) / (TWO * v * v);
-  SM_ELEMENT_D(J, 0, 0) = opts->G * t11;
-  SM_ELEMENT_D(J, 0, 1) = opts->e * t22;
-  SM_ELEMENT_D(J, 1, 0) = ZERO;
-  SM_ELEMENT_D(J, 1, 1) = ZERO;
+  t11 = ONE - (u * u - r(t, opts) - TWO) / (TWO * u * u);
+  t22 = ONE - (v * v - s(t, opts) - TWO) / (TWO * v * v);
+
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
+  J_cols[0][0] = opts->G * t11;
+  J_cols[1][0] = opts->e * t22;
+  J_cols[0][1] = ZERO;
+  J_cols[1][1] = ZERO;
 
   // Return with success
   return 0;
@@ -1103,12 +1109,15 @@ static int Jn(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J,
   // fill in the Jacobian:
   //   [G  e]*[1-(u^2-r(t)-2)/(2*u^2),  0] + [-r'(t)/(2*u^2),  0]
   //   [e -1] [0,  1-(v^2-s(t)-2)/(2*v^2)]   [0,  -s'(t)/(2*v^2)]
-  t11                   = ONE - (u * u - r(t, opts) - TWO) / (TWO * u * u);
-  t22                   = ONE - (v * v - s(t, opts) - TWO) / (TWO * v * v);
-  SM_ELEMENT_D(J, 0, 0) = opts->G * t11 - rdot(t, opts) / (TWO * u * u);
-  SM_ELEMENT_D(J, 0, 1) = opts->e * t22;
-  SM_ELEMENT_D(J, 1, 0) = opts->e * t11;
-  SM_ELEMENT_D(J, 1, 1) = -t22 - sdot(t, opts) / (TWO * v * v);
+  t11 = ONE - (u * u - r(t, opts) - TWO) / (TWO * u * u);
+  t22 = ONE - (v * v - s(t, opts) - TWO) / (TWO * v * v);
+
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
+  J_cols[0][0] = opts->G * t11 - rdot(t, opts) / (TWO * u * u);
+  J_cols[1][0] = opts->e * t22;
+  J_cols[0][1] = opts->e * t11;
+  J_cols[1][1] = -t22 - sdot(t, opts) / (TWO * v * v);
 
   // Return with success
   return 0;

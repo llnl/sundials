@@ -163,26 +163,30 @@ int main(int argc, char* argv[])
   Imem->delnrm       = ZERO;
   Imem->normfn_calls = 0;
 
+  sunscalartype* y0_data   = N_VGetArrayPointer(Imem->y0);
+  sunscalartype* ycor_data = N_VGetArrayPointer(Imem->ycor);
+  sunscalartype* w_data    = N_VGetArrayPointer(Imem->w);
+
   /* set initial guess for the state */
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
-  NV_Ith_S(Imem->y0, 0) = SUN_CCONST(0.0, 0.5);;
-  NV_Ith_S(Imem->y0, 1) = SUN_CCONST(0.5, 0.0);;
-  NV_Ith_S(Imem->y0, 2) = SUN_CCONST(1.0, 0.0);;
+  y0_data[0] = SUN_CCONST(0.0, 0.5);;
+  y0_data[1] = SUN_CCONST(0.5, 0.0);;
+  y0_data[2] = SUN_CCONST(1.0, 0.0);;
 #else
-  NV_Ith_S(Imem->y0, 0) = HALF;
-  NV_Ith_S(Imem->y0, 1) = HALF;
-  NV_Ith_S(Imem->y0, 2) = HALF;
+  y0_data[0] = HALF;
+  y0_data[1] = HALF;
+  y0_data[2] = HALF;
 #endif
 
   /* set initial guess for the correction */
-  NV_Ith_S(Imem->ycor, 0) = ZERO;
-  NV_Ith_S(Imem->ycor, 1) = ZERO;
-  NV_Ith_S(Imem->ycor, 2) = ZERO;
+  ycor_data[0] = ZERO;
+  ycor_data[1] = ZERO;
+  ycor_data[2] = ZERO;
 
   /* set weights for norm */
-  NV_Ith_S(Imem->w, 0) = ONE;
-  NV_Ith_S(Imem->w, 1) = ONE;
-  NV_Ith_S(Imem->w, 2) = ONE;
+  w_data[0] = ONE;
+  w_data[1] = ONE;
+  w_data[2] = ONE;
 
   /* create dense matrix */
   Imem->A = SUNDenseMatrix(NEQ, NEQ, sunctx);
@@ -246,28 +250,30 @@ int main(int argc, char* argv[])
   /* update the initial guess with the final correction */
   N_VLinearSum(ONE, Imem->y0, ONE, Imem->ycor, Imem->ycur);
 
+  sunscalartype* ycur_data = N_VGetArrayPointer(Imem->ycur);
+
   /* print the solution */
   printf("Solution:\n");
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
-  printf("y1 = %" GSYM " + %" GSYM "i\n", SUN_REAL(NV_Ith_S(Imem->ycur, 0)), SUN_IMAG(NV_Ith_S(Imem->ycur, 0)));
-  printf("y2 = %" GSYM " + %" GSYM "i\n", SUN_REAL(NV_Ith_S(Imem->ycur, 1)), SUN_IMAG(NV_Ith_S(Imem->ycur, 1)));
-  printf("y3 = %" GSYM " + %" GSYM "i\n", SUN_REAL(NV_Ith_S(Imem->ycur, 2)), SUN_IMAG(NV_Ith_S(Imem->ycur, 2)));
+  printf("y1 = %" GSYM " + %" GSYM "i\n", SUN_REAL(ycur_data[0]), SUN_IMAG(ycur_data[0]));
+  printf("y2 = %" GSYM " + %" GSYM "i\n", SUN_REAL(ycur_data[1]), SUN_IMAG(ycur_data[1]));
+  printf("y3 = %" GSYM " + %" GSYM "i\n", SUN_REAL(ycur_data[2]), SUN_IMAG(ycur_data[2]));
 #else
-  printf("y1 = %" GSYM "\n", NV_Ith_S(Imem->ycur, 0));
-  printf("y2 = %" GSYM "\n", NV_Ith_S(Imem->ycur, 1));
-  printf("y3 = %" GSYM "\n", NV_Ith_S(Imem->ycur, 2));
+  printf("y1 = %" GSYM "\n", ycur_data[0]);
+  printf("y2 = %" GSYM "\n", ycur_data[1]);
+  printf("y3 = %" GSYM "\n", ycur_data[2]);
 #endif
 
   /* print the solution error */
   printf("Solution Error:\n");
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
-  printf("y1 = %" GSYM " + %" GSYM "i\n", SUN_REAL(NV_Ith_S(Imem->ycur, 0) - Y1_R), SUN_IMAG(NV_Ith_S(Imem->ycur, 0) - Y1_I));
-  printf("y2 = %" GSYM " + %" GSYM "i\n", SUN_REAL(NV_Ith_S(Imem->ycur, 1) - Y2_R), SUN_IMAG(NV_Ith_S(Imem->ycur, 1) - Y2_I));
-  printf("y3 = %" GSYM " + %" GSYM "i\n", SUN_REAL(NV_Ith_S(Imem->ycur, 2) - Y3_R), SUN_IMAG(NV_Ith_S(Imem->ycur, 2) - Y3_I));
+  printf("y1 = %" GSYM " + %" GSYM "i\n", SUN_REAL(ycur_data[0] - Y1_R), SUN_IMAG(ycur_data[0] - Y1_I));
+  printf("y2 = %" GSYM " + %" GSYM "i\n", SUN_REAL(ycur_data[1] - Y2_R), SUN_IMAG(ycur_data[1] - Y2_I));
+  printf("y3 = %" GSYM " + %" GSYM "i\n", SUN_REAL(ycur_data[2] - Y3_R), SUN_IMAG(ycur_data[2] - Y3_I));
 #else
-  printf("e1 = %" GSYM "\n", NV_Ith_S(Imem->ycur, 0) - Y1);
-  printf("e2 = %" GSYM "\n", NV_Ith_S(Imem->ycur, 1) - Y2);
-  printf("e3 = %" GSYM "\n", NV_Ith_S(Imem->ycur, 2) - Y3);
+  printf("e1 = %" GSYM "\n", ycur_data[0] - Y1);
+  printf("e2 = %" GSYM "\n", ycur_data[1] - Y2);
+  printf("e3 = %" GSYM "\n", ycur_data[2] - Y3);
 #endif
 
   /* get the number of linear iterations */
@@ -406,20 +412,23 @@ int Res(N_Vector ycor, N_Vector f, void* mem)
   /* update state based on current correction */
   N_VLinearSum(ONE, Imem->y0, ONE, Imem->ycor, Imem->ycur);
 
+  sunscalartype* ycur_data = N_VGetArrayPointer(Imem->ycur);
+  sunscalartype* f_data    = N_VGetArrayPointer(f);
+
   /* get vector components */
-  y1 = NV_Ith_S(Imem->ycur, 0);
-  y2 = NV_Ith_S(Imem->ycur, 1);
-  y3 = NV_Ith_S(Imem->ycur, 2);
+  y1 = ycur_data[0];
+  y2 = ycur_data[1];
+  y3 = ycur_data[2];
 
   /* compute the residual function */
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
-  NV_Ith_S(f, 0) = FOUR * y1 - SUNsin(y2) - SUN_I * y3 - ONE;
-  NV_Ith_S(f, 1) = -y1 * y1 + FIVE * y2 - SUNcos(y3) - TWO * SUN_I;
-  NV_Ith_S(f, 2) = -SUNexp(-y1) - y2 + SIX * y3 - THREE;
+  f_data[0] = FOUR * y1 - SUNsin(y2) - SUN_I * y3 - ONE;
+  f_data[1] = -y1 * y1 + FIVE * y2 - SUNcos(y3) - TWO * SUN_I;
+  f_data[2] = -SUNexp(-y1) - y2 + SIX * y3 - THREE;
 #else
-  NV_Ith_S(f, 0) = y1 * y1 + y2 * y2 + y3 * y3 - ONE;
-  NV_Ith_S(f, 1) = TWO * y1 * y1 + y2 * y2 - FOUR * y3;
-  NV_Ith_S(f, 2) = THREE * (y1 * y1) - FOUR * y2 + y3 * y3;
+  f_data[0] = y1 * y1 + y2 * y2 + y3 * y3 - ONE;
+  f_data[1] = TWO * y1 * y1 + y2 * y2 - FOUR * y3;
+  f_data[2] = THREE * (y1 * y1) - FOUR * y2 + y3 * y3;
 #endif
 
   /* return success */
@@ -445,34 +454,37 @@ int Jac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix J, void* user_data,
 {
   sunscalartype y1, y2, y3;
 
-  y1 = NV_Ith_S(y, 0);
-  y2 = NV_Ith_S(y, 1);
-  y3 = NV_Ith_S(y, 2);
+  sunscalartype* y_data  = N_VGetArrayPointer(y);
+  sunscalartype** J_cols = SUNDenseMatrix_Cols(J);
+
+  y1 = y_data[0];
+  y2 = y_data[1];
+  y3 = y_data[2];
 
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
-  SM_ELEMENT_D(J, 0, 0) = FOUR;
-  SM_ELEMENT_D(J, 0, 1) = -SUNcos(y2);
-  SM_ELEMENT_D(J, 0, 2) = -SUN_I;
+  J_cols[0][0] = FOUR;
+  J_cols[1][0] = -SUNcos(y2);
+  J_cols[2][0] = -SUN_I;
 
-  SM_ELEMENT_D(J, 1, 0) = -TWO * y1;
-  SM_ELEMENT_D(J, 1, 1) = FIVE;
-  SM_ELEMENT_D(J, 1, 2) = SUNsin(y3);
+  J_cols[0][1] = -TWO * y1;
+  J_cols[1][1] = FIVE;
+  J_cols[2][1] = SUNsin(y3);
 
-  SM_ELEMENT_D(J, 2, 0) = SUNexp(-y1);
-  SM_ELEMENT_D(J, 2, 1) = -ONE;
-  SM_ELEMENT_D(J, 2, 2) = SIX;
+  J_cols[0][2] = SUNexp(-y1);
+  J_cols[1][2] = -ONE;
+  J_cols[2][2] = SIX;
 #else
-  SM_ELEMENT_D(J, 0, 0) = TWO * y1;
-  SM_ELEMENT_D(J, 0, 1) = TWO * y2;
-  SM_ELEMENT_D(J, 0, 2) = TWO * y3;
+  J_cols[0][0] = TWO * y1;
+  J_cols[1][0] = TWO * y2;
+  J_cols[2][0] = TWO * y3;
 
-  SM_ELEMENT_D(J, 1, 0) = FOUR * y1;
-  SM_ELEMENT_D(J, 1, 1) = TWO * y2;
-  SM_ELEMENT_D(J, 1, 2) = -FOUR;
+  J_cols[0][1] = FOUR * y1;
+  J_cols[1][1] = TWO * y2;
+  J_cols[2][1] = -FOUR;
 
-  SM_ELEMENT_D(J, 2, 0) = SIX * y1;
-  SM_ELEMENT_D(J, 2, 1) = -FOUR;
-  SM_ELEMENT_D(J, 2, 2) = TWO * y3;
+  J_cols[0][2] = SIX * y1;
+  J_cols[1][2] = -FOUR;
+  J_cols[2][2] = TWO * y3;
 #endif
 
   return (0);
