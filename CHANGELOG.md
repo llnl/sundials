@@ -85,6 +85,53 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+Serial vectors can now opt into real and complex single and double storage
+through `SUNDIALS_SERIAL_PRECISIONS`, subject to the working-precision limit.
+The default remains working-only. Tagged construction, cloning, conversion,
+and raw storage access are available through the precision APIs.
+
+Added 16 NVECTOR and two SUNMatrix complex operations in both REAL and
+COMPLEX builds, without changing the regular operations. By-value coefficients
+use `SUNComplexCoefficient`, the C-compatible carrier for C++ callers and an
+alias for `suncomplextype` in C. Coefficient arrays and results use
+`suncomplextype*`. Dedicated slots take precedence and return their status.
+Otherwise, COMPLEX builds use the regular operations unchanged. REAL fallback
+requires registered real storage formats; unsupported domains return
+`SUN_ERR_NOT_IMPLEMENTED` before modifying outputs. The fallback projects
+coefficients to their real parts, warns when error checks are enabled and a
+nonzero imaginary part is discarded, and promotes dot products with zero
+imaginary part. The complex allreduce instead preserves both components
+using a single real collective with twice the complex entry count.
+
+Added format checks at package initialization and solver boundaries. Package
+state inputs and third-party backends require the working format. In REAL
+builds the built-in iterative solvers and vector QR routines reject complex
+templates and operands rather than applying real scalar arithmetic to them.
+
+Added per-backend mixed-precision format requests and compile-time half and
+bfloat16 capability probes. Requested formats are reported separately from
+formats implemented by the current kernels.
+
+Added a `SUNContext` precision format registry in `sundials/sundials_precision.h`
+for looking up built-in format descriptors and registering custom descriptors.
+The registry provides metadata only: it does not imply backend format support,
+change vectors, or provide host conversion hooks.
+
+Added generic NVECTOR and SUNMatrix APIs to query storage formats, clone at a
+requested format without copying values, convert into an existing destination,
+and access raw storage. Conversion dispatches to the destination backend, which
+checks dimensions before modifying the destination; the generic APIs do not
+expand backend format support. NVECTOR also has raw host
+and device setters and exact-match typed getters for `float`, `double`,
+`suncomplexfloat`, and `suncomplexdouble`, with matching C++ helpers. Storage
+pointer getters can return `NULL`, even for a supported format.
+
+Added `N_VMakeWithPrecision_Serial`, `N_VMakeWithPrecision_Cuda`,
+`N_VMakeManagedWithPrecision_Cuda`, `N_VMakeWithPrecision_Hip`, and
+`N_VMakeManagedWithPrecision_Hip`. These constructors borrow the supplied
+storage and accept only the configured working format; CUDA and HIP remain
+real-only.
+
 Migrated KINSOL examples from vector/matrix content macros to accessor
 functions, including OpenMP and SuperLU_MT variants.
 

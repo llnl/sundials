@@ -54,12 +54,30 @@ foreach(_backend IN LISTS _SUNDIALS_PRECISION_BACKENDS)
            "#define SUNDIALS_${_backend}_REQUEST_PRECISION_${_format} 1\n")
   endforeach()
 
-  # Until the format-specific kernels land, each enabled module only builds
-  # its working format. In complex builds the legacy CUDA vector is disabled.
-  if(NOT _backend STREQUAL "CUDA" OR SUNDIALS_ENABLE_NVECTOR_CUDA)
-    string(APPEND SUNDIALS_CONFIGH_PRECISIONS
-           "#define SUNDIALS_${_backend}_HAVE_PRECISION_${_SUNDIALS_WORKING_FORMAT} 1\n")
+  # In complex builds the legacy CUDA vector is disabled.
+  if(_backend STREQUAL "CUDA" AND NOT SUNDIALS_ENABLE_NVECTOR_CUDA)
+    continue()
   endif()
+
+  set(_compiled "${_SUNDIALS_WORKING_FORMAT}")
+  if(_backend STREQUAL "SERIAL")
+    set(_serial_multi FALSE)
+    foreach(_format IN LISTS SUNDIALS_SERIAL_REQUESTED_PRECISIONS)
+      if(NOT _format STREQUAL _SUNDIALS_WORKING_FORMAT AND
+         _format MATCHES "^(COMPLEX_)?(SINGLE|DOUBLE)$")
+        list(APPEND _compiled "${_format}")
+        set(_serial_multi TRUE)
+      endif()
+    endforeach()
+    if(_serial_multi)
+      string(APPEND SUNDIALS_CONFIGH_PRECISIONS
+             "#define SUNDIALS_SERIAL_MULTI_FORMAT 1\n")
+    endif()
+  endif()
+  foreach(_format IN LISTS _compiled)
+    string(APPEND SUNDIALS_CONFIGH_PRECISIONS
+           "#define SUNDIALS_${_backend}_HAVE_PRECISION_${_format} 1\n")
+  endforeach()
 endforeach()
 
 set(SUNDIALS_CONFIGH_COMPUTE_PRECISIONS "")

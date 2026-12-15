@@ -333,17 +333,22 @@ static int test_custom_vector(SUNContext ctx)
   content.precision        = ALTERNATE_PRECISION;
   content.host             = &converted;
   CHECK(N_VConvert(serial, w) == SUN_SUCCESS && converted == 3);
-  /* A source hook is not a fallback when the destination has no hook. */
+  /* The source conversion hook cannot override the destination's policy. */
   CHECK(N_VConvert(w, serial) == SUN_ERR_ARG_INCOMPATIBLE && data == 3);
   w->ops->nvconvert = NULL;
   converted         = -1;
   CHECK(N_VConvert(serial, w) == SUN_ERR_ARG_INCOMPATIBLE && converted == -1);
 
   CHECK(N_VCopyOps(serial, w) == SUN_SUCCESS);
-  CHECK(!w->ops->nvgetprecision && !w->ops->nvclonewithprecision &&
-        !w->ops->nvconvert && !w->ops->nvgetarraypointerraw &&
-        !w->ops->nvgetdevicearraypointerraw && !w->ops->nvsetarraypointerraw &&
-        !w->ops->nvsetdevicearraypointerraw);
+  CHECK(w->ops->nvgetprecision == serial->ops->nvgetprecision &&
+        w->ops->nvclonewithprecision == serial->ops->nvclonewithprecision &&
+        w->ops->nvconvert == serial->ops->nvconvert &&
+        w->ops->nvgetarraypointerraw == serial->ops->nvgetarraypointerraw &&
+        w->ops->nvgetdevicearraypointerraw ==
+          serial->ops->nvgetdevicearraypointerraw &&
+        w->ops->nvsetarraypointerraw == serial->ops->nvsetarraypointerraw &&
+        w->ops->nvsetdevicearraypointerraw ==
+          serial->ops->nvsetdevicearraypointerraw);
   N_VDestroy(serial);
   N_VFreeEmpty(w);
   N_VFreeEmpty(v);

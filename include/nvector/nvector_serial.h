@@ -93,7 +93,22 @@ N_Vector N_VMake_Serial(sunindextype vec_length, sunscalartype* v_data_1d,
 /* Release owned storage and borrow v_data; an unchanged pointer keeps ownership. */
 SUNDIALS_EXPORT
 SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* v_data, N_Vector v);
-/* Borrows v_data, which must have SUN_PRECISION_WORKING storage. */
+/* Allocate uninitialized storage in a compiled Serial format. Arithmetic
+   requires matching storage formats. N_VConvert allows width changes and
+   real-to-complex promotion, but not complex-to-real projection. When
+   converting between different formats, the buffers must not overlap. */
+SUNDIALS_EXPORT
+N_Vector N_VNewWithPrecision_Serial(sunindextype length, SUNPrecision precision,
+                                    SUNContext sunctx);
+
+/* Borrow v_data, which must match the requested storage format. Use raw or
+   format-specific accessors for non-working storage. For a non-working
+   vector, setting a different raw pointer releases any owned data and borrows
+   the replacement. N_VBufSize reports storage size in bytes.
+
+   Coefficients and scalar dot-product results still use sunscalartype.
+   Non-real coefficients for real storage and complex scalar dot products in
+   a real build are rejected. N_VDotProdReal remains available in both builds. */
 SUNDIALS_EXPORT
 N_Vector N_VMakeWithPrecision_Serial(sunindextype length, SUNPrecision precision,
                                      void* v_data, SUNContext sunctx);

@@ -78,6 +78,21 @@ foreach(example_tuple ${nvector_serial_examples})
 
 endforeach(example_tuple ${nvector_serial_examples})
 
+sundials_add_executable(test_nvector_serial_formats
+                        test_nvector_serial_formats.cpp)
+target_link_libraries(test_nvector_serial_formats PRIVATE sundials_nvecserial)
+# Require requested formats independently of the backend's capability gates.
+set(serial_format_test_args)
+foreach(format IN LISTS SUNDIALS_SERIAL_REQUESTED_PRECISIONS)
+  if(format MATCHES "^(COMPLEX_)?(SINGLE|DOUBLE)$")
+    list(APPEND serial_format_test_args ${format})
+  endif()
+endforeach()
+sundials_add_test(
+  test_nvector_serial_formats test_nvector_serial_formats
+  TEST_ARGS ${serial_format_test_args}
+  NO_DIFF)
+
 # Add the build and install targets for each example
 foreach(example_tuple ${nvector_serial_fortran_examples})
 
