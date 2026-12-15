@@ -85,6 +85,11 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
+ManyVector, MPIManyVector, and MPIPlusX now report their child storage formats
+and forward precision-aware cloning and conversion. A child-format mismatch
+in the query produces `SUN_PRECISION_COMPOSITE`. Packed buffers concatenate
+child payloads and still require a matching destination layout.
+
 Serial vectors can now opt into real and complex single and double storage
 through `SUNDIALS_SERIAL_PRECISIONS`, subject to the working-precision limit.
 The default remains working-only. Tagged construction, cloning, conversion,

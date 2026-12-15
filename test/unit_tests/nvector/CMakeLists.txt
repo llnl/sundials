@@ -58,6 +58,34 @@ if(SUNDIALS_ENABLE_NVECTOR_MANYVECTOR)
   add_subdirectory(manyvector)
 endif()
 
+# The fixture needs both real storage widths, even in a COMPLEX build.
+if("SINGLE" IN_LIST SUNDIALS_SERIAL_REQUESTED_PRECISIONS AND "DOUBLE" IN_LIST
+   SUNDIALS_SERIAL_REQUESTED_PRECISIONS)
+  if(SUNDIALS_ENABLE_NVECTOR_MANYVECTOR)
+    sundials_add_executable(test_nvector_manyvector_formats
+                            test_nvector_manyvector_formats.cpp)
+    target_link_libraries(test_nvector_manyvector_formats
+                          PRIVATE sundials_nvecmanyvector sundials_nvecserial)
+    sundials_add_test(test_nvector_manyvector_formats
+                      test_nvector_manyvector_formats NO_DIFF)
+  endif()
+  if(SUNDIALS_ENABLE_MPI AND SUNDIALS_ENABLE_NVECTOR_MPIMANYVECTOR)
+    sundials_add_executable(test_nvector_mpimanyvector_formats
+                            test_nvector_manyvector_formats.cpp)
+    target_compile_definitions(test_nvector_mpimanyvector_formats
+                               PRIVATE TEST_MPIMANYVECTOR)
+    target_link_libraries(
+      test_nvector_mpimanyvector_formats PRIVATE sundials_nvecmpimanyvector
+                                                 sundials_nvecmpiplusx
+                                                 sundials_nvecserial MPI::MPI_C)
+    sundials_add_test(
+      test_nvector_mpimanyvector_formats test_nvector_mpimanyvector_formats
+      MPI_NPROCS 2 NO_DIFF)
+    set_tests_properties(test_nvector_mpimanyvector_formats
+                         PROPERTIES TIMEOUT 30 PROCESSORS 2)
+  endif()
+endif()
+
 if(SUNDIALS_ENABLE_NVECTOR_PARHYP)
   add_subdirectory(parhyp)
 endif()

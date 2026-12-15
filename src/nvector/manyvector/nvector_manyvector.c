@@ -18,8 +18,11 @@
  * of the NVECTOR package.
  * -----------------------------------------------------------------*/
 
+#include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_errors.h>
@@ -52,6 +55,9 @@ static SUNErrCode MVAPPEND(nvBufSize)(N_Vector x, sunindextype* size);
 static SUNErrCode MVAPPEND(nvBufUnpack)(N_Vector x, void* buf);
 static N_Vector MVAPPEND(nvCloneEmpty)(N_Vector w);
 static N_Vector MVAPPEND(nvClone)(N_Vector w);
+static N_Vector MVAPPEND(nvCloneWithPrecision)(N_Vector w,
+                                               SUNPrecision precision);
+static SUNErrCode MVAPPEND(nvConvert)(N_Vector source, N_Vector destination);
 static void MVAPPEND(nvCompare)(sunrealtype c, N_Vector x, N_Vector z);
 static void MVAPPEND(nvConst)(sunscalartype c, N_Vector z);
 static sunbooleantype MVAPPEND(nvConstrMaskLocal)(N_Vector c, N_Vector x,
@@ -71,6 +77,8 @@ static SUNErrCode MVAPPEND(nvScaleVectorArray)(int nvec, sunscalartype* c,
 static SUNErrCode MVAPPEND(nvConstVectorArray)(int nvecs, sunscalartype c,
                                                N_Vector* Z);
 static sunindextype MVAPPEND(nvGetLength)(N_Vector v);
+static sunindextype MVAPPEND(nvGetLocalLength)(N_Vector v);
+static SUNPrecision MVAPPEND(nvGetPrecision)(N_Vector v);
 static N_Vector_ID MVAPPEND(nvGetVectorID)(N_Vector v);
 static sunbooleantype MVAPPEND(nvInvTestLocal)(N_Vector x, N_Vector z);
 static void MVAPPEND(nvInv)(N_Vector x, N_Vector z);
@@ -131,13 +139,40 @@ static sunrealtype MVAPPEND(nvMin)(N_Vector x);
 #define MANYVECTOR_SUBVECS(v)     (MANYVECTOR_CONTENT(v)->subvec_array)
 #define MANYVECTOR_SUBVEC(v, i)   (MANYVECTOR_SUBVECS(v)[i])
 #define MANYVECTOR_OWN_DATA(v)    (MANYVECTOR_CONTENT(v)->own_data)
+#define MANYVECTOR_INDEX_MAX \
+  (sizeof(sunindextype) == sizeof(int32_t) ? INT32_MAX : INT64_MAX)
 
 /* -----------------------------------------------------------------
    Prototypes of utility routines
    -----------------------------------------------------------------*/
-static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty);
+static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty,
+                                const SUNPrecision* precisions,
+                                sunbooleantype per_subvector);
 #ifdef MANYVECTOR_BUILD_WITH_MPI
 static int SubvectorMPIRank(N_Vector w);
+
+static SUNErrCode ManyVectorAgreeError(MPI_Comm comm, SUNErrCode error)
+{
+  if (comm == MPI_COMM_NULL) { return error; }
+
+  int inter;
+  int local = error;
+  int remote;
+  if (MPI_Comm_test_inter(comm, &inter) != MPI_SUCCESS ||
+      MPI_Allreduce(&local, &remote, 1, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
+  {
+    return SUN_ERR_MPI_FAIL;
+  }
+  if (!inter) { return (SUNErrCode)remote; }
+
+  /* On an intercommunicator the first reduction only sees the remote group.
+     Reduce again so both groups see the combined result. */
+  if (MPI_Allreduce(&remote, &local, 1, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
+  {
+    return SUN_ERR_MPI_FAIL;
+  }
+  return (SUNErrCode)(local < remote ? local : remote);
+}
 #endif
 static SUNErrCode MVAPPEND(VdotProdLocal)(N_Vector x, N_Vector y,
                                                  sunscalartype* result);
@@ -155,32 +190,77 @@ N_Vector N_VMake_MPIManyVector(MPI_Comm comm, sunindextype num_subvectors,
                                N_Vector* vec_array, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  N_Vector v;
-  N_VectorContent_MPIManyVector content;
-  sunindextype i, local_length;
-  int rank;
+  N_Vector v                            = NULL;
+  N_VectorContent_MPIManyVector content = NULL;
+  sunindextype local_length             = 0;
+  SUNErrCode err                        = SUN_SUCCESS;
 
-  /* Check that input N_Vectors are non-NULL */
-  SUNAssertNull(vec_array, SUN_ERR_ARG_CORRUPT);
-  for (i = 0; i < num_subvectors; i++)
+  if (!vec_array) { err = SUN_ERR_ARG_CORRUPT; }
+  else if (num_subvectors < 0 ||
+           (uintmax_t)num_subvectors > SIZE_MAX / sizeof(N_Vector))
   {
-    SUNAssertNull(vec_array[i], SUN_ERR_ARG_CORRUPT);
+    err = SUN_ERR_ARG_OUTOFRANGE;
   }
 
-  /* Create vector */
-  v = NULL;
+  /* Only the root of each subvector contributes its global length. */
+  for (sunindextype i = 0; err == SUN_SUCCESS && i < num_subvectors; i++)
+  {
+    N_Vector child = vec_array[i];
+    if (!child || !child->ops) { err = SUN_ERR_ARG_CORRUPT; }
+    else if (!child->ops->nvgetlength) { err = SUN_ERR_NOT_IMPLEMENTED; }
+    else
+    {
+      int rank = SubvectorMPIRank(child);
+      if (rank < 0) { err = SUN_ERR_MPI_FAIL; }
+      else if (rank == 0)
+      {
+        sunindextype length = N_VGetLength(child);
+        if (length < 0 || length > MANYVECTOR_INDEX_MAX - local_length)
+        {
+          err = SUN_ERR_ARG_OUTOFRANGE;
+        }
+        else { local_length += length; }
+      }
+    }
+  }
+  err = ManyVectorAgreeError(comm, err);
+  if (err != SUN_SUCCESS) { goto fail; }
+
   v = N_VNewEmpty(sunctx);
-  SUNCheckLastErrNull();
+  if (v) { content = malloc(sizeof *content); }
+  if (content)
+  {
+    content->comm           = MPI_COMM_NULL;
+    content->num_subvectors = num_subvectors;
+    content->own_data       = SUNFALSE;
+    content->subvec_array   = NULL;
+    v->content              = content;
+    if (num_subvectors > 0)
+    {
+      content->subvec_array = malloc((size_t)num_subvectors * sizeof(N_Vector));
+    }
+  }
 
   /* Attach operations */
 
   /* constructors, destructors, and utility operations */
-  v->ops->nvgetvectorid     = nvGetVectorID_MPIManyVector;
-  v->ops->nvcloneempty      = nvCloneEmpty_MPIManyVector;
-  v->ops->nvclone           = nvClone_MPIManyVector;
-  v->ops->nvdestroy         = nvDestroy_MPIManyVector;
-  v->ops->nvgetcommunicator = nvGetCommunicator_MPIManyVector;
-  v->ops->nvgetlength       = nvGetLength_MPIManyVector;
+  if (!content || (num_subvectors && !content->subvec_array))
+  {
+    err = SUN_ERR_MALLOC_FAIL;
+  }
+  err = ManyVectorAgreeError(comm, err);
+  if (err != SUN_SUCCESS) { goto fail; }
+
+  v->ops->nvgetvectorid        = nvGetVectorID_MPIManyVector;
+  v->ops->nvcloneempty         = nvCloneEmpty_MPIManyVector;
+  v->ops->nvclone              = nvClone_MPIManyVector;
+  v->ops->nvdestroy            = nvDestroy_MPIManyVector;
+  v->ops->nvgetcommunicator    = nvGetCommunicator_MPIManyVector;
+  v->ops->nvgetlength          = nvGetLength_MPIManyVector;
+  v->ops->nvgetlocallength     = nvGetLocalLength_MPIManyVector;
+  v->ops->nvgetprecision       = nvGetPrecision_MPIManyVector;
+  v->ops->nvclonewithprecision = nvCloneWithPrecision_MPIManyVector;
+  v->ops->nvconvert            = nvConvert_MPIManyVector;
 
   /* standard vector operations */
   v->ops->nvlinearsum      = nvLinearSum_MPIManyVector;
@@ -238,25 +318,7 @@ N_Vector N_VMake_MPIManyVector(MPI_Comm comm, sunindextype num_subvectors,
   v->ops->nvprint     = nvPrint_MPIManyVector;
   v->ops->nvprintfile = nvPrintFile_MPIManyVector;
 
-  /* Create content */
-  content = NULL;
-  content = (N_VectorContent_MPIManyVector)malloc(sizeof *content);
-  SUNAssertNull(content, SUN_ERR_MALLOC_FAIL);
-
-  /* Attach content */
-  v->content = content;
-
-  /* Attach content components */
-
-  /* set scalar content entries, and allocate/set subvector array */
-  content->comm           = MPI_COMM_NULL;
-  content->num_subvectors = num_subvectors;
-  content->own_data       = SUNFALSE;
-  content->subvec_array   = NULL;
-  content->subvec_array = (N_Vector*)malloc(num_subvectors * sizeof(N_Vector));
-  SUNAssertNull(content->subvec_array, SUN_ERR_MALLOC_FAIL);
-
-  for (i = 0; i < num_subvectors; i++)
+  for (sunindextype i = 0; i < num_subvectors; i++)
   {
     content->subvec_array[i] = vec_array[i];
   }
@@ -264,48 +326,26 @@ N_Vector N_VMake_MPIManyVector(MPI_Comm comm, sunindextype num_subvectors,
   /* duplicate input communicator (if non-NULL) */
   if (comm != MPI_COMM_NULL)
   {
-    SUNCheckMPICallNull(MPI_Comm_dup(comm, &(content->comm)));
-  }
-
-  /* Determine overall MPIManyVector length: sum contributions from all
-     subvectors where this rank is the root, then perform reduction */
-  local_length = 0;
-  for (i = 0; i < num_subvectors; i++)
-  {
-    /* determine rank of this task in subvector communicator
-       (serial vectors default to rank=0) */
-    rank = SubvectorMPIRank(vec_array[i]);
-    if (rank < 0)
+    int status = MPI_Comm_dup(comm, &content->comm);
+    err        = ManyVectorAgreeError(comm, status == MPI_SUCCESS ? SUN_SUCCESS
+                                                                  : SUN_ERR_MPI_FAIL);
+    if (err != SUN_SUCCESS) { goto fail; }
+    if (MPI_Allreduce(&local_length, &content->global_length, 1,
+                      MPI_SUNINDEXTYPE, MPI_SUM, content->comm) != MPI_SUCCESS)
     {
-      N_VDestroy(v);
-      SUNCheckLastErrNull();
-      return (NULL);
+      err = SUN_ERR_MPI_FAIL;
+      goto fail;
     }
-
-    /* accumulate contribution from root tasks */
-    if (vec_array[i]->ops->nvgetlength)
-    {
-      if (rank == 0)
-      {
-        local_length += N_VGetLength(vec_array[i]);
-        SUNCheckLastErrNull();
-      }
-    }
-    else
-    {
-      N_VDestroy(v);
-      SUNCheckLastErrNull();
-      return (NULL);
-    }
-  }
-  if (content->comm != MPI_COMM_NULL)
-  {
-    SUNCheckMPICallNull(MPI_Allreduce(&local_length, &(content->global_length), 1,
-                                      MPI_SUNINDEXTYPE, MPI_SUM, content->comm));
   }
   else { content->global_length = local_length; }
 
-  return (v);
+  return v;
+
+fail:
+  if (v) { nvDestroy_MPIManyVector(v); }
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, "Cannot make MPIManyVector",
+                      err, SUNCTX_);
+  return NULL;
 }
 #endif
 
@@ -320,54 +360,45 @@ N_Vector N_VNew_MPIManyVector(sunindextype num_subvectors, N_Vector* vec_array,
                               SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  sunbooleantype nocommfound;
-  MPI_Comm comm, vcomm;
-  int comparison;
-  N_Vector v = NULL;
+  MPI_Comm comm  = MPI_COMM_NULL;
+  SUNErrCode err = SUN_SUCCESS;
+  SUNCheckNull(vec_array, SUN_ERR_ARG_CORRUPT);
 
-  /* Check that all subvectors have identical MPI communicators (if present) */
-  nocommfound = SUNTRUE;
-  comm        = MPI_COMM_NULL;
   for (sunindextype i = 0; i < num_subvectors; i++)
   {
-    /* access MPI communicator for subvector i (vcomm);
-       if none is present then continue to next subvector */
-    vcomm = N_VGetCommunicator(vec_array[i]);
+    if (!vec_array[i] || !vec_array[i]->ops)
+    {
+      err = SUN_ERR_ARG_CORRUPT;
+      continue;
+    }
+    MPI_Comm vcomm = N_VGetCommunicator(vec_array[i]);
     if (vcomm == MPI_COMM_NULL) { continue; }
 
-    /* if this is the first communicator, create a copy */
-    if (nocommfound)
-    {
-      /* set comm to duplicate this first subvector communicator */
-      SUNCheckMPICallNull(MPI_Comm_dup(vcomm, &comm));
-      nocommfound = SUNFALSE;
-
-      /* otherwise, verify that vcomm matches stored comm */
-    }
+    if (comm == MPI_COMM_NULL) { comm = vcomm; }
     else
     {
-      SUNCheckMPICallNoRet(MPI_Comm_compare(vcomm, comm, &comparison));
-      if ((comparison != MPI_IDENT) && (comparison != MPI_CONGRUENT))
+      int comparison;
+      if (MPI_Comm_compare(vcomm, comm, &comparison) != MPI_SUCCESS)
       {
-        SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
-                            "All subvectors must have the same communicator, "
-                            "i.e., MPI_Comm_compare must return MPI_IDENT or "
-                            "MPI_CONGRUENT.",
-                            SUN_ERR_ARG_INCOMPATIBLE, SUNCTX_);
-        return NULL;
+        err = SUN_ERR_MPI_FAIL;
+      }
+      else if (comparison != MPI_IDENT && comparison != MPI_CONGRUENT)
+      {
+        err = SUN_ERR_ARG_INCOMPATIBLE;
       }
     }
   }
 
-  if (!nocommfound)
+  err = ManyVectorAgreeError(comm, err);
+  if (err != SUN_SUCCESS)
   {
-    /* Create vector using "Make" routine and shared communicator (if non-NULL) */
-    v = N_VMake_MPIManyVector(comm, num_subvectors, vec_array, sunctx);
-    SUNCheckLastErrNull();
-    if (comm != MPI_COMM_NULL) { SUNCheckMPICallNull(MPI_Comm_free(&comm)); }
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                        "All MPI subvectors must have matching communicators",
+                        err, SUNCTX_);
+    return NULL;
   }
-
-  return (v);
+  if (comm == MPI_COMM_NULL) { return NULL; }
+  return N_VMake_MPIManyVector(comm, num_subvectors, vec_array, sunctx);
 }
 #else
 /* This function creates a ManyVector from a set of existing
@@ -397,11 +428,15 @@ N_Vector N_VNew_ManyVector(sunindextype num_subvectors, N_Vector* vec_array,
   /* Attach operations */
 
   /* constructors, destructors, and utility operations */
-  v->ops->nvgetvectorid = nvGetVectorID_ManyVector;
-  v->ops->nvcloneempty  = nvCloneEmpty_ManyVector;
-  v->ops->nvclone       = nvClone_ManyVector;
-  v->ops->nvdestroy     = nvDestroy_ManyVector;
-  v->ops->nvgetlength   = nvGetLength_ManyVector;
+  v->ops->nvgetvectorid        = nvGetVectorID_ManyVector;
+  v->ops->nvcloneempty         = nvCloneEmpty_ManyVector;
+  v->ops->nvclone              = nvClone_ManyVector;
+  v->ops->nvdestroy            = nvDestroy_ManyVector;
+  v->ops->nvgetlength          = nvGetLength_ManyVector;
+  v->ops->nvgetlocallength     = nvGetLocalLength_ManyVector;
+  v->ops->nvgetprecision       = nvGetPrecision_ManyVector;
+  v->ops->nvclonewithprecision = nvCloneWithPrecision_ManyVector;
+  v->ops->nvconvert            = nvConvert_ManyVector;
 
   /* standard vector operations */
   v->ops->nvlinearsum      = nvLinearSum_ManyVector;
@@ -586,13 +621,31 @@ void MVAPPEND(nvPrintFile)(N_Vector x, FILE* outfile)
 /* Clones a ManyVector, calling CloneEmpty on subvectors. */
 N_Vector MVAPPEND(nvCloneEmpty)(N_Vector w)
 {
-  return (ManyVectorClone(w, SUNTRUE));
+  return ManyVectorClone(w, SUNTRUE, NULL, SUNFALSE);
 }
 
 /* Clones a ManyVector, calling Clone on subvectors. */
 N_Vector MVAPPEND(nvClone)(N_Vector w)
 {
-  return (ManyVectorClone(w, SUNFALSE));
+  return ManyVectorClone(w, SUNFALSE, NULL, SUNFALSE);
+}
+
+static N_Vector MVAPPEND(nvCloneWithPrecision)(N_Vector w, SUNPrecision precision)
+{
+  return ManyVectorClone(w, SUNFALSE, &precision, SUNFALSE);
+}
+
+N_Vector MVAPPEND(N_VCloneWithPrecisions)(N_Vector w,
+                                          const SUNPrecision* precisions)
+{
+  if (!w || !w->ops || !w->sunctx) { return NULL; }
+  if (w->ops->nvclonewithprecision != MVAPPEND(nvCloneWithPrecision))
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, "Not a ManyVector",
+                        SUN_ERR_ARG_INCOMPATIBLE, w->sunctx);
+    return NULL;
+  }
+  return ManyVectorClone(w, SUNFALSE, precisions, SUNTRUE);
 }
 
 /* Destroys a ManyVector */
@@ -661,14 +714,88 @@ sunindextype MVAPPEND(nvGetLength)(N_Vector v)
   return (MANYVECTOR_GLOBLENGTH(v));
 }
 
+static SUNPrecision MVAPPEND(nvGetPrecision)(N_Vector v)
+{
+  SUNPrecision common = SUN_PRECISION_COMPOSITE;
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(v); i++)
+  {
+    N_Vector child         = MANYVECTOR_SUBVEC(v, i);
+    SUNPrecision precision = N_VGetPrecision(child);
+    if (!child || !child->sunctx ||
+        !SUNPrecision_GetDescriptor(child->sunctx, precision))
+    {
+      return SUN_PRECISION_NONE;
+    }
+    if (i == 0) { common = precision; }
+    else if (precision != common) { common = SUN_PRECISION_COMPOSITE; }
+  }
+  return common;
+}
+
 sunindextype MVAPPEND(N_VGetSubvectorLocalLength)(N_Vector v, sunindextype vec_num)
 {
-  SUNFunctionBegin(v->sunctx);
-  N_Vector subvector = MVAPPEND(N_VGetSubvector)(v, vec_num);
-  SUNCheckLastErrNoRet();
-  sunindextype loc_length = N_VGetLocalLength(subvector);
-  SUNCheckLastErrNoRet();
-  return loc_length;
+  N_Vector child = MVAPPEND(N_VGetSubvector)(v, vec_num);
+  if (!child || !child->ops) { return -1; }
+  if (child->ops->nvgetlocallength) { return N_VGetLocalLength(child); }
+  if (child->ops->nvgetlength && N_VGetCommunicator(child) == SUN_COMM_NULL)
+  {
+    return N_VGetLength(child);
+  }
+  return -1;
+}
+
+static sunindextype MVAPPEND(nvGetLocalLength)(N_Vector v)
+{
+  sunindextype total = 0;
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(v); i++)
+  {
+    sunindextype length = MVAPPEND(N_VGetSubvectorLocalLength)(v, i);
+    if (length < 0 || length > MANYVECTOR_INDEX_MAX - total) { return -1; }
+    total += length;
+  }
+  return total;
+}
+
+static SUNErrCode MVAPPEND(nvConvert)(N_Vector source, N_Vector destination)
+{
+  if (!source->ops->nvgetvectorid || !destination->ops->nvgetvectorid ||
+      N_VGetVectorID(source) != N_VGetVectorID(destination) ||
+      MANYVECTOR_NUM_SUBVECS(source) != MANYVECTOR_NUM_SUBVECS(destination))
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+
+  /* Conversion is local: generic N_VConvert can reject the local shape on
+     some ranks before dispatching here. Do not enter a parent collective. */
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(source); i++)
+  {
+    N_Vector src = MANYVECTOR_SUBVEC(source, i);
+    N_Vector dst = MANYVECTOR_SUBVEC(destination, i);
+    if (!src->ops->nvgetvectorid || !dst->ops->nvgetvectorid ||
+        N_VGetVectorID(src) != N_VGetVectorID(dst))
+    {
+      return SUN_ERR_ARG_INCOMPATIBLE;
+    }
+    if (!src->ops->nvgetlength || !dst->ops->nvgetlength ||
+        !src->ops->nvgetlocallength || !dst->ops->nvgetlocallength)
+    {
+      return SUN_ERR_NOT_IMPLEMENTED;
+    }
+    sunindextype local  = N_VGetLocalLength(src);
+    sunindextype global = N_VGetLength(src);
+    if (local < 0 || global < 0 || local != N_VGetLocalLength(dst) ||
+        global != N_VGetLength(dst))
+    {
+      return SUN_ERR_ARG_INCOMPATIBLE;
+    }
+  }
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(source); i++)
+  {
+    SUNErrCode err = N_VConvert(MANYVECTOR_SUBVEC(source, i),
+                                MANYVECTOR_SUBVEC(destination, i));
+    if (err != SUN_SUCCESS) { return err; }
+  }
+  return SUN_SUCCESS;
 }
 
 /* Performs the linear sum z = a*x + b*y by calling N_VLinearSum on all subvectors;
@@ -1957,91 +2084,93 @@ SUNErrCode MVAPPEND(nvWrmsNormMaskVectorArray)(int nvec, N_Vector* X, N_Vector* 
    combining results */
 SUNErrCode MVAPPEND(nvBufSize)(N_Vector x, sunindextype* size)
 {
-  SUNFunctionBegin(x->sunctx);
-  sunindextype subvec_size; /* subvector buffer size */
-  sunindextype i;
-  SUNErrCode err;
-
-  /* initialize total size */
-  *size = 0;
-
-  for (i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
+  if (!size) { return SUN_ERR_ARG_CORRUPT; }
+  sunindextype total = 0;
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
   {
-    /* get buffer sized needed for this subvector */
-    err = N_VBufSize(MANYVECTOR_SUBVEC(x, i), &subvec_size);
+    N_Vector child = MANYVECTOR_SUBVEC(x, i);
+    if (!child->ops->nvbufsize) { return SUN_ERR_NOT_IMPLEMENTED; }
+    sunindextype bytes;
+    SUNErrCode err = N_VBufSize(child, &bytes);
     if (err != SUN_SUCCESS) { return err; }
-
-    /* update total buffer size */
-    *size += subvec_size;
+    if (bytes < 0 || bytes > MANYVECTOR_INDEX_MAX - total ||
+        (uintmax_t)bytes + (uintmax_t)total > PTRDIFF_MAX)
+    {
+      return SUN_ERR_ARG_OUTOFRANGE;
+    }
+    total += bytes;
   }
-
+  *size = total;
   return SUN_SUCCESS;
 }
 
-/* Performs the BufPack operation by calling N_VBufPack for each subvector where
-   the output buffer is offset by the buffer size used by the the previous
-   subvector in the set */
+static SUNErrCode ManyVectorBufferCopy(N_Vector x, void* buf, sunbooleantype pack)
+{
+  if (!buf) { return SUN_ERR_ARG_CORRUPT; }
+  sunindextype total;
+  SUNErrCode err = MVAPPEND(nvBufSize)(x, &total);
+  if (err != SUN_SUCCESS) { return err; }
+
+  /* C99 alignment probe for typed child buffers. Keep the wire layout as
+     concatenated bytes, using malloc-aligned scratch only when needed. */
+  struct BufferAlignment
+  {
+    char pad;
+
+    union
+    {
+      long double real;
+      suncomplextype complex_value;
+      intmax_t integer;
+      void* pointer;
+    } value;
+  };
+
+  const size_t alignment = offsetof(struct BufferAlignment, value);
+  sunindextype offset    = 0;
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
+  {
+    N_Vector child = MANYVECTOR_SUBVEC(x, i);
+    sunindextype bytes;
+    err = N_VBufSize(child, &bytes);
+    if (err != SUN_SUCCESS) { return err; }
+    if (bytes < 0 || bytes > total - offset) { return SUN_ERR_ARG_OUTOFRANGE; }
+    if (pack ? !child->ops->nvbufpack : !child->ops->nvbufunpack)
+    {
+      return SUN_ERR_NOT_IMPLEMENTED;
+    }
+
+    char* payload = (char*)buf + offset;
+    if ((uintptr_t)payload % alignment == 0)
+    {
+      err = pack ? N_VBufPack(child, payload) : N_VBufUnpack(child, payload);
+    }
+    else
+    {
+      void* scratch = malloc(bytes ? (size_t)bytes : 1);
+      if (!scratch) { return SUN_ERR_MALLOC_FAIL; }
+      if (!pack) { memcpy(scratch, payload, (size_t)bytes); }
+      err = pack ? N_VBufPack(child, scratch) : N_VBufUnpack(child, scratch);
+      if (pack && err == SUN_SUCCESS)
+      {
+        memcpy(payload, scratch, (size_t)bytes);
+      }
+      free(scratch);
+    }
+    if (err != SUN_SUCCESS) { return err; }
+    offset += bytes;
+  }
+  return SUN_SUCCESS;
+}
+
 SUNErrCode MVAPPEND(nvBufPack)(N_Vector x, void* buf)
 {
-  SUNFunctionBegin(x->sunctx);
-  void* loc;           /* location in output buffer */
-  sunindextype offset; /* subvector buffer offset   */
-  sunindextype i;
-  SUNErrCode err;
-
-  SUNAssert(buf, SUN_ERR_ARG_CORRUPT);
-
-  /* start at the beginning of the output buffer */
-  loc = buf;
-
-  for (i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
-  {
-    /* pack the output buffer starting at the given buffer location */
-    err = N_VBufPack(MANYVECTOR_SUBVEC(x, i), loc);
-    if (err != SUN_SUCCESS) { return err; }
-
-    /* get the offset from this subvector */
-    err = N_VBufSize(MANYVECTOR_SUBVEC(x, i), &offset);
-    if (err != SUN_SUCCESS) { return err; }
-
-    /* update the buffer location for the next vector */
-    loc = (char*)buf + offset;
-  }
-
-  return SUN_SUCCESS;
+  return ManyVectorBufferCopy(x, buf, SUNTRUE);
 }
 
-/* Performs the BufUnpack operation by calling N_VBufUnpack for each subvector
-   where the input buffer is offset by the buffer size used by the the previous
-   subvector in the set */
 SUNErrCode MVAPPEND(nvBufUnpack)(N_Vector x, void* buf)
 {
-  SUNFunctionBegin(x->sunctx);
-  void* loc;           /* location in input buffer */
-  sunindextype offset; /* subvector buffer offset   */
-  sunindextype i;
-  SUNErrCode err;
-
-  SUNAssert(buf, SUN_ERR_ARG_CORRUPT);
-
-  /* start at the beginning of the input buffer */
-  loc = buf;
-
-  for (i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
-  {
-    /* unpack the input buffer starting at the given buffer location */
-    err = N_VBufUnpack(MANYVECTOR_SUBVEC(x, i), loc);
-    if (err != SUN_SUCCESS) { return err; }
-
-    /* get the offset from this subvector */
-    err = N_VBufSize(MANYVECTOR_SUBVEC(x, i), &offset);
-    if (err != SUN_SUCCESS) { return err; }
-
-    /* update the buffer location for the next vector */
-    loc = (char*)buf + offset;
-  }
-
-  return SUN_SUCCESS;
+  return ManyVectorBufferCopy(x, buf, SUNFALSE);
 }
 
 /* -----------------------------------------------------------------
@@ -2190,75 +2319,123 @@ SUNErrCode MVAPPEND(N_VEnableDotProdMultiLocal)(N_Vector v, sunbooleantype tf)
 /* This function performs a generic clone operation on an input N_Vector.
    Based on the 'cloneempty' flag it will either call "nvclone" or
    "nvcloneempty" when creating subvectors in the cloned vector. */
-static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty)
+static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty,
+                                const SUNPrecision* precisions,
+                                sunbooleantype per_subvector)
 {
   SUNFunctionBegin(w->sunctx);
-  N_Vector v;
-  MVAPPEND(N_VectorContent) content;
-  sunindextype i;
+  N_Vector v                        = NULL;
+  MVAPPEND(N_VectorContent) content = NULL;
+  sunindextype count                = MANYVECTOR_NUM_SUBVECS(w);
+  SUNErrCode err                    = SUN_SUCCESS;
 
-  /* Create vector */
-  v = NULL;
-  v = N_VNewEmpty(w->sunctx);
-  SUNCheckLastErrNull();
-
-  /* Attach operations */
-  SUNCheckCallNull(N_VCopyOps(w, v));
-
-  /* Create content */
-  content = NULL;
-  content = (MVAPPEND(N_VectorContent))malloc(sizeof *content);
-  SUNAssertNull(content, SUN_ERR_MALLOC_FAIL);
-
-  /* Attach content and ops to new vector, and return */
-  v->content = content;
-
-  /* Attach content components */
-
-  /* Set scalar components */
-#ifdef MANYVECTOR_BUILD_WITH_MPI
-  content->comm = MPI_COMM_NULL;
-#endif
-  content->num_subvectors = MANYVECTOR_NUM_SUBVECS(w);
-  content->global_length  = MANYVECTOR_GLOBLENGTH(w);
-  content->own_data       = SUNTRUE;
-
-  /* Allocate the subvector array */
-  content->subvec_array = NULL;
-  content->subvec_array =
-    (N_Vector*)malloc(content->num_subvectors * sizeof(N_Vector));
-  SUNAssertNull(content->subvec_array, SUN_ERR_MALLOC_FAIL);
-
-  /* Initialize the subvector array to NULL */
-  for (i = 0; i < content->num_subvectors; i++)
+  if (per_subvector && !precisions && count > 0) { err = SUN_ERR_ARG_CORRUPT; }
+  else if (count < 0 || (uintmax_t)count > SIZE_MAX / sizeof(N_Vector))
   {
-    content->subvec_array[i] = NULL;
+    err = SUN_ERR_ARG_OUTOFRANGE;
   }
-
-  /* Duplicate the input communicator (if applicable) */
-#ifdef MANYVECTOR_BUILD_WITH_MPI
-  if (MANYVECTOR_COMM(w) != MPI_COMM_NULL)
+  else if (precisions && !per_subvector && *precisions == SUN_PRECISION_COMPOSITE)
   {
-    SUNCheckMPICallNull(MPI_Comm_dup(MANYVECTOR_COMM(w), &(content->comm)));
+    err = SUN_ERR_ARG_INCOMPATIBLE;
   }
-#endif
-
-  /* Clone vectors into the subvector array */
-  for (i = 0; i < content->num_subvectors; i++)
+  else
   {
-    if (cloneempty)
+    v = N_VNewEmpty(w->sunctx);
+    if (v) { content = malloc(sizeof *content); }
+    if (content)
     {
-      content->subvec_array[i] = N_VCloneEmpty(MANYVECTOR_SUBVEC(w, i));
-      SUNCheckLastErrNull();
+#ifdef MANYVECTOR_BUILD_WITH_MPI
+      content->comm = MPI_COMM_NULL;
+#endif
+      content->num_subvectors = count;
+      content->global_length  = MANYVECTOR_GLOBLENGTH(w);
+      content->own_data       = SUNTRUE;
+      content->subvec_array   = NULL;
+      v->content              = content;
+      if (count > 0)
+      {
+        content->subvec_array = calloc((size_t)count, sizeof(N_Vector));
+      }
+    }
+    if (!content || (count && !content->subvec_array))
+    {
+      err = SUN_ERR_MALLOC_FAIL;
+    }
+    else { err = N_VCopyOps(w, v); }
+  }
+
+  /* Preflight before a child clone can enter any collectives. */
+  for (sunindextype i = 0; err == SUN_SUCCESS && i < count; i++)
+  {
+    N_Vector child = MANYVECTOR_SUBVEC(w, i);
+    if (!child || !child->ops || !child->sunctx) { err = SUN_ERR_ARG_CORRUPT; }
+    else if (precisions)
+    {
+      SUNPrecision precision = precisions[per_subvector ? i : 0];
+      if (precision == SUN_PRECISION_COMPOSITE ||
+          !SUNPrecision_GetDescriptor(child->sunctx, precision) ||
+          (!child->ops->nvclonewithprecision &&
+           (!child->ops->nvclone || precision != N_VGetPrecision(child))))
+      {
+        err = SUN_ERR_ARG_INCOMPATIBLE;
+      }
+    }
+    else if (cloneempty ? !child->ops->nvcloneempty : !child->ops->nvclone)
+    {
+      err = SUN_ERR_NOT_IMPLEMENTED;
+    }
+  }
+#ifdef MANYVECTOR_BUILD_WITH_MPI
+  MPI_Comm comm = MANYVECTOR_COMM(w);
+  err           = ManyVectorAgreeError(comm, err);
+#endif
+  if (err != SUN_SUCCESS) { goto fail; }
+
+  /* Do not skip a later collective child clone after a local failure, or
+     put parent collectives between children that may use subcommunicators. */
+  for (sunindextype i = 0; i < count; i++)
+  {
+    N_Vector child = MANYVECTOR_SUBVEC(w, i);
+    if (precisions)
+    {
+      content->subvec_array[i] =
+        N_VCloneWithPrecision(child, precisions[per_subvector ? i : 0]);
     }
     else
     {
-      content->subvec_array[i] = N_VClone(MANYVECTOR_SUBVEC(w, i));
-      SUNCheckLastErrNull();
+      content->subvec_array[i] = cloneempty ? N_VCloneEmpty(child)
+                                            : N_VClone(child);
     }
+    if (!content->subvec_array[i] && err == SUN_SUCCESS)
+    {
+      err = SUNContext_PeekLastError(child->sunctx);
+      if (err == SUN_SUCCESS) { err = SUN_ERR_OP_FAIL; }
+    }
+#ifdef MANYVECTOR_BUILD_WITH_MPI
+    if (comm == MPI_COMM_NULL && err != SUN_SUCCESS) { goto fail; }
+#else
+    if (err != SUN_SUCCESS) { goto fail; }
+#endif
   }
 
-  return (v);
+#ifdef MANYVECTOR_BUILD_WITH_MPI
+  err = ManyVectorAgreeError(comm, err);
+  if (err != SUN_SUCCESS) { goto fail; }
+  if (comm != MPI_COMM_NULL)
+  {
+    int status = MPI_Comm_dup(comm, &content->comm);
+    err        = ManyVectorAgreeError(comm, status == MPI_SUCCESS ? SUN_SUCCESS
+                                                                  : SUN_ERR_MPI_FAIL);
+    if (err != SUN_SUCCESS) { goto fail; }
+  }
+#endif
+  return v;
+
+fail:
+  if (v) { MVAPPEND(nvDestroy)(v); }
+  SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, "Cannot clone ManyVector",
+                      err, SUNCTX_);
+  return NULL;
 }
 
 #ifdef MANYVECTOR_BUILD_WITH_MPI

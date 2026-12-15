@@ -68,6 +68,12 @@ SUNDIALS_EXPORT
 N_Vector N_VNew_ManyVector(sunindextype num_subvectors, N_Vector* vec_array_1d,
                            SUNContext sunctx);
 
+/* Clone each subvector in the corresponding format in precisions (one per
+   subvector). The clone owns its subvectors; their values are not copied. */
+SUNDIALS_EXPORT
+N_Vector N_VCloneWithPrecisions_ManyVector(N_Vector v,
+                                           const SUNPrecision* precisions);
+
 SUNDIALS_EXPORT
 N_Vector N_VGetSubvector_ManyVector(N_Vector v,
                                     sunindextype vec_num); // nb::rv_policy::reference

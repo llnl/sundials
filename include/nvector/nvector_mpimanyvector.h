@@ -76,6 +76,15 @@ SUNDIALS_EXPORT
 N_Vector N_VNew_MPIManyVector(sunindextype num_subvectors,
                               N_Vector* vec_array_1d, SUNContext sunctx);
 
+/* Collective on the vector communicator. Clone each local subvector in the
+   corresponding format in precisions (one per subvector). The clone owns its
+   subvectors; their values are not copied. Also accepts MPIPlusX vectors.
+   For a uniform clone, call N_VCloneWithPrecision collectively with the
+   same registered precision on all ranks. */
+SUNDIALS_EXPORT
+N_Vector N_VCloneWithPrecisions_MPIManyVector(N_Vector v,
+                                              const SUNPrecision* precisions);
+
 SUNDIALS_EXPORT
 N_Vector N_VGetSubvector_MPIManyVector(N_Vector v, sunindextype vec_num);
 
