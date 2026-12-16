@@ -120,6 +120,13 @@ user-supplied `ATimes` function is present. Passing `NULL` for the `ATimes`
 argument of `SUNDomEigEstimator_SetATimes` now reverts these estimators to
 the internal approximation.
 
+Fixed misleading KLU configuration errors. `FindKLU.cmake` now reports a
+`KLU_INCLUDE_DIR` without `klu.h` or library paths that do not exist instead of
+reporting KLU as found, the 64-bit index check no longer reports a failure to
+compile against `klu.h` as a `SuiteSparse_long` size mismatch, and a failed
+check is no longer cached across reconfigures. See GitHub issue
+[#1016](https://github.com/LLNL/sundials/issues/1016).
+
 Fixed a bug in CVODES where a recoverable failure of the right-hand side
 function at the converged state in the staggered sensitivity corrector
 (`CV_STAGGERED` or `CV_STAGGERED1`) was retried without restoring the predicted
