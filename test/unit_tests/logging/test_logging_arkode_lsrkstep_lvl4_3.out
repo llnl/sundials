@@ -3,89 +3,62 @@ Start LSRKStep Logging test
 ---------------------------------------------------------------------
   0.000000000000000e+00  0.000000000000000e+00  0.000000000000000e+00
 [INFO][rank 0][ARKodeEvolve][begin-step-attempt] step = 1, tn = 0, h = 6.103515625e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 0, tcur = 0
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 1, tcur = 1.01725260416667e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 2, tcur = 2.03450520833333e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 3, tcur = 3.0517578125e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 4, tcur = 4.06901041666667e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 5, tcur = 5.08626302083333e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 6, tcur = 3.0517578125e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 7, tcur = 4.06901041666667e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 8, tcur = 5.08626302083333e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 9, tcur = 6.103515625e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-compute-embedding] 
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-compute-embedding] status = success
-[DEBUG][rank 0][arkAdapt][new-step-before-bounds] h_acc_controller = inf
+[INFO][rank 0][lsrkStep_ROCKSelectDegree][compute-num-stages] spectral radius = 999.9, num stages = 5, max stages = 5, max stage limit = 200
+[INFO][rank 0][lsrkStep_ROCKStartRHS][begin-stages-list] stage = 0, tcur = 0
+[INFO][rank 0][lsrkStep_ROCKStartRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 1, tcur = 1.07602719846426e-12
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 2, tcur = 1.64454450291651e-13
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 3, tcur = 2.75185667397617e-12
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 4, tcur = 4.42768614948809e-12
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_TakeStepROCK4][begin-compute-embedding] 
+[INFO][rank 0][lsrkStep_TakeStepROCK4][end-compute-embedding] status = success
+[DEBUG][rank 0][arkAdapt][new-step-before-bounds] h_acc_controller = 1.36148374961792e-07
 [DEBUG][rank 0][arkAdapt][new-step-after-max-min-bounds] h_acc = 6.103515625e-08
 [DEBUG][rank 0][arkAdapt][new-step-eta] eta = 10000
-[INFO][rank 0][ARKodeEvolve][end-step-attempt] status = success, dsm = 0
-  6.103515625000001e-12  6.103515625000001e-12  0.000000000000000e+00
+[INFO][rank 0][ARKodeEvolve][end-step-attempt] status = success, dsm = 4.03896783473158e-18
+  6.103515625000001e-12  6.103515625000001e-12  8.077935669463161e-28
 [INFO][rank 0][ARKodeEvolve][begin-step-attempt] step = 2, tn = 6.103515625e-12, h = 6.103515625e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 0, tcur = 6.103515625e-12
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 1, tcur = 1.01786295572917e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 2, tcur = 2.03511555989583e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 3, tcur = 3.0523681640625e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 4, tcur = 4.06962076822917e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 5, tcur = 5.08687337239583e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 6, tcur = 3.0523681640625e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 7, tcur = 4.06962076822917e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 8, tcur = 5.08687337239583e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 9, tcur = 6.1041259765625e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-compute-embedding] 
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-compute-embedding] status = success
-[DEBUG][rank 0][arkAdapt][new-step-before-bounds] h_acc_controller = 0.0011976776899388
+[INFO][rank 0][lsrkStep_ROCKSelectDegree][compute-num-stages] spectral radius = 999.9, num stages = 5, max stages = 5, max stage limit = 200
+[INFO][rank 0][lsrkStep_ROCKStartRHS][begin-stages-list] stage = 0, tcur = 6.103515625e-12
+[INFO][rank 0][lsrkStep_ROCKStartRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 1, tcur = 1.07663755002676e-08
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 2, tcur = 1.65064801854151e-09
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 3, tcur = 2.75246702553867e-08
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 4, tcur = 4.42829650105059e-08
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_TakeStepROCK4][begin-compute-embedding] 
+[INFO][rank 0][lsrkStep_TakeStepROCK4][end-compute-embedding] status = success
+[DEBUG][rank 0][arkAdapt][new-step-before-bounds] h_acc_controller = 0.000167360106327811
 [DEBUG][rank 0][arkAdapt][new-step-after-max-min-bounds] h_acc = 1.220703125e-06
 [DEBUG][rank 0][arkAdapt][new-step-eta] eta = 20
-[INFO][rank 0][ARKodeEvolve][end-step-attempt] status = success, dsm = 1.32348889930549e-13
-  6.104125976562500e-08  6.104125976562493e-08  0.000000000000000e+00
+[INFO][rank 0][ARKodeEvolve][end-step-attempt] status = success, dsm = 1.76893742540205e-14
+  6.104125976562500e-08  6.104125976562491e-08  1.323488980084844e-23
 [INFO][rank 0][ARKodeEvolve][begin-step-attempt] step = 3, tn = 6.1041259765625e-08, h = 1.220703125e-06
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 0, tcur = 6.1041259765625e-08
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 1, tcur = 2.64491780598958e-07
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 2, tcur = 4.67942301432292e-07
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 3, tcur = 6.71392822265625e-07
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 4, tcur = 8.74843343098958e-07
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 5, tcur = 1.07829386393229e-06
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 6, tcur = 6.71392822265625e-07
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 7, tcur = 8.74843343098958e-07
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 8, tcur = 1.07829386393229e-06
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-stages-list] stage = 9, tcur = 1.28174438476563e-06
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-stages-list] status = success
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][begin-compute-embedding] 
-[INFO][rank 0][lsrkStep_TakeStepSSPs3][end-compute-embedding] status = success
-[DEBUG][rank 0][arkAdapt][new-step-before-bounds] h_acc_controller = 0.00222529072291584
+[INFO][rank 0][lsrkStep_ROCKSelectDegree][compute-num-stages] spectral radius = 999.9, num stages = 5, max stages = 5, max stage limit = 200
+[INFO][rank 0][lsrkStep_ROCKStartRHS][begin-stages-list] stage = 0, tcur = 6.1041259765625e-08
+[INFO][rank 0][lsrkStep_ROCKStartRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 1, tcur = 2.76246699458476e-07
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 2, tcur = 9.39321498239552e-08
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 3, tcur = 6.11412594560859e-07
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_ROCKBeginStage][begin-stages-list] stage = 4, tcur = 9.46578489663242e-07
+[INFO][rank 0][lsrkStep_ROCKStageRHS][end-stages-list] status = success
+[INFO][rank 0][lsrkStep_TakeStepROCK4][begin-compute-embedding] 
+[INFO][rank 0][lsrkStep_TakeStepROCK4][end-compute-embedding] status = success
+[DEBUG][rank 0][arkAdapt][new-step-before-bounds] h_acc_controller = 0.00216110316760665
 [DEBUG][rank 0][arkAdapt][new-step-after-max-min-bounds] h_acc = 2.44140625e-05
 [DEBUG][rank 0][arkAdapt][new-step-eta] eta = 20
-[INFO][rank 0][ARKodeEvolve][end-step-attempt] status = success, dsm = 1.65070663502083e-10
-  1.281744384765625e-06  1.281744384764923e-06  2.117582368135751e-22
+[INFO][rank 0][ARKodeEvolve][end-step-attempt] status = success, dsm = 1.01797760974112e-13
+  1.281744384765625e-06  1.281744384764923e-06  0.000000000000000e+00
 ---------------------------------------------------------------------
 Current time                  = 1.28174438476563e-06
 Steps                         = 3
@@ -98,6 +71,10 @@ Inequality constraint fails   = 0
 Initial step size             = 6.103515625e-12
 Last step size                = 1.220703125e-06
 Current step size             = 2.44140625e-05
-RHS fn evals                  = 29
-Number of stages used         = 9
+RHS fn evals                  = 18
+Number of dom_eig updates     = 1
+Max. num. of stages used      = 5
+Max. num. of stages allowed   = 200
+Max. spectral radius          = 999.9
+Min. spectral radius          = 999.9
 End LSRKStep Logging test

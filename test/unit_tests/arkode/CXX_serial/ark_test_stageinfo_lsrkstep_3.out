@@ -1,73 +1,50 @@
 Start LSRKStep StageInfo test
-Using SSP(9,3) method
+Using ROCK4 method
                       t                      y                  y err
 ---------------------------------------------------------------------
   0.000000000000000e+00  0.000000000000000e+00  0.000000000000000e+00
-    [Pre-RHS (stage 0 of 9) at t = 0.00e+00 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 0.0000000000e+00]
-    [Pre-RHS (stage 0 of 9) at t = 1.49e-12 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.4901161194e-12]
-    [Pre-RHS (stage 0 of 9) at t = 1.22e-11 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.2207031250e-11]
+    [Pre-RHS (stage 0 of 1) at t = 0.00e+00 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 0.0000000000e+00]
+    [Pre-RHS (stage 0 of 1) at t = 1.49e-12 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.4901161194e-12]
+    [Pre-RHS (stage 0 of 1) at t = 1.22e-11 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.2207031250e-11]
     [Pre-step at t = 0.00e+00 (tn = 0.00e+00 , tcur = 0.00e+00), step = 0, attempt = 1, ||y||_2 = 0.0000000000e+00]
-    [Post-stage processing (stage 1 of 9) at t = 1.02e-12 (tn = 0.00e+00 , tcur = 1.02e-12), ||y||_2 = 1.0172526042e-12]
-    [Pre-RHS (stage 1 of 9) at t = 1.02e-12 (tn = 0.00e+00 , tcur = 1.02e-12), ||y||_2 = 1.0172526042e-12]
-    [Post-stage processing (stage 2 of 9) at t = 2.03e-12 (tn = 0.00e+00 , tcur = 2.03e-12), ||y||_2 = 2.0345052083e-12]
-    [Pre-RHS (stage 2 of 9) at t = 2.03e-12 (tn = 0.00e+00 , tcur = 2.03e-12), ||y||_2 = 2.0345052083e-12]
-    [Post-stage processing (stage 3 of 9) at t = 3.05e-12 (tn = 0.00e+00 , tcur = 3.05e-12), ||y||_2 = 3.0517578125e-12]
-    [Pre-RHS (stage 3 of 9) at t = 3.05e-12 (tn = 0.00e+00 , tcur = 3.05e-12), ||y||_2 = 3.0517578125e-12]
-    [Post-stage processing (stage 4 of 9) at t = 4.07e-12 (tn = 0.00e+00 , tcur = 4.07e-12), ||y||_2 = 4.0690104167e-12]
-    [Pre-RHS (stage 4 of 9) at t = 4.07e-12 (tn = 0.00e+00 , tcur = 4.07e-12), ||y||_2 = 4.0690104167e-12]
-    [Post-stage processing (stage 5 of 9) at t = 5.09e-12 (tn = 0.00e+00 , tcur = 5.09e-12), ||y||_2 = 5.0862630208e-12]
-    [Pre-RHS (stage 5 of 9) at t = 5.09e-12 (tn = 0.00e+00 , tcur = 5.09e-12), ||y||_2 = 5.0862630208e-12]
-    [Post-stage processing (stage 6 of 9) at t = 3.05e-12 (tn = 0.00e+00 , tcur = 3.05e-12), ||y||_2 = 3.0517578125e-12]
-    [Pre-RHS (stage 6 of 9) at t = 3.05e-12 (tn = 0.00e+00 , tcur = 3.05e-12), ||y||_2 = 3.0517578125e-12]
-    [Post-stage processing (stage 7 of 9) at t = 4.07e-12 (tn = 0.00e+00 , tcur = 4.07e-12), ||y||_2 = 4.0690104167e-12]
-    [Pre-RHS (stage 7 of 9) at t = 4.07e-12 (tn = 0.00e+00 , tcur = 4.07e-12), ||y||_2 = 4.0690104167e-12]
-    [Post-stage processing (stage 8 of 9) at t = 5.09e-12 (tn = 0.00e+00 , tcur = 5.09e-12), ||y||_2 = 5.0862630208e-12]
-    [Pre-RHS (stage 8 of 9) at t = 5.09e-12 (tn = 0.00e+00 , tcur = 5.09e-12), ||y||_2 = 5.0862630208e-12]
+    [Post-stage processing (stage 1 of 6) at t = 1.08e-12 (tn = 0.00e+00 , tcur = 1.08e-12), ||y||_2 = 1.0760271985e-12]
+    [Pre-RHS (stage 1 of 6) at t = 1.08e-12 (tn = 0.00e+00 , tcur = 1.08e-12), ||y||_2 = 1.0760271985e-12]
+    [Post-stage processing (stage 2 of 6) at t = 1.64e-13 (tn = 0.00e+00 , tcur = 1.64e-13), ||y||_2 = 1.6445445029e-13]
+    [Pre-RHS (stage 2 of 6) at t = 1.64e-13 (tn = 0.00e+00 , tcur = 1.64e-13), ||y||_2 = 1.6445445029e-13]
+    [Post-stage processing (stage 3 of 6) at t = 2.75e-12 (tn = 0.00e+00 , tcur = 2.75e-12), ||y||_2 = 2.7518566740e-12]
+    [Pre-RHS (stage 3 of 6) at t = 2.75e-12 (tn = 0.00e+00 , tcur = 2.75e-12), ||y||_2 = 2.7518566740e-12]
+    [Post-stage processing (stage 4 of 6) at t = 4.43e-12 (tn = 0.00e+00 , tcur = 4.43e-12), ||y||_2 = 4.4276861495e-12]
+    [Pre-RHS (stage 4 of 6) at t = 4.43e-12 (tn = 0.00e+00 , tcur = 4.43e-12), ||y||_2 = 4.4276861495e-12]
     [Postprocess-step at t = 6.10e-12 (tn = 0.00e+00 , tcur = 6.10e-12),||y||_2 = 6.1035156250e-12]
+    [Pre-RHS (stage 5 of 6) at t = 6.10e-12 (tn = 0.00e+00 , tcur = 6.10e-12), ||y||_2 = 6.1035156250e-12]
     [Post-step at t = 6.10e-12 (tn = 0.00e+00 , tcur = 6.10e-12), step = 0, ||y||_2 = 6.1035156250e-12]
-       6.1035156250e-12       6.1035156250e-12       0.0000000000e+00
+       6.1035156250e-12       6.1035156250e-12       8.0779356695e-28
     [Pre-step at t = 6.10e-12 (tn = 6.10e-12 , tcur = 6.10e-12), step = 1, attempt = 1, ||y||_2 = 6.1035156250e-12]
-    [Pre-RHS (stage 0 of 9) at t = 6.10e-12 (tn = 6.10e-12 , tcur = 6.10e-12), ||y||_2 = 6.1035156250e-12]
-    [Post-stage processing (stage 1 of 9) at t = 1.02e-08 (tn = 6.10e-12 , tcur = 1.02e-08), ||y||_2 = 1.0178629557e-08]
-    [Pre-RHS (stage 1 of 9) at t = 1.02e-08 (tn = 6.10e-12 , tcur = 1.02e-08), ||y||_2 = 1.0178629557e-08]
-    [Post-stage processing (stage 2 of 9) at t = 2.04e-08 (tn = 6.10e-12 , tcur = 2.04e-08), ||y||_2 = 2.0351155599e-08]
-    [Pre-RHS (stage 2 of 9) at t = 2.04e-08 (tn = 6.10e-12 , tcur = 2.04e-08), ||y||_2 = 2.0351155599e-08]
-    [Post-stage processing (stage 3 of 9) at t = 3.05e-08 (tn = 6.10e-12 , tcur = 3.05e-08), ||y||_2 = 3.0523681641e-08]
-    [Pre-RHS (stage 3 of 9) at t = 3.05e-08 (tn = 6.10e-12 , tcur = 3.05e-08), ||y||_2 = 3.0523681641e-08]
-    [Post-stage processing (stage 4 of 9) at t = 4.07e-08 (tn = 6.10e-12 , tcur = 4.07e-08), ||y||_2 = 4.0696207682e-08]
-    [Pre-RHS (stage 4 of 9) at t = 4.07e-08 (tn = 6.10e-12 , tcur = 4.07e-08), ||y||_2 = 4.0696207682e-08]
-    [Post-stage processing (stage 5 of 9) at t = 5.09e-08 (tn = 6.10e-12 , tcur = 5.09e-08), ||y||_2 = 5.0868733724e-08]
-    [Pre-RHS (stage 5 of 9) at t = 5.09e-08 (tn = 6.10e-12 , tcur = 5.09e-08), ||y||_2 = 5.0868733724e-08]
-    [Post-stage processing (stage 6 of 9) at t = 3.05e-08 (tn = 6.10e-12 , tcur = 3.05e-08), ||y||_2 = 3.0523681641e-08]
-    [Pre-RHS (stage 6 of 9) at t = 3.05e-08 (tn = 6.10e-12 , tcur = 3.05e-08), ||y||_2 = 3.0523681641e-08]
-    [Post-stage processing (stage 7 of 9) at t = 4.07e-08 (tn = 6.10e-12 , tcur = 4.07e-08), ||y||_2 = 4.0696207682e-08]
-    [Pre-RHS (stage 7 of 9) at t = 4.07e-08 (tn = 6.10e-12 , tcur = 4.07e-08), ||y||_2 = 4.0696207682e-08]
-    [Post-stage processing (stage 8 of 9) at t = 5.09e-08 (tn = 6.10e-12 , tcur = 5.09e-08), ||y||_2 = 5.0868733724e-08]
-    [Pre-RHS (stage 8 of 9) at t = 5.09e-08 (tn = 6.10e-12 , tcur = 5.09e-08), ||y||_2 = 5.0868733724e-08]
+    [Post-stage processing (stage 1 of 6) at t = 1.08e-08 (tn = 6.10e-12 , tcur = 1.08e-08), ||y||_2 = 1.0766375500e-08]
+    [Pre-RHS (stage 1 of 6) at t = 1.08e-08 (tn = 6.10e-12 , tcur = 1.08e-08), ||y||_2 = 1.0766375500e-08]
+    [Post-stage processing (stage 2 of 6) at t = 1.65e-09 (tn = 6.10e-12 , tcur = 1.65e-09), ||y||_2 = 1.6506480185e-09]
+    [Pre-RHS (stage 2 of 6) at t = 1.65e-09 (tn = 6.10e-12 , tcur = 1.65e-09), ||y||_2 = 1.6506480185e-09]
+    [Post-stage processing (stage 3 of 6) at t = 2.75e-08 (tn = 6.10e-12 , tcur = 2.75e-08), ||y||_2 = 2.7524670255e-08]
+    [Pre-RHS (stage 3 of 6) at t = 2.75e-08 (tn = 6.10e-12 , tcur = 2.75e-08), ||y||_2 = 2.7524670255e-08]
+    [Post-stage processing (stage 4 of 6) at t = 4.43e-08 (tn = 6.10e-12 , tcur = 4.43e-08), ||y||_2 = 4.4282965011e-08]
+    [Pre-RHS (stage 4 of 6) at t = 4.43e-08 (tn = 6.10e-12 , tcur = 4.43e-08), ||y||_2 = 4.4282965011e-08]
     [Postprocess-step at t = 6.10e-08 (tn = 6.10e-12 , tcur = 6.10e-08),||y||_2 = 6.1041259766e-08]
+    [Pre-RHS (stage 5 of 6) at t = 6.10e-08 (tn = 6.10e-12 , tcur = 6.10e-08), ||y||_2 = 6.1041259766e-08]
     [Post-step at t = 6.10e-08 (tn = 6.10e-12 , tcur = 6.10e-08), step = 1, ||y||_2 = 6.1041259766e-08]
-       6.1041259766e-08       6.1041259766e-08       0.0000000000e+00
+       6.1041259766e-08       6.1041259766e-08       1.3234889801e-23
     [Pre-step at t = 6.10e-08 (tn = 6.10e-08 , tcur = 6.10e-08), step = 2, attempt = 1, ||y||_2 = 6.1041259766e-08]
-    [Pre-RHS (stage 0 of 9) at t = 6.10e-08 (tn = 6.10e-08 , tcur = 6.10e-08), ||y||_2 = 6.1041259766e-08]
-    [Post-stage processing (stage 1 of 9) at t = 2.64e-07 (tn = 6.10e-08 , tcur = 2.64e-07), ||y||_2 = 2.6449178060e-07]
-    [Pre-RHS (stage 1 of 9) at t = 2.64e-07 (tn = 6.10e-08 , tcur = 2.64e-07), ||y||_2 = 2.6449178060e-07]
-    [Post-stage processing (stage 2 of 9) at t = 4.68e-07 (tn = 6.10e-08 , tcur = 4.68e-07), ||y||_2 = 4.6794230143e-07]
-    [Pre-RHS (stage 2 of 9) at t = 4.68e-07 (tn = 6.10e-08 , tcur = 4.68e-07), ||y||_2 = 4.6794230143e-07]
-    [Post-stage processing (stage 3 of 9) at t = 6.71e-07 (tn = 6.10e-08 , tcur = 6.71e-07), ||y||_2 = 6.7139282227e-07]
-    [Pre-RHS (stage 3 of 9) at t = 6.71e-07 (tn = 6.10e-08 , tcur = 6.71e-07), ||y||_2 = 6.7139282227e-07]
-    [Post-stage processing (stage 4 of 9) at t = 8.75e-07 (tn = 6.10e-08 , tcur = 8.75e-07), ||y||_2 = 8.7484334310e-07]
-    [Pre-RHS (stage 4 of 9) at t = 8.75e-07 (tn = 6.10e-08 , tcur = 8.75e-07), ||y||_2 = 8.7484334310e-07]
-    [Post-stage processing (stage 5 of 9) at t = 1.08e-06 (tn = 6.10e-08 , tcur = 1.08e-06), ||y||_2 = 1.0782938639e-06]
-    [Pre-RHS (stage 5 of 9) at t = 1.08e-06 (tn = 6.10e-08 , tcur = 1.08e-06), ||y||_2 = 1.0782938639e-06]
-    [Post-stage processing (stage 6 of 9) at t = 6.71e-07 (tn = 6.10e-08 , tcur = 6.71e-07), ||y||_2 = 6.7139282227e-07]
-    [Pre-RHS (stage 6 of 9) at t = 6.71e-07 (tn = 6.10e-08 , tcur = 6.71e-07), ||y||_2 = 6.7139282227e-07]
-    [Post-stage processing (stage 7 of 9) at t = 8.75e-07 (tn = 6.10e-08 , tcur = 8.75e-07), ||y||_2 = 8.7484334310e-07]
-    [Pre-RHS (stage 7 of 9) at t = 8.75e-07 (tn = 6.10e-08 , tcur = 8.75e-07), ||y||_2 = 8.7484334310e-07]
-    [Post-stage processing (stage 8 of 9) at t = 1.08e-06 (tn = 6.10e-08 , tcur = 1.08e-06), ||y||_2 = 1.0782938639e-06]
-    [Pre-RHS (stage 8 of 9) at t = 1.08e-06 (tn = 6.10e-08 , tcur = 1.08e-06), ||y||_2 = 1.0782938639e-06]
+    [Post-stage processing (stage 1 of 6) at t = 2.76e-07 (tn = 6.10e-08 , tcur = 2.76e-07), ||y||_2 = 2.7624669946e-07]
+    [Pre-RHS (stage 1 of 6) at t = 2.76e-07 (tn = 6.10e-08 , tcur = 2.76e-07), ||y||_2 = 2.7624669946e-07]
+    [Post-stage processing (stage 2 of 6) at t = 9.39e-08 (tn = 6.10e-08 , tcur = 9.39e-08), ||y||_2 = 9.3932149824e-08]
+    [Pre-RHS (stage 2 of 6) at t = 9.39e-08 (tn = 6.10e-08 , tcur = 9.39e-08), ||y||_2 = 9.3932149824e-08]
+    [Post-stage processing (stage 3 of 6) at t = 6.11e-07 (tn = 6.10e-08 , tcur = 6.11e-07), ||y||_2 = 6.1141259456e-07]
+    [Pre-RHS (stage 3 of 6) at t = 6.11e-07 (tn = 6.10e-08 , tcur = 6.11e-07), ||y||_2 = 6.1141259456e-07]
+    [Post-stage processing (stage 4 of 6) at t = 9.47e-07 (tn = 6.10e-08 , tcur = 9.47e-07), ||y||_2 = 9.4657848966e-07]
+    [Pre-RHS (stage 4 of 6) at t = 9.47e-07 (tn = 6.10e-08 , tcur = 9.47e-07), ||y||_2 = 9.4657848966e-07]
     [Postprocess-step at t = 1.28e-06 (tn = 6.10e-08 , tcur = 1.28e-06),||y||_2 = 1.2817443848e-06]
+    [Pre-RHS (stage 5 of 6) at t = 1.28e-06 (tn = 6.10e-08 , tcur = 1.28e-06), ||y||_2 = 1.2817443848e-06]
     [Post-step at t = 1.28e-06 (tn = 6.10e-08 , tcur = 1.28e-06), step = 2, ||y||_2 = 1.2817443848e-06]
-       1.2817443848e-06       1.2817443848e-06       2.1175823681e-22
+       1.2817443848e-06       1.2817443848e-06       0.0000000000e+00
 ---------------------------------------------------------------------
 Current time                  = 1.28174438476563e-06
 Steps                         = 3
@@ -80,6 +57,10 @@ Inequality constraint fails   = 0
 Initial step size             = 6.103515625e-12
 Last step size                = 1.220703125e-06
 Current step size             = 2.44140625e-05
-RHS fn evals                  = 29
-Number of stages used         = 9
+RHS fn evals                  = 18
+Number of dom_eig updates     = 1
+Max. num. of stages used      = 5
+Max. num. of stages allowed   = 200
+Max. spectral radius          = 999.9
+Min. spectral radius          = 999.9
 End LSRKStep StageInfo test

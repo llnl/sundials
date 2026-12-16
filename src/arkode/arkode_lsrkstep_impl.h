@@ -148,6 +148,25 @@ extern "C" {
   ===============================================================*/
 
 /*---------------------------------------------------------------
+  Types : ARKodeROCKTable
+
+  Coefficient tables for one ROCK method (ROCK2 or ROCK4), defined
+  in arkode_lsrkstep_rock{2,4}.def.
+  ---------------------------------------------------------------*/
+typedef struct
+{
+  int order;                    /* order = number of finishing stages    */
+  int num_degrees;              /* number of tabulated degrees           */
+  int fin_stride;               /* finishing coefficients per degree     */
+  const int* degrees;           /* tabulated degrees (stages), ascending */
+  const sunrealtype* ls;        /* real stability interval lengths       */
+  const sunrealtype* ellipse_b; /* stability ellipse half-heights        */
+  const int* rec_offset;        /* offset of each degree in recf         */
+  const sunrealtype* recf;      /* recurrence coefficients               */
+  const sunrealtype* fin;       /* finishing coefficients, row-major     */
+} ARKodeROCKTable;
+
+/*---------------------------------------------------------------
   Types : struct ARKodeLSRKStepMemRec, ARKodeLSRKStepMem
   ---------------------------------------------------------------
   The type ARKodeLSRKStepMem is type pointer to struct
@@ -199,7 +218,12 @@ typedef struct ARKodeLSRKStepMemRec
   sunbooleantype dom_eig_is_current; /* SUNTRUE if dom_eig has been evaluated at tn */
   sunbooleantype use_ellipse; /* flag indicating whether to use ellipse or exact stability region for stability checks */
   sunbooleantype is_SSP;      /* flag indicating SSP method*/
+  sunbooleantype is_FSAL; /* SUNTRUE if the step leaves f(t_{n+1},y_{n+1}) in fn */
   sunbooleantype init_warmup; /* flag indicating initial warm-up*/
+
+  /* ROCK method tables (static data in arkode_lsrkstep_rock{2,4}.def, not
+     owned); NULL for non-ROCK methods */
+  const ARKodeROCKTable* rock;
 
   /* Reusable fused vector operation arrays */
   sunrealtype* cvals;
@@ -235,6 +259,8 @@ int lsrkStep_TakeStepSSPs3(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr
 int lsrkStep_TakeStepSSP43(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr);
 int lsrkStep_TakeStepSSP104(ARKodeMem ark_mem, sunrealtype* dsmPtr,
                             int* nflagPtr);
+int lsrkStep_TakeStepROCK2(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr);
+int lsrkStep_TakeStepROCK4(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr);
 int lsrkStep_SetOptions(ARKodeMem ark_mem, int* argidx, char* argv[],
                         size_t offset, sunbooleantype* arg_used);
 int lsrkStep_SetDefaults(ARKodeMem ark_mem);
@@ -268,6 +294,11 @@ int lsrkStep_cheb_T_complex(int s, sunrealtype zR, sunrealtype zI,
 int lsrkStep_legendre_P_complex(int s, sunrealtype zR, sunrealtype zI,
                                 sunrealtype* PsR, sunrealtype* PsI);
 int lsrkStep_DQJtimes(void* arkode_mem, N_Vector v, N_Vector Jv);
+const ARKodeROCKTable* lsrkStep_ROCKTable(ARKODE_LSRKMethodType method);
+int lsrkStep_ROCKMaxDegreeIndex(ARKodeMem ark_mem, ARKodeLSRKStepMem step_mem,
+                                int* max_idx);
+int lsrkStep_ROCK_CheckStabilityNorm(ARKodeLSRKStepMem step_mem, int deg_idx,
+                                     sunrealtype h, sunrealtype* stability_norm);
 
 /*===============================================================
   Reusable LSRKStep Error Messages

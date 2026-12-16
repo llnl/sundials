@@ -26,6 +26,7 @@
 
 #define ROCK4_NUM_DEGREES 86
 #define ROCK4_RECF_LENGTH 15134
+#define ROCK4_FIN_STRIDE 15
 
 /* tabulated degrees (number of stages s), ascending */
 static const int rock4_degrees[ROCK4_NUM_DEGREES] = {
@@ -233,7 +234,7 @@ static const int rock4_rec_offset[ROCK4_NUM_DEGREES] = {
   10122, 10805, 11544, 12343, 13208, 14143,
 };
 
-/* recurrence coefficients, per degree: mu_1, then (mu_j, kappa_j) for j = 2..s-4 */
+/* recurrence coefficients, per degree: mu_2, then (mu_j, kappa_j) for j = 3..s-3 */
 static const sunrealtype rock4_recf[ROCK4_RECF_LENGTH] = {
   /* s = 5 */
   SUN_RCONST(1.76296296196383643510197225983271479e-1),
@@ -7933,8 +7934,8 @@ static const sunrealtype rock4_recf[ROCK4_RECF_LENGTH] = {
   SUN_RCONST(4.47540379256222386208745794490510100e-5), SUN_RCONST(9.75809250028750462359145025052659648e-1),
 };
 
-/* finishing coefficients, per degree: a21, a31, a32, a41, a42, a43 | b1, b2, b3, b4 | bbar1, ..., bbar5 */
-static const sunrealtype rock4_fin[ROCK4_NUM_DEGREES][15] = {
+/* finishing coefficients, per degree: a21, a31, a32, a41, a42, a43 | b1, b2, b3, b4 | btilde1, ..., btilde5 */
+static const sunrealtype rock4_fin[ROCK4_NUM_DEGREES][ROCK4_FIN_STRIDE] = {
   { /* s = 5 */
     SUN_RCONST(-1.49352079060599565021672872422899446e-1), SUN_RCONST(6.29768962043271271533363496873805146e-1), SUN_RCONST(-3.55201060775399152703429238868228973e-1), SUN_RCONST(1.46746008909111434944587968731760268e-2), SUN_RCONST(-5.58517291644867866495086978629954268e-2), SUN_RCONST(5.90312930809319880814918417000971747e-1),
     SUN_RCONST(9.34502623856719014387521090203386343e-1), SUN_RCONST(-4.26556401608378201158368444000934434e-1), SUN_RCONST(-4.28612608594858902395474962073244690e-1), SUN_RCONST(7.44370090150134445656125089887521301e-1),
@@ -8365,6 +8366,19 @@ static const sunrealtype rock4_fin[ROCK4_NUM_DEGREES][15] = {
     SUN_RCONST(7.69380227015967129446916318255148931e-1), SUN_RCONST(-3.42529554039165375660120445926231055e-1), SUN_RCONST(-3.65359451897104902798014414510786673e-1), SUN_RCONST(6.12336247254591414438415536298596919e-1),
     SUN_RCONST(7.69681607950708490740898121021623512e-1), SUN_RCONST(-3.42694089034434190610730666170376876e-1), SUN_RCONST(-3.65537455084012096117539277670719682e-1), SUN_RCONST(6.12366078531788336216268664761492220e-1), SUN_RCONST(1.13259702377251983001521747089488539e-5),
   },
+};
+
+/* table descriptor used by LSRKStep */
+static const ARKodeROCKTable rock4_table = {
+  .order       = 4,
+  .num_degrees = ROCK4_NUM_DEGREES,
+  .fin_stride  = ROCK4_FIN_STRIDE,
+  .degrees     = rock4_degrees,
+  .ls          = rock4_ls,
+  .ellipse_b   = rock4_ellipse_b,
+  .rec_offset  = rock4_rec_offset,
+  .recf        = rock4_recf,
+  .fin         = &rock4_fin[0][0],
 };
 
 /* clang-format on */

@@ -39,6 +39,8 @@
   LSRKStepSetSTSMethod sets method
     ARKODE_LSRK_RKC_2
     ARKODE_LSRK_RKL_2
+    ARKODE_LSRK_ROCK_2
+    ARKODE_LSRK_ROCK_4
   ---------------------------------------------------------------*/
 int LSRKStepSetSTSMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
 {
@@ -56,6 +58,7 @@ int LSRKStepSetSTSMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
   case ARKODE_LSRK_RKC_2:
     ark_mem->step          = lsrkStep_TakeStepRKC;
     step_mem->is_SSP       = SUNFALSE;
+    step_mem->is_FSAL      = SUNTRUE;
     step_mem->nfusedopvecs = 5;
     step_mem->q = ark_mem->hadapt_mem->q = 2;
     step_mem->p = ark_mem->hadapt_mem->p = 2;
@@ -64,9 +67,28 @@ int LSRKStepSetSTSMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
   case ARKODE_LSRK_RKL_2:
     ark_mem->step          = lsrkStep_TakeStepRKL;
     step_mem->is_SSP       = SUNFALSE;
+    step_mem->is_FSAL      = SUNTRUE;
     step_mem->nfusedopvecs = 5;
     step_mem->q = ark_mem->hadapt_mem->q = 2;
     step_mem->p = ark_mem->hadapt_mem->p = 2;
+    step_mem->step_nst                   = 0;
+    break;
+  case ARKODE_LSRK_ROCK_2:
+    ark_mem->step          = lsrkStep_TakeStepROCK2;
+    step_mem->is_SSP       = SUNFALSE;
+    step_mem->is_FSAL      = SUNFALSE;
+    step_mem->nfusedopvecs = 5;
+    step_mem->q = ark_mem->hadapt_mem->q = 2;
+    step_mem->p = ark_mem->hadapt_mem->p = 1;
+    step_mem->step_nst                   = 0;
+    break;
+  case ARKODE_LSRK_ROCK_4:
+    ark_mem->step          = lsrkStep_TakeStepROCK4;
+    step_mem->is_SSP       = SUNFALSE;
+    step_mem->is_FSAL      = SUNTRUE;
+    step_mem->nfusedopvecs = 5;
+    step_mem->q = ark_mem->hadapt_mem->q = 4;
+    step_mem->p = ark_mem->hadapt_mem->p = 3;
     step_mem->step_nst                   = 0;
     break;
   case ARKODE_LSRK_SSP_S_2:
@@ -74,7 +96,7 @@ int LSRKStepSetSTSMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
   case ARKODE_LSRK_SSP_10_4:
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__,
                     __FILE__, "Invalid method option: Call LSRKStepCreateSSP to create an SSP method first.");
-    break;
+    return ARK_ILL_INPUT;
 
   default:
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -82,6 +104,7 @@ int LSRKStepSetSTSMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
     return ARK_ILL_INPUT;
   }
 
+  step_mem->rock       = lsrkStep_ROCKTable(method);
   step_mem->LSRKmethod = method;
 
   return ARK_SUCCESS;
@@ -109,12 +132,15 @@ int LSRKStepSetSSPMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
   {
   case ARKODE_LSRK_RKC_2:
   case ARKODE_LSRK_RKL_2:
+  case ARKODE_LSRK_ROCK_2:
+  case ARKODE_LSRK_ROCK_4:
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__,
                     __FILE__, "Invalid method option: Call LSRKStepCreateSTS to create an STS method first.");
-    break;
+    return ARK_ILL_INPUT;
   case ARKODE_LSRK_SSP_S_2:
     ark_mem->step          = lsrkStep_TakeStepSSPs2;
     step_mem->is_SSP       = SUNTRUE;
+    step_mem->is_FSAL      = SUNFALSE;
     step_mem->req_stages   = 2;
     step_mem->nfusedopvecs = 3;
     step_mem->q = ark_mem->hadapt_mem->q = 2;
@@ -123,6 +149,7 @@ int LSRKStepSetSSPMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
   case ARKODE_LSRK_SSP_S_3:
     ark_mem->step          = lsrkStep_TakeStepSSP43;
     step_mem->is_SSP       = SUNTRUE;
+    step_mem->is_FSAL      = SUNFALSE;
     step_mem->req_stages   = 4;
     step_mem->nfusedopvecs = 3;
     step_mem->q = ark_mem->hadapt_mem->q = 3;
@@ -131,6 +158,7 @@ int LSRKStepSetSSPMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
   case ARKODE_LSRK_SSP_10_4:
     ark_mem->step          = lsrkStep_TakeStepSSP104;
     step_mem->is_SSP       = SUNTRUE;
+    step_mem->is_FSAL      = SUNFALSE;
     step_mem->req_stages   = 10;
     step_mem->nfusedopvecs = 3;
     step_mem->q = ark_mem->hadapt_mem->q = 4;
@@ -143,6 +171,8 @@ int LSRKStepSetSSPMethod(void* arkode_mem, ARKODE_LSRKMethodType method)
     return ARK_ILL_INPUT;
   }
 
+  /* clear the ROCK tables, in case a ROCK method was set previously */
+  step_mem->rock       = NULL;
   step_mem->LSRKmethod = method;
 
   return ARK_SUCCESS;
@@ -157,6 +187,14 @@ int LSRKStepSetSTSMethodByName(void* arkode_mem, const char* emethod)
   if (strcmp(emethod, "ARKODE_LSRK_RKL_2") == 0)
   {
     return LSRKStepSetSTSMethod(arkode_mem, ARKODE_LSRK_RKL_2);
+  }
+  if (strcmp(emethod, "ARKODE_LSRK_ROCK_2") == 0)
+  {
+    return LSRKStepSetSTSMethod(arkode_mem, ARKODE_LSRK_ROCK_2);
+  }
+  if (strcmp(emethod, "ARKODE_LSRK_ROCK_4") == 0)
+  {
+    return LSRKStepSetSTSMethod(arkode_mem, ARKODE_LSRK_ROCK_4);
   }
   if ((strcmp(emethod, "ARKODE_LSRK_SSP_S_2") == 0) ||
       (strcmp(emethod, "ARKODE_LSRK_SSP_S_3") == 0) ||
@@ -175,7 +213,9 @@ int LSRKStepSetSTSMethodByName(void* arkode_mem, const char* emethod)
 int LSRKStepSetSSPMethodByName(void* arkode_mem, const char* emethod)
 {
   if ((strcmp(emethod, "ARKODE_LSRK_RKC_2") == 0) ||
-      (strcmp(emethod, "ARKODE_LSRK_RKL_2") == 0))
+      (strcmp(emethod, "ARKODE_LSRK_RKL_2") == 0) ||
+      (strcmp(emethod, "ARKODE_LSRK_ROCK_2") == 0) ||
+      (strcmp(emethod, "ARKODE_LSRK_ROCK_4") == 0))
   {
     arkProcessError(NULL, ARK_ILL_INPUT, __LINE__, __func__,
                     __FILE__, "Invalid method option: Call LSRKStepCreateSSP to create an SSP method first.");
@@ -451,6 +491,8 @@ int LSRKStepSetNumSSPStages(void* arkode_mem, int num_of_stages)
 
     case ARKODE_LSRK_RKC_2:
     case ARKODE_LSRK_RKL_2:
+    case ARKODE_LSRK_ROCK_2:
+    case ARKODE_LSRK_ROCK_4:
     default:
       arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__,
                       __FILE__, "Call LSRKStepSetSSPMethod to declare SSP method type first!");
@@ -506,6 +548,8 @@ int LSRKStepSetNumSSPStages(void* arkode_mem, int num_of_stages)
 
     case ARKODE_LSRK_RKC_2:
     case ARKODE_LSRK_RKL_2:
+    case ARKODE_LSRK_ROCK_2:
+    case ARKODE_LSRK_ROCK_4:
     default:
       arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__,
                       __FILE__, "Call LSRKStepSetSSPMethod to declare SSP method type first!");
@@ -837,8 +881,9 @@ int lsrkStep_GetStageIndex(ARKodeMem ark_mem, int* stage, int* max_stages)
   retval = lsrkStep_AccessStepMem(ark_mem, __func__, &step_mem);
   if (retval != ARK_SUCCESS) { return (retval); }
 
-  *stage      = step_mem->istage;
-  *max_stages = step_mem->req_stages + (step_mem->is_SSP ? 0 : 1);
+  *stage = step_mem->istage;
+  /* FSAL methods evaluate one more RHS, f(t_{n+1}, y_{n+1}), in the step */
+  *max_stages = step_mem->req_stages + (step_mem->is_FSAL ? 1 : 0);
 
   return (ARK_SUCCESS);
 }
@@ -910,6 +955,12 @@ int lsrkStep_WriteParameters(ARKodeMem ark_mem, FILE* fp)
   case ARKODE_LSRK_RKL_2:
     fprintf(fp, "LSRKStep RKL time step module parameters:\n");
     break;
+  case ARKODE_LSRK_ROCK_2:
+    fprintf(fp, "LSRKStep ROCK2 time step module parameters:\n");
+    break;
+  case ARKODE_LSRK_ROCK_4:
+    fprintf(fp, "LSRKStep ROCK4 time step module parameters:\n");
+    break;
   case ARKODE_LSRK_SSP_S_2:
     fprintf(fp, "LSRKStep SSP(s,2) time step module parameters:\n");
     break;
@@ -918,7 +969,6 @@ int lsrkStep_WriteParameters(ARKodeMem ark_mem, FILE* fp)
     break;
   case ARKODE_LSRK_SSP_10_4:
     fprintf(fp, "LSRKStep SSP(10,4) time step module parameters:\n");
-
     break;
 
   default:

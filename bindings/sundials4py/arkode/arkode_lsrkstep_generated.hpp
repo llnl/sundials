@@ -12,6 +12,8 @@ auto pyEnumARKODE_LSRKMethodType =
     .value("ARKODE_LSRK_SSP_S_2", ARKODE_LSRK_SSP_S_2, "")
     .value("ARKODE_LSRK_SSP_S_3", ARKODE_LSRK_SSP_S_3, "")
     .value("ARKODE_LSRK_SSP_10_4", ARKODE_LSRK_SSP_10_4, "")
+    .value("ARKODE_LSRK_ROCK_2", ARKODE_LSRK_ROCK_2, "")
+    .value("ARKODE_LSRK_ROCK_4", ARKODE_LSRK_ROCK_4, "")
     .export_values();
 // #ifndef SWIG
 //

@@ -103,7 +103,7 @@ struct UserData
 
 struct UserOptions
 {
-  // STS method type: 0 = RKC, 1 = RKL
+  // STS method type: 0 = RKC, 1 = RKL, 2 = ROCK2, 3 = ROCK4
   int sts_method = 0;
 
   // MRI method name, or Butcher table name plus flag to build MRI table
@@ -193,7 +193,8 @@ static void InputHelp()
   cout << "  --xl <real>              : domain lower boundary\n";
   cout << "  --xu <real>              : domain upper boundary\n";
   cout << "  --nx <int>               : number of mesh points\n";
-  cout << "  --sts_method <int>       : STS method type (0=RKC, 1=RKL)\n";
+  cout << "  --sts_method <int>       : STS method type (0=RKC, 1=RKL, \n";
+  cout << "                             2=ROCK2, 3=ROCK4)\n";
   cout << "  --mri_method <string>    : MRI method or Butcher table name\n";
   cout << "  --build_mri_table        : build MRI table from Butcher table\n";
   cout << "  --rtol <real>            : relative tolerance\n";
@@ -311,6 +312,12 @@ static int ReadInputs(vector<string>& args, UserData& udata, UserOptions& uopts,
     return -1;
   }
 
+  if (uopts.sts_method < 0 || uopts.sts_method > 3)
+  {
+    cerr << "ERROR: Invalid STS method " << uopts.sts_method << endl;
+    return -1;
+  }
+
   // Ensure that build_mri_table is only set for non-ImEx problem
   if (uopts.build_mri_table && !udata.advection && !udata.reaction)
   {
@@ -358,8 +365,8 @@ static int PrintSetup(UserData& udata, UserOptions& uopts)
          << endl;
   }
   else { cout << "  MRI method       = " << uopts.mri_method << endl; }
-  if (uopts.sts_method == 0) { cout << "  STS method       = RKC" << endl; }
-  else { cout << "  STS method       = RKL" << endl; }
+  const char* sts_names[] = {"RKC", "RKL", "ROCK2", "ROCK4"};
+  cout << "  STS method       = " << sts_names[uopts.sts_method] << endl;
   cout << " --------------------------------- " << endl;
   cout << "  output           = " << uopts.output << endl;
   cout << " --------------------------------- " << endl;

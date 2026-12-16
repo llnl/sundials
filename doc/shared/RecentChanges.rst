@@ -17,6 +17,15 @@ to update the names accordingly.
 
 **New Features and Enhancements**
 
+Added the second-order ROCK2 and fourth-order ROCK4 super-time-stepping methods
+to the ARKODE :ref:`LSRKStep <ARKODE.Mathematics.LSRK>` module, selected with
+:c:enumerator:`ARKODE_LSRK_ROCK_2` and :c:enumerator:`ARKODE_LSRK_ROCK_4`.
+Their coefficients were computed for SUNDIALS by the script
+``scripts/generate_lsrk_rock_tables.py``. When used as the inner method of an
+:ref:`ExtSTS <ARKODE.Mathematics.MRIStep.ExtSTS>` method with a fourth-order MRI
+method, ROCK4 can give fourth-order accuracy if the inner problem is moderately
+stiff.
+
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles
@@ -49,6 +58,18 @@ and replace the internal ``d`` coefficients in the returned table with the
 previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 
 **Bug Fixes**
+
+Fixed two bugs in the LSRKStep module when used as an inner stepper for
+MRIStep with the RKC or RKL methods: a heap buffer overflow when the forcing was
+set before the integrator was initialized, and a stale right-hand side value
+after the forcing changed, which reduced the accuracy of the coupled method to
+first order.
+
+:c:func:`LSRKStepSetSTSMethod` and :c:func:`LSRKStepSetSSPMethod` now return
+``ARK_ILL_INPUT`` when given a method of the other family (e.g., an SSP method
+passed to :c:func:`LSRKStepSetSTSMethod`). Previously they reported the error
+but returned ``ARK_SUCCESS`` and recorded the rejected method, leaving the
+integrator in an inconsistent state.
 
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes

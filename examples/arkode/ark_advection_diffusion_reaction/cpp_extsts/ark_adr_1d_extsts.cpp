@@ -119,9 +119,10 @@ int main(int argc, char* argv[])
   if (check_flag(flag, "ARKodeSetUserData")) { return 1; }
 
   // Select STS method
-  ARKODE_LSRKMethodType ststype = (uopts.sts_method == 0) ? ARKODE_LSRK_RKC_2
-                                                          : ARKODE_LSRK_RKL_2;
-  flag                          = LSRKStepSetSTSMethod(sts_mem, ststype);
+  const ARKODE_LSRKMethodType ststypes[] = {ARKODE_LSRK_RKC_2, ARKODE_LSRK_RKL_2,
+                                            ARKODE_LSRK_ROCK_2,
+                                            ARKODE_LSRK_ROCK_4};
+  flag = LSRKStepSetSTSMethod(sts_mem, ststypes[uopts.sts_method]);
   if (check_flag(flag, "LSRKStepSetSTSMethod")) { return 1; }
 
   // Set dominant eigenvalue function and frequency

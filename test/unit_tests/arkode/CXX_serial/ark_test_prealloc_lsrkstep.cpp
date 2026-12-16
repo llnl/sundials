@@ -23,6 +23,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <string>
 
 // Include desired integrators, vectors, linear solvers, and nonlinear solvers
 #include "arkode/arkode_lsrkstep.h"
@@ -46,6 +47,10 @@ int main(int argc, char* argv[])
   bool preallocate_data = false;
   if (argc > 1) { preallocate_data = stoi(argv[1]); }
 
+  // STS method name (RKC by default)
+  string method_name = "ARKODE_LSRK_RKC_2";
+  if (argc > 2) { method_name = argv[2]; }
+
   // Create initial condition
   N_Vector y = N_VNew_Serial(1, sunctx);
   if (check_ptr(y, "N_VNew_Serial")) { return 1; }
@@ -57,7 +62,7 @@ int main(int argc, char* argv[])
   if (check_ptr(arkode_mem, "LSRKStepCreate")) { return 1; }
 
   // Select method
-  int flag = LSRKStepSetSTSMethodByName(arkode_mem, "ARKODE_LSRK_RKC_2");
+  int flag = LSRKStepSetSTSMethodByName(arkode_mem, method_name.c_str());
   if (check_flag(flag, "LSRKStepSetSTSMethodByName")) { return 1; }
 
   flag = ARKodeSetUserData(arkode_mem, &problem_data);

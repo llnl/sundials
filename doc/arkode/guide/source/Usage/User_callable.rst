@@ -4471,12 +4471,17 @@ Current stage index, and total number of stages        :c:func:`ARKodeGetStageIn
       For temporally adaptive computations in MRIStep, the "embedding" stage is
       indicated using `stage` **equal to** `max_stages`.
 
-      For the super time stepping methods in LSRKStep the number of "stages"
-      in each method, `s`, corresponds with the number of solution updates,
-      and thus this is one larger than what `s` denotes for explicit
+      For the RKC and RKL super time stepping methods in LSRKStep the number
+      of "stages" in each method, `s`, corresponds with the number of solution
+      updates, and thus this is one larger than what `s` denotes for explicit
       Runge--Kutta methods.  Thus when calling `ARKodeGetStageIndex` while
-      using LSRKStep for STS methods, `stage` will range from 0 to `s` (inclusive),
-      and `max_stages` will be `s+1`.
+      using LSRKStep for RKC or RKL methods, `stage` will range from 0 to `s`
+      (inclusive), and `max_stages` will be `s+1`.  For the ROCK methods, `s`
+      is the number of right-hand side evaluations per step: `max_stages`
+      will be `s` for ROCK2, and `s+1` for ROCK4, whose last stage is the
+      right-hand side at the new solution.  For all STS methods, until the
+      number of stages for a step has been determined, `max_stages` is based
+      on the limit set by :c:func:`LSRKStepSetMaxNumStages`.
 
    .. versionadded:: 7.7.0 (ARKODE 6.7.0)
 

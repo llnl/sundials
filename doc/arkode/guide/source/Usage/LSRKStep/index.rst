@@ -100,7 +100,13 @@ Optional input functions
 
    **Return value:**
       * *ARK_SUCCESS* if successful
-      * *ARK_ILL_INPUT* if an argument had an illegal value (e.g. typo in the method type).
+      * *ARK_ILL_INPUT* if an argument had an illegal value (e.g. typo in the method type,
+        or an SSP method type).
+
+   .. versionchanged:: x.y.z
+
+      An SSP method type now returns *ARK_ILL_INPUT*; previously the error was
+      reported but *ARK_SUCCESS* was returned.
 
 
 .. c:function:: int LSRKStepSetSSPMethod(void* arkode_mem, ARKODE_LSRKMethodType method);
@@ -115,7 +121,13 @@ Optional input functions
 
    **Return value:**
       * *ARK_SUCCESS* if successful
-      * *ARK_ILL_INPUT* if an argument had an illegal value (e.g. typo in the method type).
+      * *ARK_ILL_INPUT* if an argument had an illegal value (e.g. typo in the method type,
+        or an STS method type).
+
+   .. versionchanged:: x.y.z
+
+      An STS method type now returns *ARK_ILL_INPUT*; previously the error was
+      reported but *ARK_SUCCESS* was returned.
 
 
 Allowable Method Families
@@ -129,6 +141,18 @@ Allowable Method Families
    .. c:enumerator:: ARKODE_LSRK_RKL_2
 
       Second order Runge--Kutta--Legendre method
+
+   .. c:enumerator:: ARKODE_LSRK_ROCK_2
+
+      Second order orthogonal Runge--Kutta--Chebyshev (ROCK2) method
+
+      .. versionadded:: x.y.z
+
+   .. c:enumerator:: ARKODE_LSRK_ROCK_4
+
+      Fourth order orthogonal Runge--Kutta--Chebyshev (ROCK4) method
+
+      .. versionadded:: x.y.z
 
    .. c:enumerator:: ARKODE_LSRK_SSP_S_2
 
@@ -184,8 +208,8 @@ Allowable Method Families
 .. c:function:: int LSRKStepSetDomEigFn(void* arkode_mem, ARKDomEigFn dom_eig);
 
    Specifies the user-supplied dominant eigenvalue approximation routine to
-   be used for determining the number of stages that will be used by either the
-   RKC or RKL methods.
+   be used for determining the number of stages that will be used by the STS
+   methods.
 
    **Arguments:**
       * *arkode_mem* -- pointer to the LSRKStep memory block.
@@ -197,14 +221,14 @@ Allowable Method Families
 
    .. note::
 
-      When using RKC or RKL methods, users must supply a :c:type:`ARKDomEigFn` function
+      When using STS methods, users must supply a :c:type:`ARKDomEigFn` function
       or attach a dominant eigenvalue estimator with :c:func:`LSRKStepSetDomEigEstimator`.
 
 
 .. c:function:: int LSRKStepSetDomEigEstimator(void* arkode_mem, SUNDomEigEstimator DEE);
 
    Specifies the dominant eigenvalue estimator (DEE) used to determine the number of
-   stages in an RKC or RKL method. This function is an alternative to supplying a
+   stages in an STS method. This function is an alternative to supplying a
    dominant eigenvalue function with :c:func:`LSRKStepSetDomEigFn`.
 
    **Arguments:**
@@ -223,7 +247,7 @@ Allowable Method Families
 
    .. note::
 
-      When using RKC or RKL methods, users must supply a :c:type:`ARKDomEigFn`
+      When using STS methods, users must supply a :c:type:`ARKDomEigFn`
       function or attach a dominant eigenvalue estimator with
       :c:func:`LSRKStepSetDomEigEstimator`.  If both are provided then the
       estimator ``DEE`` will be used and the function ignored.
@@ -238,7 +262,7 @@ Allowable Method Families
 .. c:function:: int LSRKStepSetDomEigFrequency(void* arkode_mem, long int nsteps);
 
    Specifies the number of steps after which the dominant eigenvalue information is
-   considered out-of-date, and should be recomputed. This only applies to RKL and RKC methods.
+   considered out-of-date, and should be recomputed. This only applies to STS methods.
 
    **Arguments:**
       * *arkode_mem* -- pointer to the LSRKStep memory block.
@@ -265,7 +289,7 @@ Allowable Method Families
 .. c:function:: int LSRKStepSetMaxNumStages(void* arkode_mem, int stage_max_limit);
 
    Specifies the maximum number of stages allowed within each time step.  This bound only applies to
-   RKL and RKC methods.
+   STS methods.
 
    **Arguments:**
       * *arkode_mem* -- pointer to the LSRKStep memory block.
@@ -285,6 +309,11 @@ Allowable Method Families
       :math:`s^2 \sim - h\lambda`,  where :math:`s` is the number of stages used, :math:`h`
       is the current step size and :math:`\lambda` is the dominant eigenvalue.
 
+      The ROCK2 and ROCK4 methods enforce additional bounds on ``stage_max_limit``: for
+      ROCK2 this must be between 3 and 500, and for ROCK4 this must be between 5 and 500.
+      For these methods, an input ``stage_max_limit`` outside these bounds will cause the
+      first call to :c:func:`ARKodeEvolve` to return ``ARK_ILL_INPUT``.
+
       This routine will be called by :c:func:`ARKodeSetOptions`
       when using the key "arkid.max_num_stages".
 
@@ -293,8 +322,8 @@ Allowable Method Families
 
    Specifies a safety factor to use for the result of the dominant eigenvalue estimation function.
    This value is used to scale the magnitude of the dominant eigenvalue, in the hope of ensuring
-   a sufficient number of stages for the method to be stable.  This input is only used for RKC
-   and RKL methods.
+   a sufficient number of stages for the method to be stable.  This input is only used for STS
+   methods.
 
    **Arguments:**
       * *arkode_mem* -- pointer to the LSRKStep memory block.
@@ -327,14 +356,16 @@ Allowable Method Families
 
    .. note::
 
-      This input is only used for RKC and RKL methods.
+      This input is used by all STS methods (RKC, RKL, ROCK2 and ROCK4).  For
+      ROCK2 and ROCK4, the inscribed ellipse is stored for each number of
+      stages (see :numref:`ARKODE.Mathematics.LSRK.ROCK`).
 
       If :c:func:`LSRKStepSetUseAnalyticStabilityRegion` is not called, then the default
       ``analytic_stab_region`` is set to ``SUNFALSE``.  This routine will be called by
       :c:func:`ARKodeSetOptions` when using the key "arkid.use_analytic_stability_region".
 
       :c:func:`LSRKStepSetUseAnalyticStabilityRegion` sets whether to use the exact stability region or an
-      ellipse that is fully inscribed in the stability region for determining stability in RKC and RKL
+      ellipse that is fully inscribed in the stability region for determining stability in STS
       methods.  Whichever region is selected, LSRKStep will ensure that the complex number
       :math:`z=h\lambda`, where :math:`h` is the current time step size and :math:`\lambda` is the
       estimated dominant eigenvalue, is in this region.  Since the ellipse is smaller than the analytical

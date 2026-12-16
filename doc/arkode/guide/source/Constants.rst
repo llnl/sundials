@@ -181,6 +181,12 @@ contains the ARKODE output constants.
    | :index:`ARKODE_LSRK_RKL_2`                    | 2nd order Runge--Kutta--Legendre (RKL) method              |
    |                                               | :c:enumerator:`ARKODE_LSRK_RKL_2`                          |
    +-----------------------------------------------+------------------------------------------------------------+
+   | :index:`ARKODE_LSRK_ROCK_2`                   | 2nd order orthogonal Runge--Kutta--Chebyshev (ROCK2)       |
+   |                                               | method :c:enumerator:`ARKODE_LSRK_ROCK_2`                  |
+   +-----------------------------------------------+------------------------------------------------------------+
+   | :index:`ARKODE_LSRK_ROCK_4`                   | 4th order orthogonal Runge--Kutta--Chebyshev (ROCK4)       |
+   |                                               | method :c:enumerator:`ARKODE_LSRK_ROCK_4`                  |
+   +-----------------------------------------------+------------------------------------------------------------+
    | :index:`ARKODE_LSRK_SSP_S_2`                  | Optimal 2nd order s-stage SSP RK method                    |
    |                                               | :c:enumerator:`ARKODE_LSRK_SSP_S_2`                        |
    +-----------------------------------------------+------------------------------------------------------------+

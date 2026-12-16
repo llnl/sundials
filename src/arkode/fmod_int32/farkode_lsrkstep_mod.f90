@@ -36,9 +36,12 @@ module farkode_lsrkstep_mod
   enumerator :: ARKODE_LSRK_SSP_S_2
   enumerator :: ARKODE_LSRK_SSP_S_3
   enumerator :: ARKODE_LSRK_SSP_10_4
+  enumerator :: ARKODE_LSRK_ROCK_2
+  enumerator :: ARKODE_LSRK_ROCK_4
  end enum
  integer, parameter, public :: ARKODE_LSRKMethodType = kind(ARKODE_LSRK_RKC_2)
- public :: ARKODE_LSRK_RKC_2, ARKODE_LSRK_RKL_2, ARKODE_LSRK_SSP_S_2, ARKODE_LSRK_SSP_S_3, ARKODE_LSRK_SSP_10_4
+ public :: ARKODE_LSRK_RKC_2, ARKODE_LSRK_RKL_2, ARKODE_LSRK_SSP_S_2, ARKODE_LSRK_SSP_S_3, ARKODE_LSRK_SSP_10_4, &
+    ARKODE_LSRK_ROCK_2, ARKODE_LSRK_ROCK_4
  public :: FLSRKStepCreateSTS
  public :: FLSRKStepCreateSSP
  public :: FLSRKStepReInitSTS

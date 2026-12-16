@@ -399,6 +399,26 @@ int lsrkStep_Init(ARKodeMem ark_mem, int init_type)
     }
   }
 
+  /* ROCK methods: the stage limit must admit the smallest tabulated degree.
+     A limit above the largest tabulated degree is not an error: at most that
+     degree is used (MRIStepCreateExtSTS sets a large limit to mean
+     "unlimited"). */
+  if (step_mem->rock != NULL)
+  {
+    int max_idx;
+    retval = lsrkStep_ROCKMaxDegreeIndex(ark_mem, step_mem, &max_idx);
+    if (retval != ARK_SUCCESS) { return retval; }
+  }
+
+  /* ROCK4 uses all five ARKODE temporary vectors */
+  if ((step_mem->rock != NULL) && (step_mem->rock->order == 4))
+  {
+    if (!arkAllocVec(ark_mem, ark_mem->yn, &ark_mem->tempv5))
+    {
+      return ARK_MEM_FAIL;
+    }
+  }
+
   /* Allocate reusable arrays for fused vector interface */
   if (step_mem->cvals == NULL)
   {
@@ -441,8 +461,9 @@ int lsrkStep_Init(ARKodeMem ark_mem, int init_type)
   If this function is called in ARK_FULLRHS_START the RHS function is always
   evaluated.
 
-  In ARK_FULLRHS_END mode we evaluate the RHS if an SSP method is being
-  used otherwise we copy the RHS evaluation from the end of the STS step.
+  In ARK_FULLRHS_END mode we evaluate the RHS if the method is not FSAL (the
+  SSP methods and ROCK2); otherwise we copy the RHS evaluation from the end of
+  the step.
 
   ARK_FULLRHS_OTHER mode is only called for dense output in-between steps, or
   when estimating the initial time step size, so we strive to store the
@@ -485,11 +506,11 @@ int lsrkStep_FullRHS(ARKodeMem ark_mem, sunrealtype t, N_Vector y, N_Vector f,
     break;
 
   case ARK_FULLRHS_END:
-    /* No further action is needed if STS since the currently available STS methods
-       evaluate the RHS at the end of each time step. If the stepper is an SSP, fn is
-       updated and reused at the beginning of the step unless
-       ark_mem->fn_is_current is changed by ARKODE. */
-    if (step_mem->is_SSP)
+    /* No further action is needed for FSAL methods (RKC, RKL, and ROCK4), which
+       evaluate the RHS at the end of each time step. Otherwise (SSP methods and
+       ROCK2), fn is updated here and reused at the beginning of the next step
+       unless ark_mem->fn_is_current is changed by ARKODE. */
+    if (!step_mem->is_FSAL)
     {
       /* call the user-supplied pre-rhs function (if supplied) */
       if (ark_mem->PreRhsFn)
@@ -2725,6 +2746,12 @@ void lsrkStep_PrintMem(ARKodeMem ark_mem, FILE* outfile)
   case ARKODE_LSRK_RKL_2:
     fprintf(outfile, "LSRKStep RKL time step module memory:\n");
     break;
+  case ARKODE_LSRK_ROCK_2:
+    fprintf(outfile, "LSRKStep ROCK2 time step module memory:\n");
+    break;
+  case ARKODE_LSRK_ROCK_4:
+    fprintf(outfile, "LSRKStep ROCK4 time step module memory:\n");
+    break;
   case ARKODE_LSRK_SSP_S_2:
     fprintf(outfile, "LSRKStep SSP(s,2) time step module memory:\n");
     break;
@@ -2877,7 +2904,8 @@ int lsrkStep_AccessStepMem(ARKodeMem ark_mem, const char* fname,
   lsrkStep_DomEigUpdateLogic:
 
   This routine checks if the step is accepted or not and reassigns
-  the dom_eig update flags accordingly.
+  the dom_eig update flags accordingly. If the step is accepted and
+  fnew is not NULL (FSAL methods), fnew is copied into fn.
   ---------------------------------------------------------------*/
 
 void lsrkStep_DomEigUpdateLogic(ARKodeMem ark_mem, ARKodeLSRKStepMem step_mem,
@@ -2885,8 +2913,11 @@ void lsrkStep_DomEigUpdateLogic(ARKodeMem ark_mem, ARKodeLSRKStepMem step_mem,
 {
   if (dsm <= ONE)
   {
-    N_VScale(ONE, fnew, ark_mem->fn);
-    ark_mem->fn_is_current = SUNTRUE;
+    if (fnew != NULL)
+    {
+      N_VScale(ONE, fnew, ark_mem->fn);
+      ark_mem->fn_is_current = SUNTRUE;
+    }
 
     step_mem->dom_eig_is_current = (step_mem->const_Jac == SUNTRUE);
 
@@ -3422,6 +3453,12 @@ int lsrkStep_SetInnerForcing(ARKodeMem ark_mem, sunrealtype tshift,
     if ((step_mem->cvals == NULL) || (step_mem->Xvecs == NULL) ||
         (step_mem->nfusedopvecs < (nvecs + 1)))
     {
+      /* The arrays must also hold the method's own fused operations.
+         nfusedopvecs is the method's requirement if the arrays have not been
+         allocated yet (this function may be called before lsrkStep_Init,
+         which then does not reallocate them), and their length otherwise. */
+      int nfusedopvecs = SUNMAX(nvecs + 1, step_mem->nfusedopvecs);
+
       /* free current work space */
       free(step_mem->cvals);
       step_mem->cvals = NULL;
@@ -3430,7 +3467,6 @@ int lsrkStep_SetInnerForcing(ARKodeMem ark_mem, sunrealtype tshift,
       step_mem->nfusedopvecs = 0;
 
       /* allocate reusable arrays for fused vector operations */
-      int nfusedopvecs = nvecs + 1;
       step_mem->cvals = (sunrealtype*)calloc(nfusedopvecs, sizeof(sunrealtype));
       if (step_mem->cvals == NULL) { return (ARK_MEM_FAIL); }
       step_mem->Xvecs = (N_Vector*)calloc(nfusedopvecs, sizeof(N_Vector));
@@ -3455,6 +3491,14 @@ int lsrkStep_SetInnerForcing(ARKodeMem ark_mem, sunrealtype tshift,
     step_mem->fe_wrap        = step_mem->fe;
     step_mem->user_data_wrap = ark_mem->user_data;
   }
+
+  /* The forcing is part of the RHS, so a stored f(tn, yn) is no longer valid.
+     MRIStep changes the forcing between inner integrations without resetting
+     the inner stepper, so the step counter alone cannot detect this; setting
+     step_nst to an impossible value forces the next step (and the DQ
+     Jacobian-vector product) to re-evaluate fn. */
+  step_mem->step_nst     = -1;
+  ark_mem->fn_is_current = SUNFALSE;
 
   return (ARK_SUCCESS);
 }

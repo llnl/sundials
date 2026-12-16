@@ -40,10 +40,12 @@ if(SUNDIALS_ENABLE_ARKODE)
   # LSRKStep
   list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;0") # RKC
   list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;1") # RKL
-  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;2") # SSPs2
-  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;3") # SSPs3
-  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;4") # SSP43
-  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;5") # SSP104
+  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;2") # ROCK2
+  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;3") # ROCK4
+  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;4") # SSPs2
+  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;5") # SSPs3
+  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;6") # SSP43
+  list(APPEND unit_tests "test_logging_arkode_lsrkstep.cpp\;7") # SSP104
   # MRIStep -- MRI-GARK
   list(APPEND unit_tests "test_logging_arkode_mristep.cpp\;0") # Explicit
   list(APPEND unit_tests "test_logging_arkode_mristep.cpp\;1 1 1") # Implicit

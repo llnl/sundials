@@ -26,6 +26,7 @@
 
 #define ROCK2_NUM_DEGREES 88
 #define ROCK2_RECF_LENGTH 15482
+#define ROCK2_FIN_STRIDE 2
 
 /* tabulated degrees (number of stages s), ascending */
 static const int rock2_degrees[ROCK2_NUM_DEGREES] = {
@@ -237,7 +238,7 @@ static const int rock2_rec_offset[ROCK2_NUM_DEGREES] = {
   9224, 9811, 10446, 11133, 11876, 12679, 13548, 14487,
 };
 
-/* recurrence coefficients, per degree: mu_1, then (mu_j, kappa_j) for j = 2..s-2 */
+/* recurrence coefficients, per degree: mu_2, then (mu_j, kappa_j) for j = 3..s-1 */
 static const sunrealtype rock2_recf[ROCK2_RECF_LENGTH] = {
   /* s = 3 */
   SUN_RCONST(1.79461290813523412656295245874059811e-1),
@@ -8114,8 +8115,8 @@ static const sunrealtype rock2_recf[ROCK2_RECF_LENGTH] = {
   SUN_RCONST(1.96772933380345192038644143320148747e-5), SUN_RCONST(9.85704019878669623556911219525115247e-1),
 };
 
-/* finishing coefficients, per degree: sigma, c = tau/sigma - sigma */
-static const sunrealtype rock2_fin[ROCK2_NUM_DEGREES][2] = {
+/* finishing coefficients, per degree: sigma, tau/sigma - sigma */
+static const sunrealtype rock2_fin[ROCK2_NUM_DEGREES][ROCK2_FIN_STRIDE] = {
   {SUN_RCONST(4.10269354593238293671852377062970095e-1), SUN_RCONST(4.49519611211097340851014119285582754e-1)}, /* s = 3 */
   {SUN_RCONST(3.89428945799484587969204612586226040e-1), SUN_RCONST(4.22081269267943580333068052653013028e-1)}, /* s = 4 */
   {SUN_RCONST(3.80946993227115900645920735239937463e-1), SUN_RCONST(4.08631385661658539500580758729273611e-1)}, /* s = 5 */
@@ -8204,6 +8205,19 @@ static const sunrealtype rock2_fin[ROCK2_NUM_DEGREES][2] = {
   {SUN_RCONST(3.67378870933353987450094254026722326e-1), SUN_RCONST(3.83955547152878807485407111913309048e-1)}, /* s = 437 */
   {SUN_RCONST(3.67378633613003001182199638098814083e-1), SUN_RCONST(3.83955078760389594272063831558275153e-1)}, /* s = 472 */
   {SUN_RCONST(3.67378478536106609903348793781080860e-1), SUN_RCONST(3.83954772687719887549113532435881630e-1)}, /* s = 500 */
+};
+
+/* table descriptor used by LSRKStep */
+static const ARKodeROCKTable rock2_table = {
+  .order       = 2,
+  .num_degrees = ROCK2_NUM_DEGREES,
+  .fin_stride  = ROCK2_FIN_STRIDE,
+  .degrees     = rock2_degrees,
+  .ls          = rock2_ls,
+  .ellipse_b   = rock2_ellipse_b,
+  .rec_offset  = rock2_rec_offset,
+  .recf        = rock2_recf,
+  .fin         = &rock2_fin[0][0],
 };
 
 /* clang-format on */

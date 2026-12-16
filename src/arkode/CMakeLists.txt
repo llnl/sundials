@@ -39,6 +39,7 @@ set(arkode_SOURCES
     arkode_ls.c
     arkode_lsrkstep_io.c
     arkode_lsrkstep.c
+    arkode_lsrkstep_rock.c
     arkode_mri_tables.c
     arkode_mristep_controller.c
     arkode_mristep_extsts.c

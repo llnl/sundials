@@ -1,31 +1,37 @@
 Start LSRKStep StageInfo test
-Using SSP(s,2) method
+Using ROCK2 method
                       t                      y                  y err
 ---------------------------------------------------------------------
   0.000000000000000e+00  0.000000000000000e+00  0.000000000000000e+00
-    [Pre-RHS (stage 0 of 2) at t = 0.00e+00 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 0.0000000000e+00]
-    [Pre-RHS (stage 0 of 2) at t = 1.49e-12 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.4901161194e-12]
-    [Pre-RHS (stage 0 of 2) at t = 1.22e-11 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.2207031250e-11]
+    [Pre-RHS (stage 0 of 0) at t = 0.00e+00 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 0.0000000000e+00]
+    [Pre-RHS (stage 0 of 0) at t = 1.49e-12 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.4901161194e-12]
+    [Pre-RHS (stage 0 of 0) at t = 1.22e-11 (tn = 0.00e+00 , tcur = 0.00e+00), ||y||_2 = 1.2207031250e-11]
     [Pre-step at t = 0.00e+00 (tn = 0.00e+00 , tcur = 0.00e+00), step = 0, attempt = 1, ||y||_2 = 0.0000000000e+00]
-    [Post-stage processing (stage 1 of 2) at t = 6.10e-12 (tn = 0.00e+00 , tcur = 6.10e-12), ||y||_2 = 6.1035156250e-12]
-    [Pre-RHS (stage 1 of 2) at t = 6.10e-12 (tn = 0.00e+00 , tcur = 6.10e-12), ||y||_2 = 6.1035156250e-12]
+    [Post-stage processing (stage 1 of 3) at t = 1.10e-12 (tn = 0.00e+00 , tcur = 1.10e-12), ||y||_2 = 1.0953447926e-12]
+    [Pre-RHS (stage 1 of 3) at t = 1.10e-12 (tn = 0.00e+00 , tcur = 1.10e-12), ||y||_2 = 1.0953447926e-12]
+    [Post-stage processing (stage 2 of 3) at t = 3.60e-12 (tn = 0.00e+00 , tcur = 3.60e-12), ||y||_2 = 3.5994302088e-12]
+    [Pre-RHS (stage 2 of 3) at t = 3.60e-12 (tn = 0.00e+00 , tcur = 3.60e-12), ||y||_2 = 3.5994302088e-12]
     [Postprocess-step at t = 6.10e-12 (tn = 0.00e+00 , tcur = 6.10e-12),||y||_2 = 6.1035156250e-12]
     [Post-step at t = 6.10e-12 (tn = 0.00e+00 , tcur = 6.10e-12), step = 0, ||y||_2 = 6.1035156250e-12]
-       6.1035156250e-12       6.1035156250e-12       0.0000000000e+00
+       6.1035156250e-12       6.1035156250e-12       8.0779356695e-28
     [Pre-step at t = 6.10e-12 (tn = 6.10e-12 , tcur = 6.10e-12), step = 1, attempt = 1, ||y||_2 = 6.1035156250e-12]
-    [Pre-RHS (stage 0 of 2) at t = 6.10e-12 (tn = 6.10e-12 , tcur = 6.10e-12), ||y||_2 = 6.1035156250e-12]
-    [Post-stage processing (stage 1 of 2) at t = 6.10e-08 (tn = 6.10e-12 , tcur = 6.10e-08), ||y||_2 = 6.1041259766e-08]
-    [Pre-RHS (stage 1 of 2) at t = 6.10e-08 (tn = 6.10e-12 , tcur = 6.10e-08), ||y||_2 = 6.1041259766e-08]
+    [Pre-RHS (stage 0 of 200) at t = 6.10e-12 (tn = 6.10e-12 , tcur = 6.10e-12), ||y||_2 = 6.1035156250e-12]
+    [Post-stage processing (stage 1 of 3) at t = 1.10e-08 (tn = 6.10e-12 , tcur = 1.10e-08), ||y||_2 = 1.0959551441e-08]
+    [Pre-RHS (stage 1 of 3) at t = 1.10e-08 (tn = 6.10e-12 , tcur = 1.10e-08), ||y||_2 = 1.0959551441e-08]
+    [Post-stage processing (stage 2 of 3) at t = 3.60e-08 (tn = 6.10e-12 , tcur = 3.60e-08), ||y||_2 = 3.6000405603e-08]
+    [Pre-RHS (stage 2 of 3) at t = 3.60e-08 (tn = 6.10e-12 , tcur = 3.60e-08), ||y||_2 = 3.6000405603e-08]
     [Postprocess-step at t = 6.10e-08 (tn = 6.10e-12 , tcur = 6.10e-08),||y||_2 = 6.1041259766e-08]
     [Post-step at t = 6.10e-08 (tn = 6.10e-12 , tcur = 6.10e-08), step = 1, ||y||_2 = 6.1041259766e-08]
-       6.1041259766e-08       6.1041259766e-08       3.9704669403e-23
+       6.1041259766e-08       6.1041259766e-08       0.0000000000e+00
     [Pre-step at t = 6.10e-08 (tn = 6.10e-08 , tcur = 6.10e-08), step = 2, attempt = 1, ||y||_2 = 6.1041259766e-08]
-    [Pre-RHS (stage 0 of 2) at t = 6.10e-08 (tn = 6.10e-08 , tcur = 6.10e-08), ||y||_2 = 6.1041259766e-08]
-    [Post-stage processing (stage 1 of 2) at t = 1.28e-06 (tn = 6.10e-08 , tcur = 1.28e-06), ||y||_2 = 1.2817443848e-06]
-    [Pre-RHS (stage 1 of 2) at t = 1.28e-06 (tn = 6.10e-08 , tcur = 1.28e-06), ||y||_2 = 1.2817443848e-06]
+    [Pre-RHS (stage 0 of 200) at t = 6.10e-08 (tn = 6.10e-08 , tcur = 6.10e-08), ||y||_2 = 6.1041259766e-08]
+    [Post-stage processing (stage 1 of 3) at t = 2.80e-07 (tn = 6.10e-08 , tcur = 2.80e-07), ||y||_2 = 2.8011021828e-07]
+    [Pre-RHS (stage 1 of 3) at t = 2.80e-07 (tn = 6.10e-08 , tcur = 2.80e-07), ||y||_2 = 2.8011021828e-07]
+    [Post-stage processing (stage 2 of 3) at t = 7.81e-07 (tn = 6.10e-08 , tcur = 7.81e-07), ||y||_2 = 7.8092730152e-07]
+    [Pre-RHS (stage 2 of 3) at t = 7.81e-07 (tn = 6.10e-08 , tcur = 7.81e-07), ||y||_2 = 7.8092730152e-07]
     [Postprocess-step at t = 1.28e-06 (tn = 6.10e-08 , tcur = 1.28e-06),||y||_2 = 1.2817443848e-06]
     [Post-step at t = 1.28e-06 (tn = 6.10e-08 , tcur = 1.28e-06), step = 2, ||y||_2 = 1.2817443848e-06]
-       1.2817443848e-06       1.2817443848e-06       3.0387306983e-19
+       1.2817443848e-06       1.2817443848e-06       6.4374503991e-20
 ---------------------------------------------------------------------
 Current time                  = 1.28174438476563e-06
 Steps                         = 3
@@ -38,6 +44,10 @@ Inequality constraint fails   = 0
 Initial step size             = 6.103515625e-12
 Last step size                = 1.220703125e-06
 Current step size             = 2.44140625e-05
-RHS fn evals                  = 8
-Number of stages used         = 2
+RHS fn evals                  = 11
+Number of dom_eig updates     = 1
+Max. num. of stages used      = 3
+Max. num. of stages allowed   = 200
+Max. spectral radius          = 999.9
+Min. spectral radius          = 999.9
 End LSRKStep StageInfo test

@@ -74,6 +74,8 @@ set(unit_tests
     "ark_test_prealloc_erkstep.cpp\;1\;"
     "ark_test_prealloc_forcingstep.cpp\;1\;"
     "ark_test_prealloc_lsrkstep.cpp\;1\;"
+    "ark_test_prealloc_lsrkstep.cpp\;1 ARKODE_LSRK_ROCK_2\;"
+    "ark_test_prealloc_lsrkstep.cpp\;1 ARKODE_LSRK_ROCK_4\;"
     "ark_test_prealloc_mristep.cpp\;1\;"
     "ark_test_prealloc_splittingstep.cpp\;1\;"
     "ark_test_prealloc_sprkstep.cpp\;1\;"
@@ -84,10 +86,12 @@ set(unit_tests
     "ark_test_stageinfo_forcingstep.cpp\;\;"
     "ark_test_stageinfo_lsrkstep.cpp\;0\;" # RKC
     "ark_test_stageinfo_lsrkstep.cpp\;1\;" # RKL
-    "ark_test_stageinfo_lsrkstep.cpp\;2\;" # SSPs2
-    "ark_test_stageinfo_lsrkstep.cpp\;3\;" # SSPs3
-    "ark_test_stageinfo_lsrkstep.cpp\;4\;" # SSP43
-    "ark_test_stageinfo_lsrkstep.cpp\;5\;" # SSP104
+    "ark_test_stageinfo_lsrkstep.cpp\;2\;" # ROCK2
+    "ark_test_stageinfo_lsrkstep.cpp\;3\;" # ROCK4
+    "ark_test_stageinfo_lsrkstep.cpp\;4\;" # SSPs2
+    "ark_test_stageinfo_lsrkstep.cpp\;5\;" # SSPs3
+    "ark_test_stageinfo_lsrkstep.cpp\;6\;" # SSP43
+    "ark_test_stageinfo_lsrkstep.cpp\;7\;" # SSP104
     "ark_test_stageinfo_mristep.cpp\;0\;" # MRIGARK Explicit
     "ark_test_stageinfo_mristep.cpp\;1\;" # MRIGARK Implicit
     "ark_test_stageinfo_mristep.cpp\;2\;" # MRIGARK ImEx

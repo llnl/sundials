@@ -53,7 +53,8 @@ int main(int argc, char* argv[])
   // SUNDIALS context object for this simulation
   sundials::Context sunctx;
 
-  // Use RKC (0), RKL (1), SSPs2 (2), SSPs3 (3), SSP43 (4), SSP104 (5)
+  // Use RKC (0), RKL (1), ROCK2 (2), ROCK4 (3), SSPs2 (4), SSPs3 (5),
+  // SSP43 (6), SSP104 (7)
   int method = 0;
   if (argc > 1) { method = stoi(argv[1]); }
 
@@ -63,7 +64,8 @@ int main(int argc, char* argv[])
   N_VConst(true_solution(zero), y);
 
   // Create LSRKStep memory structure
-  if (method < 2) { arkode_mem = LSRKStepCreateSTS(ode_rhs, zero, y, sunctx); }
+  const bool sts_method = (method < 4);
+  if (sts_method) { arkode_mem = LSRKStepCreateSTS(ode_rhs, zero, y, sunctx); }
   else { arkode_mem = LSRKStepCreateSSP(ode_rhs, zero, y, sunctx); }
   if (check_ptr(arkode_mem, "LSRKStepCreate")) { return 1; }
 
@@ -81,22 +83,32 @@ int main(int argc, char* argv[])
   }
   else if (method == 2)
   {
+    cout << "Using ROCK2 method" << endl;
+    flag = LSRKStepSetSTSMethodByName(arkode_mem, "ARKODE_LSRK_ROCK_2");
+  }
+  else if (method == 3)
+  {
+    cout << "Using ROCK4 method" << endl;
+    flag = LSRKStepSetSTSMethodByName(arkode_mem, "ARKODE_LSRK_ROCK_4");
+  }
+  else if (method == 4)
+  {
     cout << "Using SSP(s,2) method" << endl;
     flag = LSRKStepSetSSPMethodByName(arkode_mem, "ARKODE_LSRK_SSP_S_2");
   }
-  else if (method == 3)
+  else if (method == 5)
   {
     cout << "Using SSP(9,3) method" << endl;
     flag = LSRKStepSetSSPMethodByName(arkode_mem, "ARKODE_LSRK_SSP_S_3");
     if (flag == 0) { flag = LSRKStepSetNumSSPStages(arkode_mem, 9); }
   }
-  else if (method == 4)
+  else if (method == 6)
   {
     cout << "Using SSP(4,3) method" << endl;
     flag = LSRKStepSetSSPMethodByName(arkode_mem, "ARKODE_LSRK_SSP_S_3");
     if (flag == 0) { flag = LSRKStepSetNumSSPStages(arkode_mem, 4); }
   }
-  else if (method == 5)
+  else if (method == 7)
   {
     cout << "Using SSP(10,4) method" << endl;
     flag = LSRKStepSetSSPMethodByName(arkode_mem, "ARKODE_LSRK_SSP_10_4");

@@ -43,7 +43,7 @@ z = (x - a) d, the order conditions R^(j)(a) = d^j (j <= k) give
 Rhat(z) = R(a + z/d) = exp(z) + O(z^(k+1)).
 
 The order conditions are equivalent to conditions on the logarithmic
-derivative h = R~'/R~ (R~ = w P_n): d = h(a) and h^(m)(a) = 0 for m = 1..k-1.
+derivative h = Rt'/Rt (Rt = w P_n): d = h(a) and h^(m)(a) = 0 for m = 1..k-1.
 For k = 2, a is the local maximum of h to the right of the real zeros, so each
 (alpha, beta) defines a unique candidate polynomial; for k = 4 there are six
 unknowns (two zeros of w, a, d) and four conditions. Either way, two degrees
@@ -79,15 +79,18 @@ Stage C (checks): see "Self-checks" below; any failure aborts the run.
 
 Generated coefficients
 ----------------------
-Recurrence (internal stages j = 1..n, n = s - k, g_0 = y_n):
-  g_1 = y_n + h mu_1 f(g_0)
-  g_j = h mu_j f(g_{j-1}) + (1 + kappa_j) g_{j-1} - kappa_j g_{j-2}
+The stages are written as in the ARKODE documentation (z_1 = y_n, ..., z_s;
+the papers use g_0 = y_n, ..., g_{s-1}), and the recurrence coefficients are
+indexed by the stage they produce.
+Recurrence (stages j = 2..n+1, n = s - k, z_1 = y_n):
+  z_2 = z_1 + h mu_2 f(z_1)
+  z_j = (1 + kappa_j) z_{j-1} - kappa_j z_{j-2} + h mu_j f(z_{j-1})
 ROCK2 finishing procedure [AM01, Eq. (27)], with c = tau/sigma - sigma:
-  g_{s-1} = g_{s-2} + h sigma f(g_{s-2})
-  y_{n+1} = g_{s-1} + h sigma f(g_{s-1}) + h c (f(g_{s-1}) - f(g_{s-2}))
-  local error estimate: h c (f(g_{s-1}) - f(g_{s-2}))
+  z_s     = z_{s-1} + h sigma f(z_{s-1})
+  y_{n+1} = z_s + h sigma f(z_s) + h c (f(z_s) - f(z_{s-1}))
+  local error estimate: h c (f(z_s) - f(z_{s-1}))
 ROCK4 finishing procedure [A02, Sec. 3]: the 4-stage explicit method W
-  (a21, a31, a32, a41, a42, a43; b1..b4) applied from Y = g_{s-4}, solving the
+  (a21, a31, a32, a41, a42, a43; b1..b4) applied from z_{s-3}, solving the
   8 order-4 conditions of the composite method WP with c3 = w/3, c4 = 2w/3,
   where w = 1 - c_{s-4}. Elementary weights of P are propagated through the
   recurrence (B-series), so no Butcher matrix of P is formed. The order-3
@@ -216,7 +219,7 @@ def _bisect(f, lo, hi, max_iter=200):
 
 
 class DoubleFamily:
-    """R~(x) = w(x) P_n(x) in double precision, represented by its zeros.
+    """Rt(x) = w(x) P_n(x) in double precision, represented by its zeros.
 
     The ROCK2 tables were generated with the dense symmetric eigensolver; the
     O(n^2) tridiagonal solver (used for ROCK4) is faster but rounds
@@ -261,7 +264,7 @@ class DoubleFamily:
         return v
 
     def h(self, x):
-        """Logarithmic derivative R~'/R~."""
+        """Logarithmic derivative Rt'/Rt."""
         x = np.atleast_1d(x)
         v = np.sum(1.0 / (x[:, None] - self.zeros[None, :]), axis=1)
         for al, be in self.pairs:
@@ -277,7 +280,7 @@ class DoubleFamily:
         return v
 
     def hm(self, x, m):
-        """m-th derivative of the logarithmic derivative h = R~'/R~."""
+        """m-th derivative of the logarithmic derivative h = Rt'/Rt."""
         x = np.atleast_1d(np.asarray(x, dtype=float))
         f = (-1) ** m * math.factorial(m)
         v = f * np.sum(1.0 / (x[:, None] - self.zeros[None, :]) ** (m + 1), axis=1)
@@ -487,7 +490,7 @@ def stieltjes_monic(pairs, n):
 
 
 def rtilde_series(A, B, pairs, x, K):
-    """Taylor series of R~ = w P_n about x, truncated at order K."""
+    """Taylor series of Rt = w P_n about x, truncated at order K."""
     n = len(A) - 1
     pm1 = Series.const(mpf(0), K)
     p = Series.const(mpf(1), K)
@@ -501,7 +504,7 @@ def rtilde_series(A, B, pairs, x, K):
 
 
 def solve_a(A, B, pairs, a0):
-    """Newton for F(x) = R~''R~ - R~'^2 = 0 (local max of h = R~'/R~)."""
+    """Newton for F(x) = Rt''Rt - Rt'^2 = 0 (local max of h = Rt'/Rt)."""
     a = mpf(a0)
     tol = mpf(10) ** (-(mp.dps - 8))
     for _ in range(60):
@@ -520,7 +523,7 @@ def solve_a(A, B, pairs, a0):
 
 
 def solve_left_crossing(A, B, pairs, a, eta, x0):
-    """Newton for log|R~(x)| - log R~(a) = log(eta), left of the real zeros."""
+    """Newton for log|Rt(x)| - log Rt(a) = log(eta), left of the real zeros."""
     log_target = mp.log(abs(rtilde_series(A, B, pairs, a, 0).c[0])) + mp.log(eta)
     x = mpf(x0)
     tol = mpf(10) ** (-(mp.dps - 8))
@@ -744,7 +747,7 @@ def analyze_rock4_double(q, s, eta):
         return None
     # order conditions Rhat = exp(z) + O(z^5)  <=>  h'(a) = h''(a) = h'''(a) = 0
     eqs = np.array([F.hm(a, m)[0] / d ** (m + 1) for m in (1, 2, 3)])
-    # critical points of R~ left of a: one root of h between consecutive real
+    # critical points of Rt left of a: one root of h between consecutive real
     # zeros, plus every root of h between the largest real zero and a
     tiny = 1.0e-15
     xs = gmax + np.geomspace(1.0e-13, a - gmax, 3000)[:-1]
@@ -847,8 +850,8 @@ def chord_newton(F, x0, what):
 
 
 def rock4_order_residual(A, B, pairs, a):
-    """Scaled ROCK4 order conditions R~^(j)(a)/R~(a) = d^j, j = 2..4, with
-    d = R~'(a)/R~(a); returns (residuals, d)."""
+    """Scaled ROCK4 order conditions Rt^(j)(a)/Rt(a) = d^j, j = 2..4, with
+    d = Rt'(a)/Rt(a); returns (residuals, d)."""
     c = rtilde_series(A, B, pairs, a, 4).c
     r = [cj / c[0] for cj in c]
     d = r[1]
@@ -1196,10 +1199,10 @@ def finishing_rows(method, deg, D):
 
 
 FINISHING_LAYOUT = {
-    "rock2": (2, "sigma, c = tau/sigma - sigma"),
+    "rock2": (2, "sigma, tau/sigma - sigma"),
     "rock4": (
         15,
-        "a21, a31, a32, a41, a42, a43 | b1, b2, b3, b4 | bbar1, ..., bbar5",
+        "a21, a31, a32, a41, a42, a43 | b1, b2, b3, b4 | btilde1, ..., btilde5",
     ),
 }
 
@@ -1226,6 +1229,7 @@ def write_def(path, method, degrees, args):
         "",
         f"#define {P}_NUM_DEGREES {nd}",
         f"#define {P}_RECF_LENGTH {total}",
+        f"#define {P}_FIN_STRIDE {nfin}",
         "",
         "/* tabulated degrees (number of stages s), ascending */",
         f"static const int {method}_degrees[{P}_NUM_DEGREES] = {{",
@@ -1257,7 +1261,7 @@ def write_def(path, method, degrees, args):
     lines += [
         "};",
         "",
-        f"/* recurrence coefficients, per degree: mu_1, then (mu_j, kappa_j) for j = 2..s-{k} */",
+        f"/* recurrence coefficients, per degree: mu_2, then (mu_j, kappa_j) for j = 3..s-{k - 1} */",
         f"static const sunrealtype {method}_recf[{P}_RECF_LENGTH] = {{",
     ]
     for d in degrees:
@@ -1269,11 +1273,29 @@ def write_def(path, method, degrees, args):
         "};",
         "",
         f"/* finishing coefficients, per degree: {fin_comment} */",
-        f"static const sunrealtype {method}_fin[{P}_NUM_DEGREES][{nfin}] = {{",
+        f"static const sunrealtype {method}_fin[{P}_NUM_DEGREES][{P}_FIN_STRIDE] = {{",
     ]
     for d in degrees:
         lines += finishing_rows(method, d, D)
-    lines += ["};", "", "/* clang-format on */", ""]
+    lines += [
+        "};",
+        "",
+        "/* table descriptor used by LSRKStep */",
+        f"static const ARKodeROCKTable {method}_table = {{",
+        f"  .order       = {k},",
+        f"  .num_degrees = {P}_NUM_DEGREES,",
+        f"  .fin_stride  = {P}_FIN_STRIDE,",
+        f"  .degrees     = {method}_degrees,",
+        f"  .ls          = {method}_ls,",
+        f"  .ellipse_b   = {method}_ellipse_b,",
+        f"  .rec_offset  = {method}_rec_offset,",
+        f"  .recf        = {method}_recf,",
+        f"  .fin         = &{method}_fin[0][0],",
+        "};",
+        "",
+        "/* clang-format on */",
+        "",
+    ]
     with open(path, "w") as fh:
         fh.write("\n".join(lines))
 

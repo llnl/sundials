@@ -527,8 +527,12 @@ requires that problems have an identity mass matrix (i.e., :math:`M(t)=I`)
 and that the right-hand side function is not split into separate
 components.
 
-LSRKStep currently supports two families of second-order, explicit, and temporally adaptive STS methods:
-Runge--Kutta--Chebyshev (RKC), :cite:p:`VSH:04` and Runge--Kutta--Legendre (RKL), :cite:p:`MBA:14`.   These methods have the form
+LSRKStep currently supports four explicit and temporally adaptive STS methods:
+the second-order Runge--Kutta--Chebyshev (RKC) :cite:p:`VSH:04` and
+Runge--Kutta--Legendre (RKL) :cite:p:`MBA:14` methods, and the
+orthogonal-Runge--Kutta--Chebyshev methods ROCK2 :cite:p:`AM:01` and ROCK4
+:cite:p:`A:02` of orders two and four.  The ROCK methods are described in
+:numref:`ARKODE.Mathematics.LSRK.ROCK`.  The RKC and RKL methods have the form
 
 .. math::
    z_1 &= y_n,\\
@@ -565,117 +569,117 @@ In particular, the methods SSP(s,2), SSP(s,3), and SSP(10,4) implemented herein 
 corresponding coefficients and embedding weights can be found in :cite:p:`K:08` and :cite:p:`FCS:22`, respectively.
 
 
+.. _ARKODE.Mathematics.LSRK.ROCK:
+
+ROCK2 and ROCK4 methods
+-----------------------
+
+The ROCK2 :cite:p:`AM:01` and ROCK4 :cite:p:`A:02` methods of order
+:math:`k = 2` and :math:`k = 4` with :math:`s` stages first apply a three-term
+recurrence of :math:`s - k` stages,
+
+.. math::
+   z_1 &= y_n,\\
+   z_2 &= z_1 + h_n \mu_2 f(t_n, z_1),\\
+   z_j &= (1 + \kappa_j) z_{j-1} - \kappa_j z_{j-2} + h_n \mu_j f(t_n + c_{j-1} h_n, z_{j-1}), \quad j = 3, \ldots, s-k+1,
+   :label: ARKODE_ROCK_recurrence
+
+with :math:`c_1 = 0`, :math:`c_2 = \mu_2`, and
+:math:`c_j = \mu_j + (1 + \kappa_j) c_{j-1} - \kappa_j c_{j-2}`, followed by a
+short finishing procedure.  The ROCK2 finishing procedure is
+
+.. math::
+   z_s &= z_{s-1} + h_n \sigma f(t_n + c_{s-1} h_n, z_{s-1}),\\
+   y_{n+1} &= z_s + h_n \frac{\tau}{\sigma} f(t_n + c_s h_n, z_s) - h_n \left(\frac{\tau}{\sigma} - \sigma\right) f(t_n + c_{s-1} h_n, z_{s-1}),\\
+   \tilde{y}_{n+1} &= z_s + h_n \sigma f(t_n + c_s h_n, z_s),
+   :label: ARKODE_ROCK2_finish
+
+with :math:`c_s = c_{s-1} + \sigma`, where :math:`\sigma` and :math:`\tau`
+depend on :math:`s` and :math:`\tilde{y}_{n+1}` is a first-order embedded
+solution.  ROCK4 finishes with a four-stage explicit
+Runge--Kutta method whose coefficients depend on :math:`s`,
+
+.. math::
+   z_{s-4+i} &= z_{s-3} + h_n \sum_{j=1}^{i-1} \hat{a}_{i,j} f(t_n + c_{s-4+j} h_n, z_{s-4+j}), \quad i = 2, 3, 4,\\
+   y_{n+1} &= z_{s-3} + h_n \sum_{i=1}^{4} \hat{b}_i f(t_n + c_{s-4+i} h_n, z_{s-4+i}),\\
+   \tilde{y}_{n+1} &= z_{s-3} + h_n \sum_{i=1}^{4} \tilde{b}_i f(t_n + c_{s-4+i} h_n, z_{s-4+i}) + h_n \tilde{b}_5 f(t_{n+1}, y_{n+1}),
+   :label: ARKODE_ROCK4_finish
+
+with :math:`c_{s-4+i} = c_{s-3} + \hat{c}_i` and
+:math:`\hat{c}_i = \sum_{j=1}^{i-1} \hat{a}_{i,j}`, where
+:math:`\tilde{y}_{n+1}` is a third-order embedded solution.  Since
+:math:`f(t_{n+1}, y_{n+1})` is the right-hand side at the start of the next
+step, ROCK4 has the first-same-as-last property and uses :math:`s` right-hand
+side evaluations per step; ROCK2 also uses :math:`s`, and needs
+:math:`f(t_{n+1}, y_{n+1})` only at the start of the following step.
+
+Each method stores its coefficients for a set of degrees :math:`s` (ROCK2:
+:math:`3 \le s \le 500`; ROCK4: :math:`5 \le s \le 500`), together with the
+length :math:`l_s` of the real stability interval :math:`[-l_s, 0]`. For large
+:math:`s`, :math:`l_s \approx 0.81 s^2` for ROCK2 and :math:`l_s \approx 0.35
+s^2` for ROCK4.  At each step, LSRKStep starts from the smallest stored
+degree with :math:`l_s \ge -h_n \lambda_R`, where :math:`\lambda =
+\lambda_R + i \lambda_I` is the dominant eigenvalue estimate (scaled by the
+safety factor).  As for RKC and RKL, if :math:`h_n \lambda_R` is nonnegative
+or within roundoff of zero, the problem is not suited to these methods, and
+LSRKStep simply uses the smallest stored degree.  Otherwise, it checks that
+:math:`z = h_n \lambda` lies in the stability region of that degree, and
+increases the degree until it does.  As for RKC and RKL, this check uses
+either an ellipse inscribed in the stability region (the default) or the
+stability polynomial itself, :math:`|R_s(z)| \le 1` (see
+:c:func:`LSRKStepSetUseAnalyticStabilityRegion`). The ellipse is centered at
+:math:`-l_s/2` with semi-axes :math:`l_s/2` and :math:`b_s`, where :math:`b_s`
+is stored for each degree and chosen so that :math:`|R_s| \le 1` on the
+ellipse.  If no allowed degree is stable, the step size is reduced, as for
+RKC and RKL.  The degrees, coefficients, and :math:`l_s` values are discussed
+in :numref:`ARKODE.Mathematics.LSRK.ROCKCoefficients`.
+
+Compared with the second-order RKC and RKL methods, ROCK2 has a longer
+stability interval for a given number of stages (for large :math:`s`, the
+LSRKStep RKC and RKL methods have :math:`l_s \approx 0.65 s^2` and
+:math:`l_s \approx 0.5 s^2`, respectively), and ROCK4 is the only
+fourth-order STS method in LSRKStep; its shorter stability interval is offset
+by its higher order when tight tolerances are requested.  As for RKC and RKL,
+the embedded error estimates of the ROCK methods are computed only when
+temporal adaptivity is enabled.
+
+
 .. _ARKODE.Mathematics.LSRK.ROCKCoefficients:
 
 Coefficients of the ROCK2 and ROCK4 methods
 -------------------------------------------
 
-The ROCK2 :cite:p:`AM:01` and ROCK4 :cite:p:`A:02` methods of order
-:math:`k = 2` and :math:`k = 4` use, for each number of stages :math:`s`, a
-stability polynomial of the form
+The coefficients used by LSRKStep were computed independently for SUNDIALS,
+using the method families, damping :math:`\eta = 0.95`, recurrences, and
+finishing procedures of :cite:p:`AM:01, A:02`. They differ slightly from
+those distributed with the authors' Fortran codes ``rock2.f`` and
+``rock4.f``, for the following reasons.
 
-.. math::
-   R_s(x) = \frac{w(x)\,P_{s-k}(x)}{w(a)\,P_{s-k}(a)},
+#. **Reproducibility.** For each :math:`s`, the method family has two free
+   parameters, which :cite:p:`AM:01, A:02` fix with an iterative procedure
+   whose stopping criterion is not specified. We instead choose the method
+   that maximizes :math:`l_s`, subject to :math:`|R_s| \le \eta` at every
+   local maximum on :math:`[-l_s, 0)`.
 
-where :math:`w` is a polynomial of degree :math:`k` with only complex zeros,
-:math:`P_{s-k}` is orthogonal on :math:`[-1,1]` with respect to the weight
-:math:`w(x)^2/\sqrt{1-x^2}`, and :math:`a` and a scaling :math:`d` are chosen
-so that :math:`R_s(a + z/d) = e^z + \mathcal{O}(z^{k+1})`. The polynomial
-:math:`P_{s-k}` is realized by a three-term recurrence, and :math:`w` by a
-short finishing procedure (two stages for ROCK2, and a four-stage method
-composed with :math:`P_{s-k}` for ROCK4). For each :math:`s`, the zeros of
-:math:`w` and the values :math:`a` and :math:`d` are unknowns that must satisfy
-the :math:`k` order conditions, which leaves two free parameters. These are
-meant to make the damped stability interval :math:`[-l_s, 0]`, on which
-:math:`|R_s| \le \eta = 0.95` away from the origin, as long as possible.
+#. **Damping.** Some of the reference methods do not satisfy the stated
+   damping: the ROCK2 methods with :math:`s \ge 22` reach
+   :math:`|R_s| \approx 0.963`, all ROCK4 methods with :math:`s > 80`
+   exceed :math:`\eta`, and the ROCK4 methods with :math:`s = 133` and
+   :math:`s = 152` have :math:`|R_s| > 1` inside their stated stability
+   interval.
 
-The coefficients used by LSRKStep were computed independently for SUNDIALS.
-They do not match those distributed with the authors' Fortran codes
-``rock2.f`` and ``rock4.f``, for the following reasons.
+#. **Precision.** The reference coefficients satisfy the order conditions
+   only to about :math:`10^{-13}`. Ours are computed in 60-digit arithmetic
+   and stored with 36 significant digits, so they are also accurate in
+   extended-precision builds of SUNDIALS.
 
-#. **The published construction is not reproducible.** Abdulle and
-   Medovikov :cite:p:`AM:01` fix the two free parameters with an iterative
-   procedure whose stopping criterion is not specified, and Abdulle
-   :cite:p:`A:02` adapts the same procedure for ROCK4. The
-   resulting polynomial depends on that criterion, so it is not uniquely
-   defined by the papers. The free parameters themselves are published only
-   for a few values of :math:`s`, and only to six or seven digits.
-
-#. **The reference coefficients do not satisfy the stated damping.** For
-   :math:`s \ge 22`, the ROCK2 coefficients in ``rock2.f`` give
-   :math:`|R_s|` up to 0.963 inside the stability interval. All of the ROCK4
-   methods in ``rock4.f`` with :math:`s > 80` exceed :math:`\eta` as well
-   (several reach 0.98 or more), and for :math:`s = 133` and :math:`s = 152` they give
-   :math:`|R_s| > 1` near :math:`z \approx -8.4`. Those two methods are therefore not stable on their
-   entire stated stability interval.
-
-#. **The reference coefficients have limited precision.** They are stored in
-   double precision and satisfy the order conditions only to about
-   :math:`10^{-13}`, which is not adequate for extended-precision builds of
-   SUNDIALS.
-
-#. **The ROCK4 embedding is not bounded by** :math:`\eta`. Abdulle
-   :cite:p:`A:02` reports that the stability polynomial :math:`\bar R_{s+1}`
-   of the third-order embedded method is bounded by :math:`\eta` on the
-   stability interval. With the embedding conditions of :cite:p:`A:02`,
-   however, :math:`|\bar R_{s+1}|` slightly exceeds :math:`\eta` near
-   :math:`z \approx -8` for most :math:`s \ge 19`, both for the coefficients
-   in ``rock4.f`` and for ours. We keep the published embedding, since only
-   the error estimate depends on it, and instead verify that it is stable
-   (see below).
-
-Our procedure keeps the method family, the value :math:`\eta = 0.95`, the
-recurrence, and the finishing procedures of :cite:p:`AM:01, A:02`. In
-particular, ROCK4 keeps the choices
-:math:`\hat c_3 = \tfrac13 \sum_i \hat b_i` and
-:math:`\hat c_4 = \tfrac23 \sum_i \hat b_i` for its four-stage finishing
-method, and the third-order embedding whose stability polynomial vanishes at
-:math:`-l_s`. The procedure differs in how the free parameters are chosen and
-how the coefficients are computed:
-
-* **Selection criterion.** For each :math:`s`, we choose the member of the
-  family that maximizes :math:`l_s`, subject to the constraint that every
-  local maximum of :math:`|R_s|` on :math:`[-l_s, 0)` is at most
-  :math:`\eta`. This criterion is well defined and
-  independent of any iteration tolerance, and it guarantees the stated
-  damping.
-
-* **Two-stage computation.** The two free parameters are located in double
-  precision by constrained optimization. Those values are then treated as
-  exact, and everything else is computed from them in 60-digit arithmetic:
-  the recurrence coefficients of :math:`P_{s-k}` (by the Stieltjes procedure,
-  using Gauss--Chebyshev quadrature that is exact for every inner product
-  involved), the remaining unknowns among the zeros of :math:`w`, :math:`a`,
-  and :math:`d` (by Newton's method on the order conditions), the finishing
-  and embedding coefficients, and :math:`l_s`. The order conditions therefore
-  hold to the working precision, whatever the accuracy of the optimization.
-  The coefficients are stored with 36 significant digits.
-
-* **Verification.** Before tables are written, every tabulated method is
-  checked, using the rounded coefficients: its order conditions (for ROCK4,
-  all order conditions of the composite and embedded methods), its stage
-  abscissae, the damping constraint, and the stability of its embedded
-  method. For ROCK2, :math:`|\bar R_s| \le \eta` follows from
-  :cite:p:`AM:01`; for ROCK4 we require :math:`|\bar R_{s+1}| \le 0.96` on
-  the damped part of the interval (the largest value in our tables is
-  0.9552), and :math:`|\bar R_{s+1}(z)| < 1` for all
-  :math:`z \in [-l_s, 0)`.
-  Repeating the computation with 20 more digits must not change any stored
-  digit. In addition, starting from the parameters published in
-  :cite:p:`AM:01`, the procedure reproduces the published values of
-  :math:`a` and :math:`l_s`.
-
-For the smallest ROCK2 method (:math:`s = 3`) the constraint determines the
-polynomial uniquely, and our coefficients agree with ``rock2.f`` to the
-accuracy of the latter. For larger :math:`s`, the methods are close to the
-reference methods but not identical. ROCK2's :math:`l_s` is slightly larger
-than the reference value where the reference coefficients satisfy the
-damping, and slightly smaller where they exceed it.
-
-The tables are tabulated for every :math:`s \le 64`, and above that for
-degrees spaced by about 8% up to :math:`s = 500`. They can be regenerated
-with ``scripts/generate_lsrk_rock_tables.py`` in the SUNDIALS source
-repository, whose documentation describes the procedure in detail.
+We keep the third-order ROCK4 embedding of :cite:p:`A:02`, although its
+stability polynomial slightly exceeds :math:`\eta` for most :math:`s`, and
+verify that it is stable on :math:`[-l_s, 0)`. The methods are tabulated for
+every :math:`s \le 64`, and above that for degrees spaced by about 8% up to
+:math:`s = 500`. The derivation and verification of the coefficients are
+described in ``scripts/generate_lsrk_rock_tables.py`` in the SUNDIALS source
+repository, which also regenerates the tables.
 
 
 .. _ARKODE.Mathematics.MRIStep:
@@ -977,17 +981,29 @@ and :math:`f^I` match those here.
 
 ExtSTS methods are formed by applying a single time step of a super time
 stepping method from LSRKStep to tackle the modified IVPs :eq:`MRI_fast_IVP`
-and :eq:`MRI_embedding_fast_IVP`.  Due to the limitation of LSRKStep's STS
-(RKC and RKL) methods to second order accuracy, ExtSTS methods are at most
-second order, although practitioners are free to leverage higher-order MRI
-methods if the diffusive terms in their applications only contribute weakly
-to the overall solution error.
+and :eq:`MRI_embedding_fast_IVP`.  With the second-order RKC, RKL, and ROCK2
+methods, ExtSTS methods are at most second order, although practitioners are
+free to leverage higher-order MRI methods if the diffusive terms in their
+applications only contribute weakly to the overall solution error.
+
+Pairing ROCK4 with a fourth-order MRI method can give a fourth-order ExtSTS
+method, but only when each inner STS step is at most moderately stiff, i.e.,
+when :math:`h^S_n |\lambda|` is not large for the dominant eigenvalue
+:math:`\lambda` of :math:`\partial f^D/\partial y`.  This is because the
+modified IVP :eq:`MRI_fast_IVP` includes a forcing term that is polynomial in
+time. While the ROCK4 recurrence :eq:`ARKODE_ROCK_recurrence` treats this
+forcing accurately at any stiffness, its four-stage finishing method amplifies
+the error in forcing terms of degree two and higher roughly in proportion to
+:math:`h^S_n |\lambda|`.  ROCK2 does not show this growth.  Thus, as the inner
+problem becomes stiffer, the ExtSTS method with ROCK4 loses accuracy and may
+fail to converge.  Users who pair ROCK4 with a fourth-order MRI method should
+check the observed accuracy for their problem.
 
 Aside from their use of STS methods for the modified IVP solves, ExtSTS
 methods introduce no additional constraints on the MRI and STS methods on
 which they rely, and therefore support the full range of method options
 available to MRIStep (e.g., temporal adaptivity, implicit solvers, etc.) and
-LSRKStep's STS methods (e.g., RKC vs RKL, dominant eigenvalue estimation,
+LSRKStep's STS methods (e.g., the choice of STS method, dominant eigenvalue estimation,
 etc.).  Upon construction of an ExtSTS method, it will select default MRI and
 STS methods to use based on the combination of user-supplied functions
 :math:`f^D`, :math:`f^I`, and :math:`f^E`; however, users may directly modify
