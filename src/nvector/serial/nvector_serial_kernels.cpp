@@ -36,16 +36,15 @@
 #endif
 #endif
 
+#include <cstdint>
+#include <tuple>
+
+#include <nvector/nvector_serial_deprecated.h>
 #include <sundials/priv/sundials_context_impl.h>
 #include <sundials/priv/sundials_errors_impl.h>
 #include <sundials/sundials_math.h>
 #include "nvector_serial_impl.h"
-
-#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
-#include <cstdint>
-#include <tuple>
 #include "nvector_serial_formats.hpp"
-#endif
 
 #define ZERO   SUN_RCONST(0.0)
 #define HALF   SUN_RCONST(0.5)
@@ -1650,21 +1649,7 @@ using WorkingKernels = SerialKernels<SerialScalar>;
 namespace serial = sundials::serial;
 namespace sp     = sundials::precision;
 
-extern "C" size_t serialStorageBytes(SUNPrecision precision)
-{
-  static_assert(sizeof(SerialScalar) ==
-                sp::format_traits<SUN_PRECISION_WORKING>::bytes);
-  size_t bytes    = 0;
-  const auto size = [&](auto id)
-  {
-    bytes = sp::format_traits<id.value>::bytes;
-    return SUN_SUCCESS;
-  };
-  sp::dispatch<serial::Formats>(precision, size);
-  return bytes;
-}
-
-extern "C" SUNErrCode serialConvert(N_Vector source, N_Vector dest)
+SUNErrCode serial::Convert(N_Vector source, N_Vector dest)
 {
   if (!serial::IsSerial(source) || !serial::IsSerial(dest))
   {
@@ -1714,36 +1699,6 @@ extern "C" SUNErrCode serialConvert(N_Vector source, N_Vector dest)
     return sp::dispatch<serial::Formats>(dst->precision, convertTo);
   };
   return sp::dispatch<serial::Formats>(src->precision, convertFrom);
-}
-
-extern "C" void serialPrint(N_Vector v, FILE* outfile)
-{
-  const auto* content = NV_CONTENT_S(v);
-  if (content->length > 0 && !content->data)
-  {
-    serial::Reject(v, __func__, "Cannot print a Serial vector without data");
-    return;
-  }
-  const auto print = [&](auto id)
-  {
-    using Storage        = serial::Storage<id.value>;
-    using Part           = decltype(std::real(typename Storage::Value{}));
-    constexpr int digits = std::numeric_limits<Part>::max_digits10 - 1;
-    for (sunindextype i = 0; i < content->length; ++i)
-    {
-      const auto value = Storage::Load(v, i);
-      fprintf(outfile, "% .*Le", digits,
-              static_cast<long double>(std::real(value)));
-      if constexpr (Storage::complex)
-      {
-        fprintf(outfile, " + i% .*Le", digits,
-                static_cast<long double>(std::imag(value)));
-      }
-      fputc('\n', outfile);
-    }
-    return SUN_SUCCESS;
-  };
-  sp::dispatch<serial::Formats>(content->precision, print);
 }
 
 namespace {
@@ -1869,3 +1824,81 @@ SERIAL_OPTIONAL_KERNELS(SERIAL_FALLBACK)
 SERIAL_KERNELS(SERIAL_FORWARD)
 #undef SERIAL_FORWARD
 #undef SERIAL_ARGS
+
+/* Deprecated concrete exports whose signatures are shared by C and C++. */
+
+void N_VAbs_Serial(N_Vector x, N_Vector z) { nvAbs_Serial(x, z); }
+
+void N_VCompare_Serial(sunrealtype c, N_Vector x, N_Vector z)
+{
+  nvCompare_Serial(c, x, z);
+}
+
+sunbooleantype N_VConstrMask_Serial(N_Vector c, N_Vector x, N_Vector m)
+{
+  return nvConstrMask_Serial(c, x, m);
+}
+
+void N_VDiv_Serial(N_Vector x, N_Vector y, N_Vector z) { nvDiv_Serial(x, y, z); }
+
+sunrealtype N_VDotProdReal_Serial(N_Vector x, N_Vector y)
+{
+  return nvDotProdReal_Serial(x, y);
+}
+
+sunbooleantype N_VInvTest_Serial(N_Vector x, N_Vector z)
+{
+  return nvInvTest_Serial(x, z);
+}
+
+void N_VInv_Serial(N_Vector x, N_Vector z) { nvInv_Serial(x, z); }
+
+sunrealtype N_VL1Norm_Serial(N_Vector x) { return nvL1Norm_Serial(x); }
+
+sunrealtype N_VMaxNorm_Serial(N_Vector x) { return nvMaxNorm_Serial(x); }
+
+sunrealtype N_VMinQuotient_Serial(N_Vector num, N_Vector denom)
+{
+  return nvMinQuotient_Serial(num, denom);
+}
+
+sunrealtype N_VMin_Serial(N_Vector x) { return nvMin_Serial(x); }
+
+void N_VProd_Serial(N_Vector x, N_Vector y, N_Vector z) { nvProd_Serial(x, y, z); }
+
+sunrealtype N_VWL2Norm_Serial(N_Vector x, N_Vector w)
+{
+  return nvWL2Norm_Serial(x, w);
+}
+
+sunrealtype N_VWSqrSumLocal_Serial(N_Vector x, N_Vector w)
+{
+  return nvWSqrSumLocal_Serial(x, w);
+}
+
+sunrealtype N_VWSqrSumMaskLocal_Serial(N_Vector x, N_Vector w, N_Vector id)
+{
+  return nvWSqrSumMaskLocal_Serial(x, w, id);
+}
+
+SUNErrCode N_VWrmsNormMaskVectorArray_Serial(int nvecs, N_Vector* X, N_Vector* W,
+                                            N_Vector id, sunrealtype* nrm)
+{
+  return nvWrmsNormMaskVectorArray_Serial(nvecs, X, W, id, nrm);
+}
+
+sunrealtype N_VWrmsNormMask_Serial(N_Vector x, N_Vector w, N_Vector id)
+{
+  return nvWrmsNormMask_Serial(x, w, id);
+}
+
+SUNErrCode N_VWrmsNormVectorArray_Serial(int nvecs, N_Vector* X, N_Vector* W,
+                                        sunrealtype* nrm)
+{
+  return nvWrmsNormVectorArray_Serial(nvecs, X, W, nrm);
+}
+
+sunrealtype N_VWrmsNorm_Serial(N_Vector x, N_Vector w)
+{
+  return nvWrmsNorm_Serial(x, w);
+}

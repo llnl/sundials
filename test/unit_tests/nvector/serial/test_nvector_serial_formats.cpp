@@ -368,6 +368,14 @@ bool test_mixed_domains(SUNContext ctx)
   N_VLinearSum(2, x, 1, y, r);
   CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
   CHECK(b[0] == 17 && b[1] == 19);
+  N_VProd(x, y, r);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+  N_VScale(1, y, r);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(b[0] == 17 && b[1] == 19);
+  N_VAbs(y, r);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+  CHECK(b[0] == 5 && b[1] == std::sqrt(5.0f));
   sunrealtype dot = 0;
   CHECK(N_VDotProdReal(x, y, &dot) == SUN_SUCCESS && dot == 2);
 
@@ -520,6 +528,28 @@ bool test_format(SUNContext ctx, SUNPrecision precision, const char* name,
   return true;
 }
 
+bool test_lifecycle(SUNContext ctx)
+{
+  Vector zero(N_VNew_Serial(0, ctx), N_VDestroy);
+  CHECK(zero && N_VGetOwnData_Serial(zero.get()));
+  const auto length      = [](N_Vector) -> sunindextype { return 0; };
+  zero->ops->nvgetlength = length;
+  Vector copy(N_VClone(zero.get()), N_VDestroy);
+  Vector empty(N_VCloneEmpty(zero.get()), N_VDestroy);
+  CHECK(copy && empty);
+  for (N_Vector v : {copy.get(), empty.get()})
+  {
+    CHECK(v->ops->nvgetlength == zero->ops->nvgetlength);
+    CHECK(!N_VGetOwnData_Serial(v) && N_VGetArrayPointerRaw(v) == nullptr);
+    sunindextype bytes = -1;
+    CHECK(N_VBufSize(v, &bytes) == SUN_SUCCESS && bytes == 0);
+  }
+
+  CHECK(!N_VNew_Serial(-1, ctx));
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_OUTOFRANGE);
+  return true;
+}
+
 int main(int argc, char* argv[])
 {
   SUNContext ctx = nullptr;
@@ -540,6 +570,7 @@ int main(int argc, char* argv[])
   };
 
   const bool passed =
+    test_lifecycle(ctx) &&
     test_format(ctx, SUN_PRECISION_SINGLE, "SINGLE",
                 required("SINGLE", SUN_PRECISION_SINGLE),
                 std::array{3.0f, -2.0f}) &&

@@ -22,7 +22,7 @@ install(CODE "MESSAGE(\"\nInstall NVECTOR_SERIAL\n\")")
 # Create the sundials_nvecserial library
 sundials_add_library(
   sundials_nvecserial
-  SOURCES nvector_serial.c nvector_serial_kernels.cpp
+  SOURCES nvector_serial.c nvector_serial.cpp nvector_serial_kernels.cpp
   HEADERS ${SUNDIALS_SOURCE_DIR}/include/nvector/nvector_serial.h
           ${SUNDIALS_SOURCE_DIR}/include/nvector/nvector_serial_deprecated.h
   INCLUDE_SUBDIR nvector

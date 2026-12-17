@@ -135,11 +135,10 @@ extern "C" {
 #define SERIAL_KERNEL_NOEXCEPT
 #endif
 
-#ifdef SUNDIALS_SERIAL_MULTI_FORMAT
-SUNDIALS_NO_EXPORT size_t serialStorageBytes(SUNPrecision precision);
-SUNDIALS_NO_EXPORT SUNErrCode serialConvert(N_Vector src, N_Vector dst);
-SUNDIALS_NO_EXPORT void serialPrint(N_Vector v, FILE* outfile);
-#endif
+SUNDIALS_NO_EXPORT void serialInstallOps(N_Vector v);
+SUNDIALS_NO_EXPORT SUNErrCode serialReplaceWorking(void* data, N_Vector v);
+SUNDIALS_NO_EXPORT void* serialGetWorking(N_Vector v);
+SUNDIALS_NO_EXPORT void serialSetWorking(void* data, N_Vector v);
 
 #define SERIAL_DECLARE(R, F, P, A) \
   SUNDIALS_NO_EXPORT R F P SERIAL_KERNEL_NOEXCEPT;

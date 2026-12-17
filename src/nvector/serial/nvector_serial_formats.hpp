@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <tuple>
 
 #include <sundials/precision/sundials_format_dispatch.hpp>
 #include <sundials/sundials_logger.h>
@@ -39,6 +40,11 @@ using Formats = sp::format_list<
   SUN_PRECISION_COMPLEX_DOUBLE,
 #endif
   SUN_PRECISION_WORKING>;
+
+inline constexpr bool MultiFormat =
+  !std::is_same_v<Formats, sp::format_list<SUN_PRECISION_WORKING>>;
+
+SUNDIALS_NO_EXPORT SUNErrCode Convert(N_Vector source, N_Vector dest);
 
 inline bool IsSerial(N_Vector v)
 {
@@ -284,6 +290,12 @@ struct MixedStorage
 template<class R, class F>
 R RunFormat(const Operands& operands, F&& op);
 
+enum class ElementwiseResult
+{
+  Automatic, // Complex vector inputs require complex destination storage.
+  RealValued // The formula returns a real value; either destination is valid.
+};
+
 // In contrast to the working fast path, the alternate kernels access
 // storage via traits (including the interleaved C/C++ complex representation).
 template<class Base>
@@ -429,22 +441,66 @@ struct SameFormatKernels : Base
     Map(z, op, std::index_sequence_for<V...>{}, inputs...);
   }
 
+  // The dispatcher has already selected the compute type and checked shapes.
+  // Pass converted coefficients first, then the input values for one element.
+  template<ElementwiseResult Result = ElementwiseResult::Automatic, class C,
+           size_t N, class F, class... V>
+  static SUNErrCode Elementwise(N_Vector z, const char* name,
+                                const std::array<C, N>& coefficients, F op,
+                                V... inputs)
+  {
+    if constexpr (Result == ElementwiseResult::Automatic)
+    {
+      if (!CanWrite(z, name, inputs...)) { return SUN_ERR_ARG_INCOMPATIBLE; }
+    }
+
+    std::array<T, N> converted;
+    if constexpr (N != 0)
+    {
+      bool projected = false;
+      const auto err = CheckCoefficients(z, name, coefficients.data(), N,
+                                         projected);
+      if (err != SUN_SUCCESS) { return err; }
+      WarnProjection(projected, z, name);
+      for (size_t i = 0; i < N; ++i)
+      {
+        converted[i] = Coefficient(coefficients[i]);
+      }
+    }
+
+    const auto pointwise =
+      std::apply([=](auto... c)
+                 { return [=](auto... values) { return op(c..., values...); }; },
+                 converted);
+    if constexpr (Result == ElementwiseResult::RealValued)
+    {
+      using Value = decltype(pointwise(Load(inputs, 0)...));
+      static_assert(!sp::detail::is_complex<Value>::value,
+                    "A real-valued operation must return a real result");
+    }
+    Map(z, pointwise, inputs...);
+    return SUN_SUCCESS;
+  }
+
+  template<ElementwiseResult Result = ElementwiseResult::Automatic, class F, class... V>
+  static SUNErrCode Elementwise(N_Vector z, const char* name, F op, V... inputs)
+  {
+    return Elementwise<Result>(z, name, std::array<T, 0>{}, op, inputs...);
+  }
+
+  static T LinearSumValue(T a, T b, T x, T y) { return a * x + b * y; }
+
   static void LinearSum(T a, N_Vector x, T b, N_Vector y, N_Vector z)
   {
-    Map(z, [=](T u, T v) { return a * u + b * v; }, x, y);
+    Map(
+      z, [=](T u, T v) { return LinearSumValue(a, b, u, v); }, x, y);
   }
 
   template<class C>
-  static SUNErrCode nvLinearSum_Serial(C a, N_Vector x, C b, N_Vector y, N_Vector z)
+  static SUNErrCode nvLinearSum_Serial(C a, N_Vector x, C b, N_Vector y,
+                                       N_Vector z)
   {
-    const C coeffs[] = {a, b};
-    if (!CanWrite(z, __func__, x, y)) { return SUN_ERR_ARG_INCOMPATIBLE; }
-    bool projected = false;
-    const auto err = CheckCoefficients(z, __func__, coeffs, 2, projected);
-    if (err != SUN_SUCCESS) { return err; }
-    WarnProjection(projected, z, __func__);
-    LinearSum(Coefficient(a), x, Coefficient(b), y, z);
-    return SUN_SUCCESS;
+    return Elementwise(z, __func__, std::array{a, b}, LinearSumValue, x, y);
   }
 
   static void Const(T c, N_Vector z)
@@ -465,8 +521,8 @@ struct SameFormatKernels : Base
 
   static void nvProd_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
-    if (!CanWrite(z, __func__, x, y)) { return; }
-    Map(z, [](T u, T v) { return u * v; }, x, y);
+    Elementwise(
+      z, __func__, [](T u, T v) { return u * v; }, x, y);
   }
 
   static void nvDiv_Serial(N_Vector x, N_Vector y, N_Vector z)
@@ -475,28 +531,24 @@ struct SameFormatKernels : Base
     Map(z, [](T u, T v) { return u / v; }, x, y);
   }
 
+  static T ScaleValue(T c, T x) { return c == T{1} ? x : c * x; }
+
   static void Scale(T c, N_Vector x, N_Vector z)
   {
     Map(
-      z, [=](T value) { return c == T{1} ? value : c * value; }, x);
+      z, [=](T value) { return ScaleValue(c, value); }, x);
   }
 
   template<class C>
   static SUNErrCode nvScale_Serial(C a, N_Vector x, N_Vector z)
   {
-    if (!CanWrite(z, __func__, x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
-    bool projected = false;
-    const auto err = CheckCoefficients(z, __func__, &a, 1, projected);
-    if (err != SUN_SUCCESS) { return err; }
-    WarnProjection(projected, z, __func__);
-    Scale(Coefficient(a), x, z);
-    return SUN_SUCCESS;
+    return Elementwise(z, __func__, std::array{a}, ScaleValue, x);
   }
 
   static void nvAbs_Serial(N_Vector x, N_Vector z)
   {
-    // Magnitudes and predicate masks are real values even for complex inputs.
-    Map(z, [](T value) { return std::abs(value); }, x);
+    Elementwise<ElementwiseResult::RealValued>(
+      z, __func__, [](T value) { return std::abs(value); }, x);
   }
 
   static void nvInv_Serial(N_Vector x, N_Vector z)
