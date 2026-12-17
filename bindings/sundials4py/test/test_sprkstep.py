@@ -32,10 +32,10 @@ def test_sprkstep(sunctx):
     ode_problem = HarmonicOscillatorODE()
 
     def f1(t, y, ydot, _):
-        return ode_problem.xdot(t, y, ydot)
+        return ode_problem.vdot(t, y, ydot)
 
     def f2(t, y, ydot, _):
-        return ode_problem.vdot(t, y, ydot)
+        return ode_problem.xdot(t, y, ydot)
 
     ode_problem.set_init_cond(y)
 
