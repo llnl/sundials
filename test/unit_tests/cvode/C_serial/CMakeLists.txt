@@ -50,7 +50,9 @@ foreach(test_tuple ${unit_tests})
 
     # We explicitly choose which object libraries to link to and link in the
     # cvode objects so that we have access to private functions w/o changing
-    # their visibility in the installed libraries.
+    # their visibility in the installed libraries. Use $<TARGET_OBJECTS:...> to
+    # avoid bringing in the target link dependencies and duplicating what is
+    # linked explicitly below (causing duplicate symbol errors with MSVC).
     target_link_libraries(
       ${test}
       PRIVATE $<TARGET_OBJECTS:sundials_cvode_obj>
@@ -60,8 +62,8 @@ foreach(test_tuple ${unit_tests})
               sundials_sunmatrixband_obj
               sundials_sunmatrixdense_obj
               sundials_sunmatrixsparse_obj
-              sundials_sunlinsolband_obj
-              sundials_sunlinsoldense_obj
+              $<TARGET_OBJECTS:sundials_sunlinsolband_obj>
+              $<TARGET_OBJECTS:sundials_sunlinsoldense_obj>
               sundials_sunlinsolspbcgs_obj
               sundials_sunlinsolspfgmr_obj
               sundials_sunlinsolspgmr_obj
@@ -72,9 +74,10 @@ foreach(test_tuple ${unit_tests})
               sundials_sunnonlinsolfixedpoint_obj
               ${EXE_EXTRA_LINK_LIBS})
 
-    # Tell CMake that we depend on the CVODE library since it does not pick that
-    # up from $<TARGET_OBJECTS:sundials_cvode_obj>.
-    add_dependencies(${test} sundials_cvode_obj)
+    # Tell CMake that we depend on the <foo> library since it does not pick that
+    # up from $<TARGET_OBJECTS:sundials_<foo>_obj>.
+    add_dependencies(${test} sundials_cvode_obj sundials_sunlinsolband_obj
+                     sundials_sunlinsoldense_obj sundials_sunnonlinsolauto_obj)
 
   endif()
 
