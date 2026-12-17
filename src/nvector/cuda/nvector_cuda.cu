@@ -44,6 +44,8 @@ using namespace sundials::cuda::impl;
  */
 
 // Functions attached to the N_Vector
+extern "C" {
+
 static void nvAbs_Cuda(N_Vector x, N_Vector z);
 static void nvAddConst_Cuda(N_Vector x, sunrealtype b, N_Vector z);
 static SUNErrCode nvBufPack_Cuda(N_Vector x, void* buf);
@@ -125,6 +127,8 @@ static sunrealtype nvWrmsNormMask_Cuda(N_Vector x, N_Vector w, N_Vector id);
 static SUNErrCode nvWrmsNormVectorArray_Cuda(int nvec, N_Vector* X, N_Vector* W,
                                              sunrealtype* nrm);
 static sunrealtype nvWrmsNorm_Cuda(N_Vector x, N_Vector w);
+
+} // extern "C"
 
 // Allocate vector data
 static int AllocateData(N_Vector v);

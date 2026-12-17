@@ -30,6 +30,12 @@ Ginkgo targets also propagate their Ginkgo dependency to consumers.
 Added the utility function, `SUNFileFlush` for flushing file pointers. This is
 useful when using the Fortran 2003 interfaces.
 
+Added optional Thrust based reduction implementations to the HIP `N_Vector`.
+These are enabled by setting the new CMake option
+`SUNDIALS_ENABLE_THRUST_REDUCTIONS` to `ON`, which requires building with C++17
+or later, and are used by selecting the new `SUNHipThrustExecPolicy` reduction
+execution policy.
+
 Updated `ARKodeGetReturnFlagName`, `CVodeGetReturnFlagName`,
 `CVDiagGetReturnFlagName`, `IDAGetReturnFlagName`, and `KINGetReturnFlagName` to
 return `const char*` rather than `char*`. The returned string should no
@@ -66,6 +72,26 @@ Fixed a segfault in KINSOL when Anderson acceleration is enabled with
 depth is limited to zero in this case, and `KINSol` now runs the fixed point
 or Picard iteration without acceleration.
 
+Fixed a bug in SPRKStep where the right-hand side functions were evaluated at
+incorrect stage times, reducing every method to first order for problems with a
+time-dependent force.
+
+Fixed a bug in SPRKStep where uninitialized data could be used, producing NaNs,
+with methods whose first `ahat` coefficient is zero (e.g.,
+`ARKODE_SPRK_LEAPFROG_2_2` and `ARKODE_SPRK_CANDY_ROZMUS_4_4`).
+
+Added missing `ARKPreRhsFn` callbacks in SPRKStep when using the compensated
+summation form of the algorithm.
+
+Corrected the SPRKStep harmonic oscillator examples, which passed the force and
+velocity functions to `SPRKStepCreate` in the opposite order from the
+documentation. With the functions swapped, `ARKODE_SPRK_MCLACHLAN_4_4` and
+`ARKODE_SPRK_MCLACHLAN_5_6` are only third order.
+
+Fixed intermittent failures in the ARKODE, CVODE, CVODES, IDA, IDAS, and
+KINSOL error-handling unit tests when run in parallel by using separate output
+files for warning and error messages.
+
 Fixed a segfault that could occur when handling errors without a `SUNContext`
 provided.
 
@@ -74,6 +100,13 @@ multiple digits in an identifier.
 
 Fixed a bug in the LSRKStep module where the step post-processing function for
 the RKL step was called with an incorrect time argument.
+
+Fixed misleading KLU configuration errors. `FindKLU.cmake` now reports a
+`KLU_INCLUDE_DIR` without `klu.h` or library paths that do not exist instead of
+reporting KLU as found, the 64-bit index check no longer reports a failure to
+compile against `klu.h` as a `SuiteSparse_long` size mismatch, and a failed
+check is no longer cached across reconfigures. See GitHub issue
+[#1016](https://github.com/LLNL/sundials/issues/1016).
 
 Fixed a bug in CVODES where a recoverable failure of the right-hand side
 function at the converged state in the staggered sensitivity corrector
@@ -89,6 +122,12 @@ preprocessing iterations to the *initial* instead of the requested value.
 
 Fixed a bug in `LSRKStepSetDomEigFrequency` where a negative `nsteps` value was
 stored as the update frequency instead of restoring the default value.
+
+Fixed a bug in LSRKStep where the dominant eigenvalue was not recomputed after
+`ARKodeResize`, so steps after a resize could use the dominant eigenvalue of
+the previous problem size until the update frequency set with
+`LSRKStepSetDomEigFrequency` elapsed, or for the rest of the simulation when
+the dominant eigenvalue was declared constant.
 
 Fixed the Soderlind-family and ImEx Gustafsson `SUNAdaptController` modules so
 that a zero local error estimate no longer leads to an arbitrary step size

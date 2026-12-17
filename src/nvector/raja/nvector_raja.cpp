@@ -26,6 +26,7 @@
 
 #include "sundials/sundials_errors.h"
 #include "sundials_debug.h"
+#include "sundials_macros.h"
 
 // RAJA defines
 #if defined(SUNDIALS_RAJA_BACKENDS_CUDA)

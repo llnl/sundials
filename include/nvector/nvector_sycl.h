@@ -91,19 +91,12 @@ SUNDIALS_EXPORT SUNErrCode N_VEnableLinearCombination_Sycl(N_Vector v,
                                                            sunbooleantype tf);
 SUNDIALS_EXPORT SUNErrCode N_VEnableScaleAddMulti_Sycl(N_Vector v,
                                                        sunbooleantype tf);
-SUNDIALS_EXPORT SUNErrCode N_VEnableDotProdMulti_Sycl(N_Vector v,
-                                                      sunbooleantype tf);
-
 SUNDIALS_EXPORT SUNErrCode N_VEnableLinearSumVectorArray_Sycl(N_Vector v,
                                                               sunbooleantype tf);
 SUNDIALS_EXPORT SUNErrCode N_VEnableScaleVectorArray_Sycl(N_Vector v,
                                                           sunbooleantype tf);
 SUNDIALS_EXPORT SUNErrCode N_VEnableConstVectorArray_Sycl(N_Vector v,
                                                           sunbooleantype tf);
-SUNDIALS_EXPORT SUNErrCode N_VEnableWrmsNormVectorArray_Sycl(N_Vector v,
-                                                             sunbooleantype tf);
-SUNDIALS_EXPORT
-SUNErrCode N_VEnableWrmsNormMaskVectorArray_Sycl(N_Vector v, sunbooleantype tf);
 SUNDIALS_EXPORT
 SUNErrCode N_VEnableScaleAddMultiVectorArray_Sycl(N_Vector v, sunbooleantype tf);
 SUNDIALS_EXPORT

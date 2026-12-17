@@ -29,46 +29,51 @@
   <name>_s_p_q.  The method 'type' is one of
     SDIRK -- singly-diagonally implicit Runge Kutta
     ESDIRK -- explicit [1st stage] singly-diagonally implicit Runge Kutta
-  The 'A-stable' and 'L-stable' columns are based on numerical estimates
-  of each property.
+  The 'method' and 'embedding' columns give the strongest stability type of
+  the method and of its embedded method. They have different stability
+  functions, so the two are listed separately. 'L' means A- and L-stable
+  (L-stability implies A-stability), 'A' means A-stable but not L-stable, and
+  a trailing ',B' means the method is also B-stable. 'N' means neither A- nor
+  L-stable, and '-' means the table has no embedding. The values are computed
+  from the linear stability function of each method.
 
   The 'QP' column denotes whether the coefficients of the method are known
   precisely enough for use in quad precision (128-bit) calculations.
 
-     imeth                              type  A-stable  L-stable  QP
-    -----------------------------------------------------------------
-     ARKODE_BACKWARD_EULER_1_1         SDIRK     Y         Y       Y
-     ARKODE_IMPLICIT_MIDPOINT_1_2      SDIRK     Y         N       Y
-     ARKODE_IMPLICIT_TRAPEZOIDAL_2_2  ESDIRK     Y         N       Y
-     ARKODE_SDIRK_2_1_2                SDIRK     Y         N       Y
-     ARKODE_GKC21_ESDIRK_3_1_2*         ESDIRK     Y         Y       Y
-     ARKODE_ARS222_ESDIRK_3_1_2*        SDIRK     Y         Y       Y
-     ARKODE_SSP_DIRK_3_1_2*             DIRK     Y         N       Y
-     ARKODE_BILLINGTON_3_3_2           SDIRK     N         N       Y
-     ARKODE_TRBDF2_3_3_2              ESDIRK     N         N       Y
-     ARKODE_SSP_LSPUM_SDIRK_3_1_2*     SDIRK     Y         Y       Y
-     ARKODE_ESDIRK_4_2_3*             ESDIRK     Y         Y       Y
-     ARKODE_KVAERNO_4_2_3             ESDIRK     Y         Y       Y
-     ARKODE_ARK324L2SA_DIRK_4_2_3*    ESDIRK     Y         Y       Y
-     ARKODE_ESDIRK324L2SA_4_2_3       ESDIRK     Y         Y       Y
-     ARKODE_ESDIRK325L2SA_5_2_3       ESDIRK     Y         Y       Y
-     ARKODE_ESDIRK32I5L2SA_5_2_3      ESDIRK     Y         Y       Y
-     ARKODE_CASH_5_2_4                 SDIRK     Y         Y       Y
-     ARKODE_CASH_5_3_4                 SDIRK     Y         Y       Y
-     ARKODE_SDIRK_5_3_4                SDIRK     Y         Y       Y
-     ARKODE_KVAERNO_5_3_4             ESDIRK     Y         N       Y
-     ARKODE_ARK436L2SA_DIRK_6_3_4*    ESDIRK     Y         Y       N
-     ARKODE_ARK437L2SA_DIRK_7_3_4*    ESDIRK     Y         Y       N
-     ARKODE_ESDIRK436L2SA_6_3_4       ESDIRK     Y         Y       N
-     ARKODE_ESDIRK43I6L2SA_6_3_4      ESDIRK     Y         Y       N
-     ARKODE_QESDIRK436L2SA_6_3_4      ESDIRK     Y         Y       N
-     ARKODE_ESDIRK437L2SA_7_3_4       ESDIRK     Y         Y       N
-     ARKODE_KVAERNO_7_4_5             ESDIRK     Y         Y       Y
-     ARKODE_ARK548L2SA_DIRK_8_4_5*    ESDIRK     Y         Y       N
-     ARKODE_ARK548L2SAb_DIRK_8_4_5*   ESDIRK     Y         Y       N
-     ARKODE_ESDIRK547L2SA_7_4_5       ESDIRK     Y         Y       N
-     ARKODE_ESDIRK547L2SA2_7_4_5      ESDIRK     Y         Y       N
-     -----------------------------------------------------------------
+     imeth                               type    method  embedding    QP
+    -----------------------------------------------------------------------
+     ARKODE_BACKWARD_EULER_1_1          SDIRK    L,B     -          Y
+     ARKODE_IMPLICIT_MIDPOINT_1_2       SDIRK    A,B     -          Y
+     ARKODE_IMPLICIT_TRAPEZOIDAL_2_2   ESDIRK    A       -          Y
+     ARKODE_SDIRK_2_1_2                 SDIRK    A,B     L          Y
+     ARKODE_GKC21_ESDIRK_3_1_2*        ESDIRK    L       A          Y
+     ARKODE_ARS222_ESDIRK_3_1_2*        SDIRK    L       A          Y
+     ARKODE_SSP_DIRK_3_1_2*              DIRK    L       A          Y
+     ARKODE_BILLINGTON_3_3_2            SDIRK    L       N          Y
+     ARKODE_TRBDF2_3_3_2               ESDIRK    L       N          Y
+     ARKODE_SSP_LSPUM_SDIRK_3_1_2*      SDIRK    L       L          Y
+     ARKODE_ESDIRK_4_2_3*              ESDIRK    L       A          Y
+     ARKODE_KVAERNO_4_2_3              ESDIRK    L       A          Y
+     ARKODE_ARK324L2SA_DIRK_4_2_3*     ESDIRK    L       A          Y
+     ARKODE_ESDIRK324L2SA_4_2_3        ESDIRK    L       A          Y
+     ARKODE_ESDIRK325L2SA_5_2_3        ESDIRK    L       L          Y
+     ARKODE_ESDIRK32I5L2SA_5_2_3       ESDIRK    L       L          Y
+     ARKODE_CASH_5_2_4                  SDIRK    L       A          Y
+     ARKODE_CASH_5_3_4                  SDIRK    L       A          Y
+     ARKODE_SDIRK_5_3_4                 SDIRK    L       N          Y
+     ARKODE_KVAERNO_5_3_4              ESDIRK    A       L          Y
+     ARKODE_ARK436L2SA_DIRK_6_3_4*     ESDIRK    L       A          N
+     ARKODE_ARK437L2SA_DIRK_7_3_4*     ESDIRK    L       L          N
+     ARKODE_ESDIRK436L2SA_6_3_4        ESDIRK    L       L          N
+     ARKODE_ESDIRK43I6L2SA_6_3_4       ESDIRK    L       L          N
+     ARKODE_QESDIRK436L2SA_6_3_4       ESDIRK    L       L          N
+     ARKODE_ESDIRK437L2SA_7_3_4        ESDIRK    L       L          N
+     ARKODE_KVAERNO_7_4_5              ESDIRK    L       A          Y
+     ARKODE_ARK548L2SA_DIRK_8_4_5*     ESDIRK    L       A          N
+     ARKODE_ARK548L2SAb_DIRK_8_4_5*    ESDIRK    L       A          N
+     ARKODE_ESDIRK547L2SA_7_4_5        ESDIRK    L       A          N
+     ARKODE_ESDIRK547L2SA2_7_4_5       ESDIRK    L       A          N
+    -----------------------------------------------------------------------
 */
 
 ARK_BUTCHER_TABLE(ARKODE_DIRK_NONE, {
@@ -88,7 +93,7 @@ ARK_BUTCHER_TABLE(ARKODE_BACKWARD_EULER_1_1, { /* Backward Euler (L,B stable) */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_SDIRK_2_1_2, { /* SDIRK-2-1 (A,B stable) */
+ARK_BUTCHER_TABLE(ARKODE_SDIRK_2_1_2, { /* SDIRK-2-1 (method A,B stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(2, SUNTRUE);
     B->q = 2;
     B->p = 1;
@@ -107,7 +112,7 @@ ARK_BUTCHER_TABLE(ARKODE_SDIRK_2_1_2, { /* SDIRK-2-1 (A,B stable) */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_GKC21_ESDIRK_3_1_2, { /* GKC21 Implicit Table (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_GKC21_ESDIRK_3_1_2, { /* GKC21 Implicit Table (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(3, SUNTRUE);
 
     /* 1 - 1 / sqrt(2) */
@@ -142,7 +147,7 @@ ARK_BUTCHER_TABLE(ARKODE_GKC21_ESDIRK_3_1_2, { /* GKC21 Implicit Table (A,L stab
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ARS222_ESDIRK_3_1_2, { /* https://doi.org/10.1016/S0168-9274(97)00056-1 (custom embedding) */
+ARK_BUTCHER_TABLE(ARKODE_ARS222_ESDIRK_3_1_2, { /* https://doi.org/10.1016/S0168-9274(97)00056-1 (custom embedding; method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(3, SUNTRUE);
     const sunrealtype gamma = SUN_RCONST(0.29289321881345247559915563789515096071516);
     B->q = 2;
@@ -162,7 +167,7 @@ ARK_BUTCHER_TABLE(ARKODE_ARS222_ESDIRK_3_1_2, { /* https://doi.org/10.1016/S0168
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_SSP_DIRK_3_1_2, { /* https://doi.org/10.1007/BF02728986 (custom embedding) */
+ARK_BUTCHER_TABLE(ARKODE_SSP_DIRK_3_1_2, { /* https://doi.org/10.1007/BF02728986 (custom embedding; method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(3, SUNTRUE);
 
     B->q = 2;
@@ -216,7 +221,7 @@ ARK_BUTCHER_TABLE(ARKODE_IMPLICIT_TRAPEZOIDAL_2_2, { /* Implicit Trapezoidal Rul
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_BILLINGTON_3_3_2, { /* Billington-SDIRK */
+ARK_BUTCHER_TABLE(ARKODE_BILLINGTON_3_3_2, { /* Billington-SDIRK (method A,L stable; embedding not A or L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(3, SUNTRUE);
 
     B->q = 2;
@@ -242,7 +247,7 @@ ARK_BUTCHER_TABLE(ARKODE_BILLINGTON_3_3_2, { /* Billington-SDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_TRBDF2_3_3_2, { /* TRBDF2-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_TRBDF2_3_3_2, { /* TRBDF2-ESDIRK (method A,L stable; embedding not A or L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(3, SUNTRUE);
     B->q = 2;
     B->p = 3;
@@ -266,7 +271,7 @@ ARK_BUTCHER_TABLE(ARKODE_TRBDF2_3_3_2, { /* TRBDF2-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_SSP_LSPUM_SDIRK_3_1_2, {
+ARK_BUTCHER_TABLE(ARKODE_SSP_LSPUM_SDIRK_3_1_2, { /* SSP-LSPUM-SDIRK (method A,L stable; embedding A,L stable) */
     /* Method from https://doi.org/10.1016/j.cam.2014.05.011 */
     /* Custom embedding */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(3, SUNTRUE);
@@ -294,7 +299,7 @@ ARK_BUTCHER_TABLE(ARKODE_SSP_LSPUM_SDIRK_3_1_2, {
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK_4_2_3, { /* custom */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK_4_2_3, { /* custom (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(4, SUNTRUE);
     sunrealtype gam = SUN_RCONST(0.43586652150845899941601945119355684);
 
@@ -326,7 +331,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK_4_2_3, { /* custom */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_KVAERNO_4_2_3, { /* Kvaerno(4,2,3)-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_KVAERNO_4_2_3, { /* Kvaerno(4,2,3)-ESDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(4, SUNTRUE);
     B->q = 3;
     B->p = 2;
@@ -355,7 +360,7 @@ ARK_BUTCHER_TABLE(ARKODE_KVAERNO_4_2_3, { /* Kvaerno(4,2,3)-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ARK324L2SA_DIRK_4_2_3, { /* ARK3(2)4L[2]SA-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_ARK324L2SA_DIRK_4_2_3, { /* ARK3(2)4L[2]SA-ESDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(4, SUNTRUE);
     B->q = 3;
     B->p = 2;
@@ -385,7 +390,7 @@ ARK_BUTCHER_TABLE(ARKODE_ARK324L2SA_DIRK_4_2_3, { /* ARK3(2)4L[2]SA-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_CASH_5_2_4, { /* Cash(5,2,4)-SDIRK */
+ARK_BUTCHER_TABLE(ARKODE_CASH_5_2_4, { /* Cash(5,2,4)-SDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(5, SUNTRUE);
     B->q = 4;
     B->p = 2;
@@ -422,7 +427,7 @@ ARK_BUTCHER_TABLE(ARKODE_CASH_5_2_4, { /* Cash(5,2,4)-SDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_CASH_5_3_4, { /* Cash(5,3,4)-SDIRK */
+ARK_BUTCHER_TABLE(ARKODE_CASH_5_3_4, { /* Cash(5,3,4)-SDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(5, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -461,7 +466,7 @@ ARK_BUTCHER_TABLE(ARKODE_CASH_5_3_4, { /* Cash(5,3,4)-SDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_SDIRK_5_3_4, { /* SDIRK-5-4 */
+ARK_BUTCHER_TABLE(ARKODE_SDIRK_5_3_4, { /* SDIRK-5-4 (method A,L stable; embedding not A or L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(5, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -500,7 +505,7 @@ ARK_BUTCHER_TABLE(ARKODE_SDIRK_5_3_4, { /* SDIRK-5-4 */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_KVAERNO_5_3_4, { /* Kvaerno(5,3,4)-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_KVAERNO_5_3_4, { /* Kvaerno(5,3,4)-ESDIRK (method A stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(5, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -537,7 +542,7 @@ ARK_BUTCHER_TABLE(ARKODE_KVAERNO_5_3_4, { /* Kvaerno(5,3,4)-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ARK436L2SA_DIRK_6_3_4, { /* ARK4(3)6L[2]SA-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_ARK436L2SA_DIRK_6_3_4, { /* ARK4(3)6L[2]SA-ESDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(6, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -581,7 +586,7 @@ ARK_BUTCHER_TABLE(ARKODE_ARK436L2SA_DIRK_6_3_4, { /* ARK4(3)6L[2]SA-ESDIRK */
     return B;
   });
 
-ARK_BUTCHER_TABLE(ARKODE_ARK437L2SA_DIRK_7_3_4, { /* ARK4(3)7L[2]SA-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_ARK437L2SA_DIRK_7_3_4, { /* ARK4(3)7L[2]SA-ESDIRK (method A,L stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(7, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -633,7 +638,7 @@ ARK_BUTCHER_TABLE(ARKODE_ARK437L2SA_DIRK_7_3_4, { /* ARK4(3)7L[2]SA-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_KVAERNO_7_4_5, { /* Kvaerno(7,4,5)-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_KVAERNO_7_4_5, { /* Kvaerno(7,4,5)-ESDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(7, SUNTRUE);
     B->q = 5;
     B->p = 4;
@@ -685,7 +690,7 @@ ARK_BUTCHER_TABLE(ARKODE_KVAERNO_7_4_5, { /* Kvaerno(7,4,5)-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ARK548L2SA_DIRK_8_4_5, { /* ARK5(4)8L[2]SA-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_ARK548L2SA_DIRK_8_4_5, { /* ARK5(4)8L[2]SA-ESDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(8, SUNTRUE);
     B->q = 5;
     B->p = 4;
@@ -743,7 +748,7 @@ ARK_BUTCHER_TABLE(ARKODE_ARK548L2SA_DIRK_8_4_5, { /* ARK5(4)8L[2]SA-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ARK548L2SAb_DIRK_8_4_5, { /* ARK5(4)8L[2]SAb-ESDIRK */
+ARK_BUTCHER_TABLE(ARKODE_ARK548L2SAb_DIRK_8_4_5, { /* ARK5(4)8L[2]SAb-ESDIRK (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(8, SUNTRUE);
     B->q = 5;
     B->p = 4;
@@ -805,7 +810,7 @@ ARK_BUTCHER_TABLE(ARKODE_ARK548L2SAb_DIRK_8_4_5, { /* ARK5(4)8L[2]SAb-ESDIRK */
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK324L2SA_4_2_3, { /* ESDIRK3(2)4L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK324L2SA_4_2_3, { /* ESDIRK3(2)4L[2]SA (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(4, SUNTRUE);
     B->q = 3;
     B->p = 2;
@@ -836,7 +841,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK324L2SA_4_2_3, { /* ESDIRK3(2)4L[2]SA (A,L stable
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK325L2SA_5_2_3, { /* ESDIRK3(2)5L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK325L2SA_5_2_3, { /* ESDIRK3(2)5L[2]SA (method A,L stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(5, SUNTRUE);
     B->q = 3;
     B->p = 2;
@@ -875,7 +880,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK325L2SA_5_2_3, { /* ESDIRK3(2)5L[2]SA (A,L stable
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK32I5L2SA_5_2_3, { /* ESDIRK3(2I)5L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK32I5L2SA_5_2_3, { /* ESDIRK3(2I)5L[2]SA (method A,L stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(5, SUNTRUE);
     B->q = 3;
     B->p = 2;
@@ -914,7 +919,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK32I5L2SA_5_2_3, { /* ESDIRK3(2I)5L[2]SA (A,L stab
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK436L2SA_6_3_4, { /* ESDIRK4(3)6L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK436L2SA_6_3_4, { /* ESDIRK4(3)6L[2]SA (method A,L stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(6, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -962,7 +967,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK436L2SA_6_3_4, { /* ESDIRK4(3)6L[2]SA (A,L stable
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK43I6L2SA_6_3_4, { /* ESDIRK4(3I)6L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK43I6L2SA_6_3_4, { /* ESDIRK4(3I)6L[2]SA (method A,L stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(6, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -1010,7 +1015,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK43I6L2SA_6_3_4, { /* ESDIRK4(3I)6L[2]SA (A,L stab
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_QESDIRK436L2SA_6_3_4, { /* QESDIRK4(3)6L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_QESDIRK436L2SA_6_3_4, { /* QESDIRK4(3)6L[2]SA (method A,L stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(6, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -1057,7 +1062,7 @@ ARK_BUTCHER_TABLE(ARKODE_QESDIRK436L2SA_6_3_4, { /* QESDIRK4(3)6L[2]SA (A,L stab
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK437L2SA_7_3_4, { /* ESDIRK4(3)7L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK437L2SA_7_3_4, { /* ESDIRK4(3)7L[2]SA (method A,L stable; embedding A,L stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(7, SUNTRUE);
     B->q = 4;
     B->p = 3;
@@ -1115,7 +1120,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK437L2SA_7_3_4, { /* ESDIRK4(3)7L[2]SA (A,L stable
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK547L2SA_7_4_5, { /* ESDIRK5(4)7L[2]SA (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK547L2SA_7_4_5, { /* ESDIRK5(4)7L[2]SA (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(7, SUNTRUE);
     B->q = 5;
     B->p = 4;
@@ -1173,7 +1178,7 @@ ARK_BUTCHER_TABLE(ARKODE_ESDIRK547L2SA_7_4_5, { /* ESDIRK5(4)7L[2]SA (A,L stable
     return B;
   })
 
-ARK_BUTCHER_TABLE(ARKODE_ESDIRK547L2SA2_7_4_5, { /* ESDIRK5(4)7L[2]SA2 (A,L stable) */
+ARK_BUTCHER_TABLE(ARKODE_ESDIRK547L2SA2_7_4_5, { /* ESDIRK5(4)7L[2]SA2 (method A,L stable; embedding A stable) */
     ARKodeButcherTable B = ARKodeButcherTable_Alloc(7, SUNTRUE);
     B->q = 5;
     B->p = 4;

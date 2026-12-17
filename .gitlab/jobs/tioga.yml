@@ -75,7 +75,7 @@ tioga_cce_1800_mpi_only:
     matrix:
       - COMPILER_SPEC: cce@18.0.0
   variables:
-    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=14 precision=double +mpi"
+    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=17 precision=double +mpi"
   extends: [.sundials_job_on_tioga]
 
 
@@ -89,5 +89,5 @@ tioga_rocmcc_620_benchmark:
         CALIPER_DIR: /usr/workspace/sundials/ci/performance/califiles
   variables:
     ON_TIOGA: "OFF" # disable until we re-baseline on Tioga
-    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=14 build_type=Release precision=double scheduler=flux caliper-dir=${CALIPER_DIR} ~int64 +benchmarks+profiling+caliper+adiak+mpi+openmp+rocm+raja amdgpu_target=${AMDGPU_TARGET} ^raja+rocm~openmp~examples~exercises amdgpu_target=${AMDGPU_TARGET} ^caliper+adiak+rocm amdgpu_target=${AMDGPU_TARGET}"
+    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=17 build_type=Release precision=double scheduler=flux caliper-dir=${CALIPER_DIR} ~int64 +benchmarks+profiling+caliper+adiak+mpi+openmp+rocm+raja amdgpu_target=${AMDGPU_TARGET} ^raja+rocm~openmp~examples~exercises amdgpu_target=${AMDGPU_TARGET} ^caliper+adiak+rocm amdgpu_target=${AMDGPU_TARGET}"
   extends: [.sundials_job_on_tioga]
