@@ -42,9 +42,9 @@ foreach(test_tuple ${unit_tests})
       ${test} PRIVATE $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/include>
                       ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src)
 
-    # We explicitly choose which object libraries to link to and link in the
-    # ida objects so that we have access to private functions w/o changing
-    # their visibility in the installed libraries.
+    # We explicitly choose which object libraries to link to and link in the ida
+    # objects so that we have access to private functions w/o changing their
+    # visibility in the installed libraries.
     target_link_libraries(
       ${test}
       PRIVATE $<TARGET_OBJECTS:sundials_ida_obj>

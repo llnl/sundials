@@ -72,8 +72,8 @@ foreach(test_tuple ${unit_tests})
               sundials_sunnonlinsolfixedpoint_obj
               ${EXE_EXTRA_LINK_LIBS})
 
-    # Tell CMake that we depend on the CVODE library since it does not pick
-    # that up from $<TARGET_OBJECTS:sundials_cvode_obj>.
+    # Tell CMake that we depend on the CVODE library since it does not pick that
+    # up from $<TARGET_OBJECTS:sundials_cvode_obj>.
     add_dependencies(${test} sundials_cvode_obj)
 
   endif()
