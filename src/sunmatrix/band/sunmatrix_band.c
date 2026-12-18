@@ -224,6 +224,7 @@ sunscalartype* SUNBandMatrix_Column(SUNMatrix A, sunindextype j)
 {
   SUNFunctionBegin(A->sunctx);
   SUNAssertNull(SUNMatGetID(A) == SUNMATRIX_BAND, SUN_ERR_ARG_WRONGTYPE);
+  /* The pointer starts at the diagonal, so row i is at offset i - j. */
   return SM_COLUMN_B(A, j);
 }
 

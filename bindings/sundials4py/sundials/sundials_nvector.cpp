@@ -46,6 +46,8 @@ void replace_host_array_pointer(N_Vector v, sunscalartype* ptr, nb::object owner
   {
     if (N_VGetLength(v) == 0 || N_VGetArrayPointer(v) == ptr) { return; }
 
+    // Reserve the owner's entry before changing the pointer. If allocation
+    // fails, the vector still points to its original array.
     nvector_detail::prepare_python_array_owners(v);
     if (N_VReplaceArrayPointer_Serial(ptr, v) != SUN_SUCCESS)
     {

@@ -676,6 +676,8 @@ SUNErrCode N_VReplaceArrayPointer_Cuda(sunrealtype* h_data, sunrealtype* d_data,
   }
   if (err != SUN_SUCCESS)
   {
+    /* Keep any slot already released above NULL. A retry must not free it
+       again, and neither replacement belongs to the vector yet. */
     free(new_host);
     free(new_device);
     SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
