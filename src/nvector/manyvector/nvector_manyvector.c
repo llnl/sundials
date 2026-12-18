@@ -1712,6 +1712,8 @@ SUNErrCode MVAPPEND(nvLinearCombination)(int nvec, sunscalartype* c,
   if (!c || !X) { return SUN_ERR_ARG_CORRUPT; }
   SUNErrCode err = MVComplexCheckCount(nvec, sizeof(N_Vector));
   if (err != SUN_SUCCESS) { return err; }
+  /* Check every input before writing the first child. A later child may
+     have complex data even when the first one is real. */
   for (int j = 0; j < nvec; j++)
   {
     err = MVCheckPair(z, X[j], ManyVectorCheckWritable);
