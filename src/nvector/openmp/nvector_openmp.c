@@ -1341,10 +1341,10 @@ SUNErrCode nvDotProdMulti_OpenMP(int nvec, N_Vector x, N_Vector* Y,
   /* invalid number of vectors */
   SUNAssert(nvec >= 1, SUN_ERR_ARG_OUTOFRANGE);
 
-  /* should have called N_VDotProdReal */
+  /* Multi-dot conjugates Y[0], so call the scalar dot with Y[0] first. */
   if (nvec == 1)
   {
-    SUNCheckCall(nvDotProd_OpenMP(x, Y[0], &dotprods[0]));
+    SUNCheckCall(nvDotProd_OpenMP(Y[0], x, &dotprods[0]));
     SUNCheckLastErr();
     return SUN_SUCCESS;
   }

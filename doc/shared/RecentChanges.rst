@@ -160,6 +160,15 @@ norms.
 
 **Bug Fixes**
 
+The complex ``N_VDotProdMulti`` result for a single output and for the
+ManyVector, MPIManyVector, MPIPlusX, Parallel, Serial, and OpenMP vectors now
+conjugates each ``Y[j]`` as documented. Before, these paths conjugated ``x``,
+so the imaginary part had the wrong sign. ManyVector fused and array
+operations now return the first error from a subvector with optional error
+checks off. A ManyVector local dot product returns
+``SUN_ERR_NOT_IMPLEMENTED`` when a distributed subvector has no local dot
+product, instead of calling a collective operation.
+
 The scalar dot product now reports ``SUN_ERR_NOT_IMPLEMENTED`` when a complex
 working-format vector lacks its scalar-dot operation, instead of silently
 discarding imaginary contributions. Real working-format vectors retain the

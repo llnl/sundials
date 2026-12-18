@@ -2773,6 +2773,42 @@ int Test_N_VDotProdMulti(N_Vector X, sunindextype local_length, int myid)
   maxt = max_time(X, stop_time - start_time);
   PRINT_TIME("N_VDotProdMulti", maxt);
 
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  /*
+   * Case 3: d[i] = sum conj(V[i]) * x. A purely imaginary V shows whether an
+   * implementation conjugates V or x. Test one and two outputs, because some
+   * backends use a separate path for one output.
+   */
+  for (int nvec = 1; nvec <= 2; nvec++)
+  {
+    N_VConst(TWO, X);
+    for (int i = 0; i < nvec; i++) { N_VConst(SUN_CCONST(0.0, 3.0), V[i]); }
+
+    ierr = N_VDotProdMulti(nvec, X, V, dotprods);
+    sync_device(X);
+
+    failure = ierr != 0;
+    for (int i = 0; i < nvec && !failure; i++)
+    {
+      failure |= SUNRCompare(SUN_REAL(dotprods[i]), SUN_RCONST(0.0));
+      failure |= SUNRCompare(SUN_IMAG(dotprods[i]),
+                             SUN_RCONST(-6.0) * global_length);
+    }
+
+    if (failure)
+    {
+      printf(">>> FAILED test -- N_VDotProdMulti Case 3 (%d outputs), Proc %d "
+             "\n",
+             nvec, myid);
+      fails++;
+    }
+    else if (myid == 0)
+    {
+      printf("PASSED test -- N_VDotProdMulti Case 3 (%d outputs) \n", nvec);
+    }
+  }
+#endif
+
   /* Free vectors */
   N_VDestroyVectorArray(V, 3);
 
