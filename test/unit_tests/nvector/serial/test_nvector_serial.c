@@ -135,16 +135,29 @@ int main(int argc, char* argv[])
     if (wrapper == NULL) { fails++; }
     else
     {
-      N_VSetSubvector_SensWrapper(wrapper, 0, W);
-      N_VSetSubvector_SensWrapper(wrapper, 1, X);
+      fails += N_VSetSubvector_SensWrapper(wrapper, 0, W) != SUN_SUCCESS;
+      fails += N_VSetSubvector_SensWrapper(wrapper, 1, X) != SUN_SUCCESS;
       fails += N_VGetSubvector_SensWrapper(wrapper, 0) != W;
       fails += N_VGetSubvector_SensWrapper(wrapper, 1) != X;
       fails += N_VGetSubvectors_SensWrapper(wrapper)[0] != W;
       fails += N_VGetSubvectors_SensWrapper(wrapper)[1] != X;
-      N_VSetSubvector_SensWrapper(wrapper, 0, X);
+      fails += N_VSetSubvector_SensWrapper(wrapper, 0, X) != SUN_SUCCESS;
       fails += N_VGetSubvector_SensWrapper(wrapper, 0) != X;
+      fails += N_VSetSubvector_SensWrapper(wrapper, 2, W) !=
+               SUN_ERR_ARG_OUTOFRANGE;
       N_VDestroy(wrapper);
       fails += N_VGetArrayPointer(X) == NULL;
+    }
+    wrapper = N_VNew_SensWrapper(1, X);
+    if (wrapper == NULL) { fails++; }
+    else
+    {
+      N_Vector owned = N_VGetSubvector_SensWrapper(wrapper, 0);
+      fails += N_VSetSubvector_SensWrapper(wrapper, 0, W) !=
+               SUN_ERR_ARG_INCOMPATIBLE;
+      fails += N_VGetSubvector_SensWrapper(wrapper, 0) != owned;
+      N_VDestroy(wrapper);
+      fails += N_VGetArrayPointer(W) == NULL;
     }
   }
 

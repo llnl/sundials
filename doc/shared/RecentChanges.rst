@@ -62,7 +62,8 @@ than reading SUNMatrix content structs.
 
 Added sensitivity-wrapper subvector accessors and a pointer setter. CVODES
 and IDAS now attach and access wrapped vectors through these functions
-without changing vector ownership.
+without changing vector ownership. The setter returns
+``SUN_ERR_ARG_INCOMPATIBLE`` for a wrapper that owns its vectors.
 
 Added borrowed execution-policy getters for CUDA/HIP vectors and a SYCL queue
 getter. CVODE fused GPU kernels and SYCL consumers now use these accessors

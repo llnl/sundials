@@ -40,8 +40,15 @@ SUNMemory SUNMemoryNewEmpty(SUNContext sunctx)
 
   SUNMemory mem = NULL;
 
+  /* Check this allocation directly. Callers may retry after an earlier error
+     is still recorded in the context. */
   mem = (SUNMemory)malloc(sizeof(struct SUNMemory_));
-  SUNAssertNull(mem, SUN_ERR_MALLOC_FAIL);
+  if (!mem)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, SUN_ERR_MALLOC_FAIL,
+                        sunctx);
+    return NULL;
+  }
 
   mem->bytes  = 0;
   mem->stride = 1;
@@ -92,7 +99,7 @@ SUNMemory SUNMemoryHelper_Alias(SUNMemoryHelper helper, SUNMemory mem)
   SUNFunctionBegin(helper->sunctx);
 
   SUNMemory alias = SUNMemoryNewEmpty(helper->sunctx);
-  SUNCheckLastErrNull();
+  if (!alias) { return NULL; }
 
   alias->ptr  = mem->ptr;
   alias->type = mem->type;
@@ -111,7 +118,7 @@ SUNMemory SUNMemoryHelper_Wrap(SUNMemoryHelper helper, void* ptr,
                SUN_ERR_ARG_OUTOFRANGE);
 
   SUNMemory mem = SUNMemoryNewEmpty(helper->sunctx);
-  SUNCheckLastErrNull();
+  if (!mem) { return NULL; }
 
   mem->ptr  = ptr;
   mem->own  = SUNFALSE;

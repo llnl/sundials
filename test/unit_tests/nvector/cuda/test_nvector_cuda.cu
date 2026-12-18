@@ -625,7 +625,7 @@ static int Test_CudaStorageAPIs(N_Vector x, bool custom_helper)
   CUDA_STORAGE_CHECK(N_VGetDeviceArrayPointer(f) == fd);
   CUDA_STORAGE_CHECK(N_VGetArrayPointer(f) == (managed ? fh : NULL));
   CUDA_STORAGE_CHECK(storage_deallocs == deallocs + (managed ? 0 : 1));
-  SUNContext_GetLastError(sunctx);
+  /* Retry with the earlier error still recorded in the context. */
   storage_fail_after = -1;
   CUDA_STORAGE_CHECK(N_VReplaceArrayPointer_Cuda(rh, rd, f) == SUN_SUCCESS);
   CUDA_STORAGE_CHECK(N_VGetArrayPointer(f) == rh &&

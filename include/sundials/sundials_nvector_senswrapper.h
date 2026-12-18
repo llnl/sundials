@@ -80,11 +80,12 @@ SUNDIALS_EXPORT void N_VDestroy_SensWrapper(N_Vector v);
 SUNDIALS_EXPORT N_Vector N_VGetSubvector_SensWrapper(N_Vector v, int i);
 SUNDIALS_EXPORT N_Vector* N_VGetSubvectors_SensWrapper(N_Vector v);
 
-/* Replace a stored pointer without cloning or destroying either vector or
- * changing the wrapper's ownership flag. Requires a valid wrapper and index;
- * use with non-owning wrappers to attach borrowed vectors. */
-SUNDIALS_EXPORT void N_VSetSubvector_SensWrapper(N_Vector v, int i,
-                                              N_Vector subvector);
+/* Attach a borrowed vector to a non-owning wrapper. This function does not
+ * clone or destroy vectors. It returns SUN_ERR_ARG_INCOMPATIBLE for an owning
+ * wrapper. Use the array from N_VGetSubvectors_SensWrapper only to read
+ * entries. Do not replace entries through that array. */
+SUNDIALS_EXPORT SUNErrCode N_VSetSubvector_SensWrapper(N_Vector v, int i,
+                                                       N_Vector subvector);
 
 /* standard vector operations */
 SUNDIALS_EXPORT void N_VLinearSum_SensWrapper(sunscalartype a, N_Vector x,

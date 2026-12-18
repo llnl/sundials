@@ -314,9 +314,17 @@ N_Vector* N_VGetSubvectors_SensWrapper(N_Vector v)
   return NV_VECS_SW(v);
 }
 
-void N_VSetSubvector_SensWrapper(N_Vector v, int i, N_Vector subvector)
+SUNErrCode N_VSetSubvector_SensWrapper(N_Vector v, int i, N_Vector subvector)
 {
+  if (!v || !v->content || i < 0 || i >= NV_NVECS_SW(v))
+  {
+    return SUN_ERR_ARG_OUTOFRANGE;
+  }
+  /* An owning wrapper would lose its current vector and later destroy the
+     borrowed replacement. */
+  if (NV_OWN_VECS_SW(v)) { return SUN_ERR_ARG_INCOMPATIBLE; }
   NV_VEC_SW(v, i) = subvector;
+  return SUN_SUCCESS;
 }
 
 /*==============================================================================
