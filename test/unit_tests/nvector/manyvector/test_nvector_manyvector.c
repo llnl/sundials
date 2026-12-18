@@ -152,13 +152,13 @@ int main(int argc, char* argv[])
   /* Composite operations must propagate a subvector's missing scalar
    * operation. */
   {
-    N_Vector suby = N_VGetSubvector_ManyVector(Y, 0);
-    SUNErrCode (*saved_dot)(N_Vector, N_Vector, sunscalartype*) =
-      suby->ops->nvdotprod;
-    SUNErrCode (*saved_local)(N_Vector, N_Vector, sunscalartype*) =
-      suby->ops->nvdotprodlocal;
-    SUNErrCode (*saved_multi)(int, N_Vector, N_Vector*, sunscalartype*) =
-      X->ops->nvdotprodmulti;
+    N_Vector suby                           = N_VGetSubvector_ManyVector(Y, 0);
+    SUNErrCode (*saved_dot)(N_Vector, N_Vector,
+                            sunscalartype*) = suby->ops->nvdotprod;
+    SUNErrCode (*saved_local)(N_Vector, N_Vector,
+                              sunscalartype*) = suby->ops->nvdotprodlocal;
+    SUNErrCode (*saved_multi)(int, N_Vector, N_Vector*,
+                              sunscalartype*) = X->ops->nvdotprodmulti;
     sunscalartype dot, dots[2];
     N_Vector inputs[2] = {Y, Y};
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
@@ -168,11 +168,11 @@ int main(int argc, char* argv[])
     N_VConst(TWO, X);
     N_VConst(SUN_RCONST(3.0), Y);
 #endif
-    suby->ops->nvdotprod = NULL;
+    suby->ops->nvdotprod      = NULL;
     suby->ops->nvdotprodlocal = NULL;
     for (int local = 0; local < 2; local++)
     {
-      dot = -ONE;
+      dot    = -ONE;
       retval = local ? N_VDotProdLocal(X, Y, &dot) : N_VDotProd(X, Y, &dot);
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
       fails += retval != SUN_ERR_NOT_IMPLEMENTED;
@@ -183,10 +183,19 @@ int main(int argc, char* argv[])
       fails += SUNCompare(dot, SUN_RCONST(6.0) * length);
 #endif
     }
+    /* The multi-dot calls the scalar dot as N_VDotProdLocal(Y[i], X), which
+     * dispatches on X's subvector, so remove its dot products as well. */
+    N_Vector subx                            = N_VGetSubvector_ManyVector(X, 0);
+    SUNErrCode (*saved_xdot)(N_Vector, N_Vector,
+                             sunscalartype*) = subx->ops->nvdotprod;
+    SUNErrCode (*saved_xlocal)(N_Vector, N_Vector,
+                               sunscalartype*) = subx->ops->nvdotprodlocal;
+    subx->ops->nvdotprod                       = NULL;
+    subx->ops->nvdotprodlocal                  = NULL;
     fails += N_VEnableDotProdMulti_ManyVector(X, SUNTRUE) != SUN_SUCCESS;
     dots[0] = -ONE;
     dots[1] = -TWO;
-    retval = N_VDotProdMulti(2, X, inputs, dots);
+    retval  = N_VDotProdMulti(2, X, inputs, dots);
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
     fails += retval != SUN_ERR_NOT_IMPLEMENTED;
     fails += SUNCompare(dots[0], -ONE) + SUNCompare(dots[1], -TWO);
@@ -196,8 +205,10 @@ int main(int argc, char* argv[])
     fails += SUNCompare(dots[0], SUN_RCONST(6.0) * length);
     fails += SUNCompare(dots[1], SUN_RCONST(6.0) * length);
 #endif
-    X->ops->nvdotprodmulti = saved_multi;
-    suby->ops->nvdotprod = saved_dot;
+    X->ops->nvdotprodmulti    = saved_multi;
+    subx->ops->nvdotprod      = saved_xdot;
+    subx->ops->nvdotprodlocal = saved_xlocal;
+    suby->ops->nvdotprod      = saved_dot;
     suby->ops->nvdotprodlocal = saved_local;
   }
 

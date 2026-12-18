@@ -326,11 +326,11 @@ int main(int argc, char* argv[])
 /* ----------------------------------------------------------------------
  * Implementation specific utility functions for vector tests
  * --------------------------------------------------------------------*/
-int check_ans(sunrealtype ans, N_Vector X, sunindextype local_length)
+int check_ans(sunscalartype ans, N_Vector X, sunindextype local_length)
 {
   int failure = 0;
   sunindextype i;
-  sunrealtype* x0;
+  sunscalartype* x0;
   sunindextype x0len;
 
   x0len = N_VGetLocalLength(X);
@@ -340,9 +340,9 @@ int check_ans(sunrealtype ans, N_Vector X, sunindextype local_length)
   if (local_length != x0len) { return (1); }
 
   /* check vector data */
-  for (i = 0; i < x0len; i++) { failure += SUNRCompare(x0[i], ans); }
+  for (i = 0; i < x0len; i++) { failure += SUNCompare(x0[i], ans); }
 
-  return (failure > ZERO) ? (1) : (0);
+  return (failure > 0) ? (1) : (0);
 }
 
 sunbooleantype has_data(N_Vector X)
@@ -351,9 +351,9 @@ sunbooleantype has_data(N_Vector X)
   return SUNTRUE;
 }
 
-void set_element(N_Vector X, sunindextype i, sunrealtype val)
+void set_element(N_Vector X, sunindextype i, sunscalartype val)
 {
-  sunrealtype* data;
+  sunscalartype* data;
 
   data = N_VGetArrayPointer(X);
 
@@ -362,10 +362,10 @@ void set_element(N_Vector X, sunindextype i, sunrealtype val)
 }
 
 void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
-                       sunrealtype val)
+                       sunscalartype val)
 {
   sunindextype x0len, i;
-  sunrealtype* data;
+  sunscalartype* data;
 
   data  = N_VGetArrayPointer(X);
   x0len = N_VGetLocalLength(X);
@@ -374,9 +374,9 @@ void set_element_range(N_Vector X, sunindextype is, sunindextype ie,
   for (i = is; i < x0len; i++) { data[i] = val; }
 }
 
-sunrealtype get_element(N_Vector X, sunindextype i)
+sunscalartype get_element(N_Vector X, sunindextype i)
 {
-  sunrealtype* data;
+  sunscalartype* data;
 
   data = N_VGetArrayPointer(X);
 
