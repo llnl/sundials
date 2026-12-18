@@ -17,6 +17,9 @@ to update the names accordingly.
 
 **New Features and Enhancements**
 
+Added the ``SUNDIALS_ENABLE_CODE_COVERAGE`` CMake option and ``codecov`` target for generating code
+coverage reports.
+
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles
