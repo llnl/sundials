@@ -16,6 +16,8 @@
 #include <nvector/nvector_serial.h>
 
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+/* The C and C++ sides must agree on how to pass a coefficient by value.
+   std::complex does not use the C calling convention on every platform. */
 typedef SUNComplexCoefficient SerialScalar;
 #else
 typedef sunrealtype SerialScalar;

@@ -324,6 +324,8 @@ constexpr SUNPrecision join(SUNPrecision a, SUNPrecision b)
   // Real IDs otherwise follow the component order, with NONE at the bottom.
   const auto lo = x < y ? x : y;
   const auto hi = x < y ? y : x;
+  // Half has more fraction bits, but bfloat16 has a wider exponent range.
+  // Single can represent the values of both.
   const auto component = (lo == SUN_PRECISION_HALF && hi == SUN_PRECISION_BFLOAT16)
                            ? SUN_PRECISION_SINGLE
                            : hi;
