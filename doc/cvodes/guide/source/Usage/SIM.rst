@@ -1446,8 +1446,9 @@ When using matrix-based linear solver modules, the CVLS solver interface
 needs a function to compute an approximation to the Jacobian matrix :math:`J(t,y)` or
 the linear system :math:`M = I - \gamma J`. The function to evaluate :math:`J(t,y)` must
 be of type :c:type:`CVLsJacFn`. The user can supply a Jacobian function, or if using
-a :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or :ref:`SUNMATRIX_BAND <SUNMatrix.Band>`
-matrix :math:`J`, can use the default internal difference quotient
+a :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`, :ref:`SUNMATRIX_BAND <SUNMatrix.Band>`,
+or CSC-format :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrix :math:`J`, can use
+the default internal difference quotient
 approximation that comes with the CVLS solver. To specify a user-supplied Jacobian function
 ``jac``, CVLS provides the function :c:func:`CVodeSetJacFn`. The CVLS
 interface passes the pointer ``user_data`` to the Jacobian function. This
@@ -1474,9 +1475,16 @@ through :c:func:`CVodeSetUserData`.
 
       By default, CVLS uses an internal difference quotient function for the
       :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` and
-      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules.  If ``NULL`` is passed to
-      ``jac``,  this default function is used.  An error will occur if no ``jac``
-      is supplied when using other matrix types.
+      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules, and for
+      :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrices in ``SUN_CSC_MAT``
+      format.  If ``NULL`` is passed to ``jac``, this default function is used.
+      An error will occur if no ``jac`` is supplied when using other matrix
+      types, including sparse matrices in ``SUN_CSR_MAT`` format.
+
+      When the internal approximation is used with a CSC sparse matrix, the
+      matrix passed to :c:func:`CVodeSetLinearSolver` serves as a template for the
+      Jacobian's sparsity pattern; see
+      :ref:`the requirements on this template <CVODES.Mathematics.SparseDQ>`.
 
       The function type :c:type:`CVLsJacFn` is described in :numref:`CVODES.Usage.SIM.user_supplied.jacFn`.
 
