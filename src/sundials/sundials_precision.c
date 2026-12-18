@@ -250,6 +250,8 @@ SUNErrCode SUNPrecision_Register(SUNContext sunctx,
     }
     if (entry)
     {
+      /* The caller may discard the descriptor and name after registration.
+         Keep both in one entry so their addresses survive later registrations. */
       memcpy(entry->name, desc->name, len + 1);
       entry->desc                = *desc;
       entry->desc.name           = entry->name;

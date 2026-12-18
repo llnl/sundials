@@ -8,6 +8,8 @@
 include(CheckCXXSourceCompiles)
 
 function(sundials_check_low_precision)
+  # Test whether the compiler accepts the arithmetic without linking or
+  # running a program on the target machine.
   set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
   # A single CUDA compile targets all configured architectures, including
   # virtual architectures. Do not reuse a result after the targets change.

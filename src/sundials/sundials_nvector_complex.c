@@ -283,7 +283,8 @@ SUNErrCode N_VDotProdMultiAllReduceComplex(int nvec, N_Vector x,
     NV_REQUIRE_REAL(nvIsReal(x));
     if (!x->ops->nvdotprodmultiallreduce) { return SUN_ERR_NOT_IMPLEMENTED; }
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
-    /* Reduce both components in a single collective, even if locally real. */
+    /* Another rank may contribute an imaginary part even if this rank has
+       none. All ranks must reduce two real values per complex entry. */
     if (nvec > INT_MAX / 2) { return SUN_ERR_ARG_OUTOFRANGE; }
     sunscalartype empty;
     sunscalartype* scratch = nvec ? malloc(size) : &empty;
