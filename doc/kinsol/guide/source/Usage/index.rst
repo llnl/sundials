@@ -1299,8 +1299,9 @@ Linear solver interface optional input functions
 For matrix-based linear solver modules, the KINLS solver interface needs a
 function to compute an approximation to the Jacobian matrix :math:`J(u)`. This
 function must be of type :c:type:`KINLsJacFn`. The user can supply a Jacobian
-function, or if using the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
-:ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules for :math:`J` can use the default
+function, or if using the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or CSC-format
+:ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` modules for :math:`J` can use the default
 internal difference quotient approximation that comes with the KINLS solver. To
 specify a user-supplied Jacobian function ``jac``, KINLS provides the function
 :c:func:`KINSetJacFn`. The KINLS interface passes the pointer ``user_data`` to
@@ -1329,9 +1330,16 @@ pointer ``user_data`` may be specified through :c:func:`KINSetUserData`.
       initialized through a call to :c:func:`KINSetLinearSolver`.  By default,
       KINLS uses an internal difference quotient function for the
       :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` and
-      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules.  If ``NULL`` is passed to ``jac``,
-      this default function is used.  An error will occur if no ``jac`` is supplied when
-      using other matrix types.
+      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules, and for
+      :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrices in ``SUN_CSC_MAT``
+      format.  If ``NULL`` is passed to ``jac``, this default function is used.
+      An error will occur if no ``jac`` is supplied when using other matrix
+      types, including sparse matrices in ``SUN_CSR_MAT`` format.
+
+      When the internal approximation is used with a CSC sparse matrix, the
+      matrix passed to :c:func:`KINSetLinearSolver` serves as a template for the
+      Jacobian's sparsity pattern; see
+      :ref:`the requirements on this template <KINSOL.Mathematics.SparseDQ>`.
 
    .. versionadded:: 4.0.0
 
