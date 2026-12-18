@@ -475,8 +475,8 @@ SUNErrCode N_VDotProd(N_Vector x, N_Vector y, sunscalartype* result)
   { err = y->ops->nvdotprod(x, y, result); }
   else
   {
-    /* Legacy vectors have the configured scalar kind until format queries
-     * exist. */
+    /* A real dot gives the full result for real data, but loses the
+       imaginary part for complex data. Here the build sets the vector type. */
 #if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
     err = SUN_ERR_NOT_IMPLEMENTED;
     SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
@@ -651,6 +651,8 @@ SUNErrCode N_VDotProdMulti(int nvec, N_Vector x, N_Vector* Y,
     ier = SUN_SUCCESS;
     for (i = 0; i < nvec; i++)
     {
+      /* The multi-dot conjugates each Y[i]. The scalar dot conjugates its
+         first argument, so pass Y[i] first. */
       ier = N_VDotProd(Y[i], x, &dotprods[i]);
       if (ier != SUN_SUCCESS) { break; }
     }

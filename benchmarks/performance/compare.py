@@ -61,6 +61,8 @@ def measure(argv):
 
 
 def pair_order(index):
+    # Alternate which build runs first so a change in machine load over time
+    # does not always favor the same build.
     return "AB" if index % 2 == 0 else "BA"
 
 
