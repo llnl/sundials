@@ -42,7 +42,8 @@ set(ARKODE_unit_tests
     "ark_test_reset\;"
     "ark_test_sparse_dq_jac\;"
     "ark_test_splittingstep_coefficients\;"
-    "ark_test_tstop\;")
+    "ark_test_tstop\;"
+    "ark_test_controller_memory\;")
 
 # High-order truncation errors reach roundoff too early in single precision.
 if(NOT SUNDIALS_PRECISION MATCHES "SINGLE")

@@ -99,6 +99,10 @@ multiple digits in an identifier.
 Fixed a bug in the LSRKStep module where the step post-processing function for
 the RKL step was called with an incorrect time argument.
 
+Fixed a bug where the time-stepping module incorrectly allowed setting an adaptive
+step option when using a fixed step size. Now, attempting to set an adaptive
+step option in a fixed step configuration will result in an error.
+
 Fixed misleading KLU configuration errors. `FindKLU.cmake` now reports a
 `KLU_INCLUDE_DIR` without `klu.h` or library paths that do not exist instead of
 reporting KLU as found, the 64-bit index check no longer reports a failure to
