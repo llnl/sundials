@@ -106,7 +106,7 @@ SUNLinearSolver SUNLinSol_SPTFQMR(N_Vector y, int pretype, int maxl,
                                   SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(y),
+  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
                    "SPTFQMR template requires a compatible scalar domain", NULL);
   SUNLinearSolver S;
   SUNLinearSolverContent_SPTFQMR content;

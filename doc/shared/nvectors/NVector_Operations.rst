@@ -597,6 +597,12 @@ size changes. Rebuild custom implementations against the new headers. Use
 :c:func:`N_VNewEmpty` to allocate a table with the optional slots initialized
 to ``NULL`` and :c:func:`N_VCopyOps` to copy the full table in clone routines.
 
+Composite backends that report ``SUN_PRECISION_COMPOSITE`` can implement
+``nvhascomplexdata`` so real-default solvers can check their templates. The
+callback returns whether any local child contains complex data. It must not
+enter a collective. Real-default solvers reject composite templates without
+this callback.
+
 .. c:function:: SUNPrecision N_VGetPrecision(N_Vector v)
 
    Returns the vector's storage format ID. If *v*, its operations table, or

@@ -124,7 +124,7 @@ static SUNErrCode GetUpdateNorm_FixedPoint(SUNNonlinearSolver NLS,
 SUNNonlinearSolver SUNNonlinSol_FixedPoint(N_Vector y, int m, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(y),
+  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
                    "Incompatible fixed-point template scalar domain", NULL);
   SUNNonlinearSolver NLS                       = NULL;
   SUNNonlinearSolverContent_FixedPoint content = NULL;
@@ -197,7 +197,7 @@ SUNNonlinearSolver SUNNonlinSol_FixedPointSens(int count, N_Vector y, int m,
   SUNNonlinearSolver NLS = NULL;
   N_Vector w             = NULL;
 
-  SUNRequireFormat(sunVectorSupportsScalar(y),
+  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
                    "Incompatible fixed-point sensitivity template", NULL);
 
   /* create sensitivity vector wrapper */

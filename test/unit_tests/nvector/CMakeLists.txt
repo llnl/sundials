@@ -77,7 +77,8 @@ if(SUNDIALS_ENABLE_NVECTOR_MANYVECTOR)
   target_compile_definitions(test_nvector_manyvector_formats
                              PRIVATE ${manyvector_format_test_definitions})
   target_link_libraries(test_nvector_manyvector_formats
-                        PRIVATE sundials_nvecmanyvector sundials_nvecserial)
+                        PRIVATE sundials_nvecmanyvector sundials_nvecserial
+                                sundials_sunlinsolspgmr)
   sundials_add_test(test_nvector_manyvector_formats
                     test_nvector_manyvector_formats NO_DIFF)
 endif()
@@ -90,7 +91,8 @@ if(SUNDIALS_ENABLE_MPI AND SUNDIALS_ENABLE_NVECTOR_MPIMANYVECTOR)
   target_link_libraries(
     test_nvector_mpimanyvector_formats PRIVATE sundials_nvecmpimanyvector
                                                sundials_nvecmpiplusx
-                                               sundials_nvecserial MPI::MPI_C)
+                                               sundials_nvecserial
+                                               sundials_sunlinsolspgmr MPI::MPI_C)
   sundials_add_test(
     test_nvector_mpimanyvector_formats test_nvector_mpimanyvector_formats
     MPI_NPROCS 2 NO_DIFF)

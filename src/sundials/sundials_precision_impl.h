@@ -44,6 +44,35 @@ static inline sunbooleantype sunVectorSupportsScalar(N_Vector v)
   return SUNTRUE;
 }
 
+/* All ranks must agree before the solver clones its workspace. Otherwise
+   one rank can reject the vector while another waits inside N_VClone. */
+static inline sunbooleantype sunVectorSupportsScalarOnAllRanks(N_Vector v)
+{
+#if SUNDIALS_MPI_ENABLED && defined(SUNDIALS_SCALAR_TYPE_REAL)
+  if (v && (v->ops->nvgetprecision || v->ops->nvhascomplexdata))
+  {
+    SUNComm comm = N_VGetCommunicator(v);
+    if (comm != SUN_COMM_NULL)
+    {
+      int local = sunVectorSupportsScalar(v);
+      int agreed, is_inter;
+      if (MPI_Comm_test_inter(comm, &is_inter) != MPI_SUCCESS ||
+          MPI_Allreduce(&local, &agreed, 1, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
+      {
+        return SUNFALSE;
+      }
+      if (!is_inter) { return agreed; }
+      /* On an intercommunicator, the first reduction gives each group the
+         other group's answer. Send it back so both can check both answers. */
+      int local_group;
+      return MPI_Allreduce(&agreed, &local_group, 1, MPI_INT, MPI_MIN, comm) ==
+               MPI_SUCCESS && agreed && local_group;
+    }
+  }
+#endif
+  return sunVectorSupportsScalar(v);
+}
+
 /* Direct solvers use working-storage kernels until Phase 5. */
 static inline sunbooleantype sunVectorHasWorkingStorage(N_Vector v)
 {

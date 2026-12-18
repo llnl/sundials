@@ -115,7 +115,7 @@ static SUNErrCode GetUpdateNorm_Newton(SUNNonlinearSolver NLS, N_Vector delta,
 SUNNonlinearSolver SUNNonlinSol_Newton(N_Vector y, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(y),
+  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
                    "Newton template requires a compatible scalar domain", NULL);
   SUNNonlinearSolver NLS;
   SUNNonlinearSolverContent_Newton content;
@@ -193,7 +193,7 @@ SUNNonlinearSolver SUNNonlinSol_NewtonSens(int count, N_Vector y,
   SUNNonlinearSolver NLS;
   N_Vector w;
 
-  SUNRequireFormat(sunVectorSupportsScalar(y),
+  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
                    "Incompatible Newton sensitivity template scalar domain",
                    NULL);
 

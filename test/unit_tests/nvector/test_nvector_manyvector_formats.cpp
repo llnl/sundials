@@ -27,6 +27,7 @@
 #endif
 #include <nvector/nvector_serial.h>
 #include <sundials/sundials_nvector.hpp>
+#include <sunlinsol/sunlinsol_spgmr.h>
 
 #define CHECK(condition)                                                   \
   do {                                                                     \
@@ -547,6 +548,93 @@ bool test_complex_slots(SUNContext ctx, int rank, SUNPrecision precision)
   return true;
 }
 
+#ifdef TEST_MPIMANYVECTOR
+bool test_missing_local_dot(SUNContext ctx)
+{
+  Vector child(N_VNew_Serial(1, ctx), N_VDestroy);
+  CHECK(child);
+  N_Vector children[] = {child.get()};
+  auto v = make_many(children, ctx);
+  CHECK(v);
+  child->ops->nvgetcommunicator = [](N_Vector) { return MPI_COMM_WORLD; };
+  child->ops->nvdotprodlocal    = nullptr;
+  child->ops->nvdotprod = [](N_Vector, N_Vector, sunscalartype*) -> SUNErrCode
+  { return SUN_ERR_OP_FAIL; };
+
+  sunscalartype dot = -9;
+  CHECK(N_VDotProdLocal(v.get(), v.get(), &dot) == SUN_ERR_NOT_IMPLEMENTED);
+  CHECK(dot == sunscalartype{-9});
+  return true;
+}
+#endif
+
+#if defined(SUNDIALS_SCALAR_TYPE_REAL) && defined(TEST_COMPLEX_SINGLE)
+bool test_solver_domain(SUNContext ctx, int rank)
+{
+  Vector real(N_VNew_Serial(1, ctx), N_VDestroy);
+  Vector complex(N_VNewWithPrecision_Serial(1, SUN_PRECISION_COMPLEX_SINGLE, ctx),
+                 N_VDestroy);
+  CHECK(real && complex);
+  using Solver = std::unique_ptr<SUNLinearSolver_, decltype(&SUNLinSolFree)>;
+
+  N_Vector children[] = {real.get(), complex.get()};
+  auto mixed = make_many(children, ctx);
+  CHECK(mixed);
+  Solver rejected(SUNLinSol_SPGMR(mixed.get(), SUN_PREC_NONE, 2, ctx),
+                  SUNLinSolFree);
+  CHECK(!rejected);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+
+#ifdef TEST_MPIMANYVECTOR
+  N_Vector local[] = {rank == 0 ? real.get() : complex.get()};
+  auto asymmetric = make_many(local, ctx);
+  CHECK(asymmetric);
+  rejected.reset(SUNLinSol_SPGMR(asymmetric.get(), SUN_PREC_NONE, 2, ctx));
+  CHECK(!rejected);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+
+  local[0] = real.get();
+  auto uniform = make_many(local, ctx);
+  CHECK(uniform);
+  Solver supported(SUNLinSol_SPGMR(uniform.get(), SUN_PREC_NONE, 2, ctx),
+                   SUNLinSolFree);
+  CHECK(supported);
+#else
+  (void)rank;
+#endif
+  return true;
+}
+
+bool test_incompatible_destination(SUNContext ctx)
+{
+  Vector real(N_VNew_Serial(1, ctx), N_VDestroy);
+  Vector complex(N_VNewWithPrecision_Serial(1, SUN_PRECISION_COMPLEX_SINGLE, ctx),
+                 N_VDestroy);
+  Vector first(N_VNew_Serial(1, ctx), N_VDestroy);
+  Vector second(N_VNew_Serial(1, ctx), N_VDestroy);
+  CHECK(real && complex && first && second);
+  N_VConst(7, real.get());
+  N_VConst(-9, first.get());
+  N_VConst(-9, second.get());
+  N_Vector inputs[] = {real.get(), complex.get()};
+  N_Vector outputs[] = {first.get(), second.get()};
+  auto source = make_many(inputs, ctx);
+  auto dest   = make_many(outputs, ctx);
+  CHECK(source && dest);
+  CHECK(enable_fused(dest.get(), SUNTRUE) == SUN_SUCCESS);
+  sunscalartype scale[] = {2};
+  N_Vector vectors[]    = {source.get()};
+  CHECK(N_VLinearCombination(1, scale, vectors, dest.get()) ==
+        SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(N_VGetArrayPointer(first.get())[0] == -9);
+  CHECK(N_VGetArrayPointer(second.get())[0] == -9);
+  CHECK(N_VConvert(source.get(), dest.get()) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(N_VGetArrayPointer(first.get())[0] == -9);
+  CHECK(N_VGetArrayPointer(second.get())[0] == -9);
+  return true;
+}
+#endif
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -574,16 +662,23 @@ int main(int argc, char** argv)
 #endif
   SUNContext ctx = nullptr;
   bool passed    = SUNContext_Create(comm, &ctx) == SUN_SUCCESS &&
-                SUNContext_ClearErrHandlers(ctx) == SUN_SUCCESS &&
-                test_complex_slots<sunscalartype>(ctx, rank,
-                                                  SUN_PRECISION_WORKING);
+                 SUNContext_ClearErrHandlers(ctx) == SUN_SUCCESS &&
+                 test_complex_slots<sunscalartype>(ctx, rank,
+                                                   SUN_PRECISION_WORKING);
+#ifdef TEST_MPIMANYVECTOR
+  passed = passed && test_missing_local_dot(ctx);
+#endif
 #ifdef TEST_MIXED_REAL_FORMATS
   passed = passed && test_formats(ctx, rank);
 #endif
 #ifdef TEST_COMPLEX_SINGLE
   passed = passed &&
            test_complex_slots<suncomplexfloat>(ctx, rank,
-                                               SUN_PRECISION_COMPLEX_SINGLE);
+                                                SUN_PRECISION_COMPLEX_SINGLE);
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  passed = passed && test_solver_domain(ctx, rank) &&
+           test_incompatible_destination(ctx);
+#endif
 #endif
 #ifdef TEST_COMPLEX_DOUBLE
   passed = passed &&

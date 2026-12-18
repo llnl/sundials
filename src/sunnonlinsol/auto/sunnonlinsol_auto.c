@@ -140,7 +140,7 @@ SUNNonlinearSolver SUNNonlinSol_Auto(N_Vector y, int m,
   SUNNonlinearSolver NLS                 = NULL;
   SUNNonlinearSolverContent_Auto content = NULL;
 
-  SUNRequireFormat(sunVectorSupportsScalar(y),
+  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
                    "Auto template has an incompatible scalar domain", NULL);
 
   NLS = SUNNonlinSolNewEmpty(sunctx);

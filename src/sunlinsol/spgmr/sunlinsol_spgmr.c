@@ -106,7 +106,7 @@ SUNLinearSolver SUNLinSol_SPGMR(N_Vector y, int pretype, int maxl,
                                 SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(y),
+  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
                    "SPGMR template requires a compatible scalar domain", NULL);
   SUNLinearSolver S;
   SUNLinearSolverContent_SPGMR content;

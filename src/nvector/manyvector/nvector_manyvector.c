@@ -37,6 +37,7 @@
 #include <sundials/sundials_core.h>
 
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 /* Macro to handle separate MPI-aware/unaware installations */
 #ifdef MANYVECTOR_BUILD_WITH_MPI
@@ -141,6 +142,17 @@ static sunrealtype MVAPPEND(nvMin)(N_Vector x);
 #define MANYVECTOR_OWN_DATA(v)    (MANYVECTOR_CONTENT(v)->own_data)
 #define MANYVECTOR_INDEX_MAX \
   (sizeof(sunindextype) == sizeof(int32_t) ? INT32_MAX : INT64_MAX)
+
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+static sunbooleantype MVAPPEND(nvHasComplexData)(N_Vector v)
+{
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(v); i++)
+  {
+    if (!sunVectorSupportsScalar(MANYVECTOR_SUBVEC(v, i))) { return SUNTRUE; }
+  }
+  return SUNFALSE;
+}
+#endif
 
 /* -----------------------------------------------------------------
    Prototypes of utility routines
@@ -276,6 +288,9 @@ N_Vector N_VMake_MPIManyVector(MPI_Comm comm, sunindextype num_subvectors,
   v->ops->nvgetlength          = nvGetLength_MPIManyVector;
   v->ops->nvgetlocallength     = nvGetLocalLength_MPIManyVector;
   v->ops->nvgetprecision       = nvGetPrecision_MPIManyVector;
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  v->ops->nvhascomplexdata     = nvHasComplexData_MPIManyVector;
+#endif
   v->ops->nvclonewithprecision = nvCloneWithPrecision_MPIManyVector;
   v->ops->nvconvert            = nvConvert_MPIManyVector;
 
@@ -454,6 +469,9 @@ N_Vector N_VNew_ManyVector(sunindextype num_subvectors, N_Vector* vec_array,
   v->ops->nvgetlength          = nvGetLength_ManyVector;
   v->ops->nvgetlocallength     = nvGetLocalLength_ManyVector;
   v->ops->nvgetprecision       = nvGetPrecision_ManyVector;
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  v->ops->nvhascomplexdata     = nvHasComplexData_ManyVector;
+#endif
   v->ops->nvclonewithprecision = nvCloneWithPrecision_ManyVector;
   v->ops->nvconvert            = nvConvert_ManyVector;
 
@@ -777,43 +795,47 @@ static sunindextype MVAPPEND(nvGetLocalLength)(N_Vector v)
   return total;
 }
 
-static SUNErrCode MVAPPEND(nvConvert)(N_Vector source, N_Vector destination)
+static SUNErrCode ManyVectorCheckWritable(N_Vector dest, N_Vector source)
 {
-  if (!source->ops->nvgetvectorid || !destination->ops->nvgetvectorid ||
-      N_VGetVectorID(source) != N_VGetVectorID(destination) ||
-      MANYVECTOR_NUM_SUBVECS(source) != MANYVECTOR_NUM_SUBVECS(destination))
+  const SUNPrecisionDescriptor* from =
+    SUNPrecision_GetDescriptor(source->sunctx, N_VGetPrecision(source));
+  const SUNPrecisionDescriptor* to =
+    SUNPrecision_GetDescriptor(dest->sunctx, N_VGetPrecision(dest));
+  if (!from || !to || (from->domain == SUN_PRECISION_DOMAIN_COMPLEX &&
+                      to->domain == SUN_PRECISION_DOMAIN_REAL))
   {
     return SUN_ERR_ARG_INCOMPATIBLE;
   }
+  return SUN_SUCCESS;
+}
 
+static SUNErrCode ManyVectorCheckConvert(N_Vector dest, N_Vector source)
+{
+  if (source == dest) { return SUN_SUCCESS; }
+  if (!source->ops->nvgetlocallength || !dest->ops->nvgetlocallength)
+  {
+    return SUN_ERR_NOT_IMPLEMENTED;
+  }
+  SUNErrCode err = ManyVectorCheckWritable(dest, source);
+  if (err != SUN_SUCCESS) { return err; }
+  if (dest->ops->nvconvert ||
+      (dest->ops->nvscale && dest->ops->nvscale == source->ops->nvscale &&
+       N_VGetPrecision(dest) == N_VGetPrecision(source)))
+  {
+    return SUN_SUCCESS;
+  }
+  return SUN_ERR_ARG_INCOMPATIBLE;
+}
+
+static SUNErrCode MVAPPEND(nvConvert)(N_Vector source, N_Vector destination)
+{
   /* Conversion is local: generic N_VConvert can reject the local shape on
      some ranks before dispatching here. Do not enter a parent collective. */
+  SUNErrCode err = MVCheckPair(destination, source, ManyVectorCheckConvert);
+  if (err != SUN_SUCCESS) { return err; }
   for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(source); i++)
   {
-    N_Vector src = MANYVECTOR_SUBVEC(source, i);
-    N_Vector dst = MANYVECTOR_SUBVEC(destination, i);
-    if (!src->ops->nvgetvectorid || !dst->ops->nvgetvectorid ||
-        N_VGetVectorID(src) != N_VGetVectorID(dst))
-    {
-      return SUN_ERR_ARG_INCOMPATIBLE;
-    }
-    if (!src->ops->nvgetlength || !dst->ops->nvgetlength ||
-        !src->ops->nvgetlocallength || !dst->ops->nvgetlocallength)
-    {
-      return SUN_ERR_NOT_IMPLEMENTED;
-    }
-    sunindextype local  = N_VGetLocalLength(src);
-    sunindextype global = N_VGetLength(src);
-    if (local < 0 || global < 0 || local != N_VGetLocalLength(dst) ||
-        global != N_VGetLength(dst))
-    {
-      return SUN_ERR_ARG_INCOMPATIBLE;
-    }
-  }
-  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(source); i++)
-  {
-    SUNErrCode err = N_VConvert(MANYVECTOR_SUBVEC(source, i),
-                                MANYVECTOR_SUBVEC(destination, i));
+    err = N_VConvert(MANYVECTOR_SUBVEC(source, i), MANYVECTOR_SUBVEC(destination, i));
     if (err != SUN_SUCCESS) { return err; }
   }
   return SUN_SUCCESS;
@@ -1038,39 +1060,9 @@ sunrealtype nvDotProdReal_MPIManyVector(N_Vector x, N_Vector y)
 /* Computes the local scalar dot product of two ManyVectors by accumulating
    the corresponding local dot products of their subvectors. */
 static SUNErrCode MVAPPEND(VdotProdLocal)(N_Vector x, N_Vector y,
-                                                 sunscalartype* result)
+                                                  sunscalartype* result)
 {
-  SUNFunctionBegin(x->sunctx);
-  sunindextype i;
-  sunscalartype sum = ZERO, contrib;
-
-  for (i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
-  {
-    N_Vector subx = MANYVECTOR_SUBVEC(x, i);
-    N_Vector suby = MANYVECTOR_SUBVEC(y, i);
-
-    if (suby->ops->nvdotprodlocal)
-    {
-      SUNErrCode err = N_VDotProdLocal(subx, suby, &contrib);
-      if (err != SUN_SUCCESS) { return err; }
-      sum += contrib;
-    }
-    else
-    {
-      /* A local dot must not enter a collective, so a distributed child
-         without a local dot cannot contribute. */
-      if (N_VGetCommunicator(subx) != SUN_COMM_NULL)
-      {
-        return SUN_ERR_NOT_IMPLEMENTED;
-      }
-      SUNErrCode err = N_VDotProd(subx, suby, &contrib);
-      if (err != SUN_SUCCESS) { return err; }
-      sum += contrib;
-    }
-  }
-
-  *result = sum;
-  return SUN_SUCCESS;
+  return ManyVectorDots(1, x, &y, result, SUNFALSE, SUNTRUE, SUNFALSE);
 }
 
 SUNErrCode MVAPPEND(nvDotProd)(N_Vector x, N_Vector y, sunscalartype* result)
@@ -1713,39 +1705,27 @@ SUNErrCode nvDotProdMultiAllReduce_MPIManyVector(int nvec_total, N_Vector x,
    Fused vector operations
    ----------------------------------------------------------------- */
 
-/* Performs the linear combination z = sum_j c[j]*X[j] by calling
-   N_VLinearCombination on all subvectors; this routine does not check that z
-   or the components of X are ManyVectors, if they have the same number of
-   subvectors, or if these subvectors are compatible.
-
-   NOTE: implementation of this routine is more challenging, due to the
-   array-of-arrays of N_Vectors that comprise X.  This routine will be
-   passed an array of ManyVectors, so to call the subvector-specific routines
-   we must unravel the subvectors while retaining an array of outer vectors. */
 SUNErrCode MVAPPEND(nvLinearCombination)(int nvec, sunscalartype* c,
                                          N_Vector* X, N_Vector z)
 {
-  SUNFunctionBegin(z->sunctx);
-  sunindextype i, j;
-  N_Vector* Xsub;
-  SUNErrCode err = SUN_SUCCESS;
-
-  /* create array of nvec N_Vector pointers for reuse within loop */
-  Xsub = (N_Vector*)malloc(nvec * sizeof(N_Vector));
-  if (!Xsub) { return SUN_ERR_MALLOC_FAIL; }
-
-  /* perform operation by calling N_VLinearCombination for each subvector */
-  for (i = 0; i < MANYVECTOR_NUM_SUBVECS(z); i++)
+  if (nvec <= 0) { return SUN_ERR_ARG_OUTOFRANGE; }
+  if (!c || !X) { return SUN_ERR_ARG_CORRUPT; }
+  SUNErrCode err = MVComplexCheckCount(nvec, sizeof(N_Vector));
+  if (err != SUN_SUCCESS) { return err; }
+  for (int j = 0; j < nvec; j++)
   {
-    /* for each subvector, create the array of subvectors of X */
-    for (j = 0; j < nvec; j++) { Xsub[j] = MANYVECTOR_SUBVEC(X[j], i); }
+    err = MVCheckPair(z, X[j], ManyVectorCheckWritable);
+    if (err != SUN_SUCCESS) { return err; }
+  }
 
-    /* now call N_VLinearCombination for this array of subvectors */
+  N_Vector* Xsub = malloc((size_t)nvec * sizeof(*Xsub));
+  if (!Xsub) { return SUN_ERR_MALLOC_FAIL; }
+  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(z); i++)
+  {
+    MVComplexProject(nvec, X, i, Xsub);
     err = N_VLinearCombination(nvec, c, Xsub, MANYVECTOR_SUBVEC(z, i));
     if (err != SUN_SUCCESS) { break; }
   }
-
-  /* clean up and return */
   free(Xsub);
   return err;
 }

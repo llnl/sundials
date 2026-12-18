@@ -58,9 +58,10 @@ static SUNErrCode MVComplexGetChildren(N_Vector v, N_Vector_ID id,
   return shape->count && !shape->children ? SUN_ERR_ARG_CORRUPT : SUN_SUCCESS;
 }
 
-/* Check the entire local tree before forwarding anything. Formats and
-   coefficient projection are the responsibility of the child operations. */
-static SUNErrCode MVComplexCheckShape(N_Vector ref, N_Vector v)
+/* Check the local tree before forwarding, with an optional format check at
+   each leaf. */
+static SUNErrCode MVCheckPair(N_Vector ref, N_Vector v,
+                              SUNErrCode (*check_leaf)(N_Vector, N_Vector))
 {
   if (!ref || !v || !ref->ops || !v->ops || !ref->sunctx || !v->sunctx)
   {
@@ -93,7 +94,7 @@ static SUNErrCode MVComplexCheckShape(N_Vector ref, N_Vector v)
   {
     for (sunindextype i = 0; i < a.count; i++)
     {
-      err = MVComplexCheckShape(a.children[i], b.children[i]);
+      err = MVCheckPair(a.children[i], b.children[i], check_leaf);
       if (err != SUN_SUCCESS) { return err; }
     }
     return SUN_SUCCESS;
@@ -110,7 +111,13 @@ static SUNErrCode MVComplexCheckShape(N_Vector ref, N_Vector v)
   sunindextype local = ref->ops->nvgetlocallength ? N_VGetLocalLength(ref)
                                                   : global;
   sunindextype other = v->ops->nvgetlocallength ? N_VGetLocalLength(v) : global;
-  return local < 0 || local != other ? SUN_ERR_ARG_INCOMPATIBLE : SUN_SUCCESS;
+  if (local < 0 || local != other) { return SUN_ERR_ARG_INCOMPATIBLE; }
+  return check_leaf ? check_leaf(ref, v) : SUN_SUCCESS;
+}
+
+static SUNErrCode MVComplexCheckShape(N_Vector ref, N_Vector v)
+{
+  return MVCheckPair(ref, v, NULL);
 }
 
 static SUNErrCode MVComplexCheckArray(N_Vector ref, int nvec, N_Vector* X)
