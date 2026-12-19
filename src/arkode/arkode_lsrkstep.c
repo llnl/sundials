@@ -1116,11 +1116,10 @@ int lsrkStep_TakeStepRKL(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
   sunrealtype zR    = ark_mem->h * step_mem->lambdaR;
   sunrealtype zI    = ark_mem->h * step_mem->lambdaI;
   sunrealtype zRabs = SUNRabs(zR);
-  int ss =
-    zR < ZERO
-      ? (int)SUNRceil(
-          (SUNRsqrt(SUN_RCONST(9.0) + SUN_RCONST(8.0) * zRabs) - ONE) / TWO)
-      : 2;
+  int ss            = zR < ZERO
+                        ? (int)SUNRceil(
+                 (SUNRsqrt(SUN_RCONST(9.0) + SUN_RCONST(8.0) * zRabs) - ONE) / TWO)
+                        : 2;
 
   ss = SUNMAX(ss, 2);
 

@@ -504,7 +504,7 @@ SUNErrCode SUNDomEigEstimator_Estimate_Arnoldi(SUNDomEigEstimator DEE,
     {
       *lambdaR = ZERO;
       *lambdaI = ZERO;
-      
+
       Arnoldi_CONTENT(DEE)->lambdaR = *lambdaR;
       Arnoldi_CONTENT(DEE)->lambdaI = *lambdaI;
       return SUN_SUCCESS;
@@ -543,11 +543,12 @@ SUNErrCode SUNDomEigEstimator_Estimate_Arnoldi(SUNDomEigEstimator DEE,
     if (i == 0)
     {
       normAv = N_VDotProd(V[i + 1], V[i + 1]);
+      SUNCheckLastErr();
       if (normAv < SUN_SMALL_REAL)
       {
         *lambdaR = ZERO;
         *lambdaI = ZERO;
-        
+
         Arnoldi_CONTENT(DEE)->lambdaR = *lambdaR;
         Arnoldi_CONTENT(DEE)->lambdaI = *lambdaI;
         return SUN_SUCCESS;

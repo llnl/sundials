@@ -494,7 +494,7 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
     {
       *lambdaR = ZERO;
       *lambdaI = ZERO;
-      
+
       PI_CONTENT(DEE)->lambdaR = *lambdaR;
       PI_CONTENT(DEE)->lambdaI = *lambdaI;
       return SUN_SUCCESS;
@@ -533,7 +533,7 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
     {
       *lambdaR = ZERO;
       *lambdaI = ZERO;
-      
+
       PI_CONTENT(DEE)->lambdaR = *lambdaR;
       PI_CONTENT(DEE)->lambdaI = *lambdaI;
       return SUN_SUCCESS;
