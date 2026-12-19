@@ -59,6 +59,9 @@ add_test(NAME test_sundials_precision_header
 
 add_executable(test_sundials_precision_api test_sundials_precision_api.c
                                            test_sundials_precision_api.cpp)
+target_include_directories(test_sundials_precision_api
+                           PRIVATE ${PROJECT_SOURCE_DIR}/src/sundials)
+
 target_link_libraries(
   test_sundials_precision_api PRIVATE sundials_core sundials_nvecserial
                                       sundials_sunmatrixdense)

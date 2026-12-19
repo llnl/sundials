@@ -180,6 +180,7 @@ N_Vector N_VNewEmpty(SUNContext sunctx)
   ops->nvconstvectorarraycomplex             = NULL;
   ops->nvscaleaddmultivectorarraycomplex     = NULL;
   ops->nvlinearcombinationvectorarraycomplex = NULL;
+  ops->nvhascomplexdata                     = NULL;
 
   /* attach ops */
   v->ops = ops;
@@ -333,6 +334,7 @@ SUNErrCode N_VCopyOps(N_Vector w, N_Vector v)
     w->ops->nvscaleaddmultivectorarraycomplex;
   v->ops->nvlinearcombinationvectorarraycomplex =
     w->ops->nvlinearcombinationvectorarraycomplex;
+  v->ops->nvhascomplexdata = w->ops->nvhascomplexdata;
 
   return SUN_SUCCESS;
 }

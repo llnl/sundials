@@ -238,6 +238,10 @@ struct N_Vector_Ops_
                                                   N_Vector**);
   SUNErrCode (*nvlinearcombinationvectorarraycomplex)(int, int, suncomplextype*,
                                                       N_Vector**, N_Vector*);
+
+  /* Optional local domain query for composite or format-aware vectors.
+     This callback must not enter a collective. */
+  sunbooleantype (*nvhascomplexdata)(N_Vector);
 };
 
 /* A vector is a structure with an implementation-dependent

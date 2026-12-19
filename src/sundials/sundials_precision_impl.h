@@ -22,20 +22,15 @@ static inline sunbooleantype sunVectorSupportsScalar(N_Vector v)
 {
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
   if (!v) { return SUNTRUE; }
-
-  /* SensWrapper has no precision op and delegates to its wrapped vectors. */
-  if (v->ops->nvdestroy == N_VDestroy_SensWrapper)
-  {
-    for (int i = 0; i < NV_NVECS_SW(v); i++)
-    {
-      if (!sunVectorSupportsScalar(NV_VEC_SW(v, i))) { return SUNFALSE; }
-    }
-  }
+  if (v->ops->nvhascomplexdata) { return !v->ops->nvhascomplexdata(v); }
 
   if (v->ops->nvgetprecision)
   {
     SUNPrecision precision = v->ops->nvgetprecision(v);
     if (precision == SUN_PRECISION_WORKING) { return SUNTRUE; }
+    /* Without nvhascomplexdata, a composite format cannot tell us whether
+       all of its children are real. */
+    if (precision == SUN_PRECISION_COMPOSITE) { return SUNFALSE; }
     const SUNPrecisionDescriptor* desc = SUNPrecision_GetDescriptor(v->sunctx,
                                                                     precision);
     if (desc && desc->domain == SUN_PRECISION_DOMAIN_COMPLEX)

@@ -281,6 +281,7 @@ module fsundials_core_mod
   type(C_FUNPTR), public :: nvconstvectorarraycomplex
   type(C_FUNPTR), public :: nvscaleaddmultivectorarraycomplex
   type(C_FUNPTR), public :: nvlinearcombinationvectorarraycomplex
+  type(C_FUNPTR), public :: nvhascomplexdata
  end type N_Vector_Ops
  ! struct struct N_Vector_
  type, bind(C), public :: N_Vector

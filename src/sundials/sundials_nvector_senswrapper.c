@@ -25,7 +25,14 @@
 #include <sundials/sundials_nvector.h>
 #include <sundials/sundials_nvector_senswrapper.h>
 
+#include "sundials_precision_impl.h"
+
 #define ZERO SUN_RCONST(0.0)
+
+static SUNComm nvGetCommunicator_SensWrapper(N_Vector v);
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+static sunbooleantype nvHasComplexData_SensWrapper(N_Vector v);
+#endif
 
 /*==============================================================================
   Constructors
@@ -50,9 +57,13 @@ N_Vector N_VNewEmpty_SensWrapper(int nvecs, SUNContext sunctx)
 
   /* Attach operations */
 
-  v->ops->nvclone      = N_VClone_SensWrapper;
-  v->ops->nvcloneempty = N_VCloneEmpty_SensWrapper;
-  v->ops->nvdestroy    = N_VDestroy_SensWrapper;
+  v->ops->nvclone           = N_VClone_SensWrapper;
+  v->ops->nvcloneempty      = N_VCloneEmpty_SensWrapper;
+  v->ops->nvdestroy         = N_VDestroy_SensWrapper;
+  v->ops->nvgetcommunicator = nvGetCommunicator_SensWrapper;
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  v->ops->nvhascomplexdata = nvHasComplexData_SensWrapper;
+#endif
 
   /* standard vector operations */
   v->ops->nvlinearsum      = N_VLinearSum_SensWrapper;
@@ -133,6 +144,34 @@ N_Vector N_VNew_SensWrapper(int count, N_Vector w)
   return (v);
 }
 
+/* Return the communicator of the first wrapped vector that has one. Sensitivity
+   wrappers clone one template, so their children share a communicator. */
+static SUNComm nvGetCommunicator_SensWrapper(N_Vector v)
+{
+  for (int i = 0; i < NV_NVECS_SW(v); i++)
+  {
+    N_Vector child = NV_VEC_SW(v, i);
+    if (child)
+    {
+      SUNComm comm = N_VGetCommunicator(child);
+      if (comm != SUN_COMM_NULL) { return comm; }
+    }
+  }
+  return SUN_COMM_NULL;
+}
+
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+/* This is a local query. It must not enter a collective. */
+static sunbooleantype nvHasComplexData_SensWrapper(N_Vector v)
+{
+  for (int i = 0; i < NV_NVECS_SW(v); i++)
+  {
+    if (!sunVectorSupportsScalar(NV_VEC_SW(v, i))) { return SUNTRUE; }
+  }
+  return SUNFALSE;
+}
+#endif
+
 /*==============================================================================
   Clone operations
   ============================================================================*/
@@ -173,6 +212,7 @@ N_Vector N_VCloneEmpty_SensWrapper(N_Vector w)
   ops->nvclone                 = w->ops->nvclone;
   ops->nvcloneempty            = w->ops->nvcloneempty;
   ops->nvdestroy               = w->ops->nvdestroy;
+  ops->nvgetcommunicator       = w->ops->nvgetcommunicator;
   ops->nvgetarraypointer       = w->ops->nvgetarraypointer;
   ops->nvgetdevicearraypointer = w->ops->nvgetdevicearraypointer;
   ops->nvsetarraypointer       = w->ops->nvsetarraypointer;
@@ -214,6 +254,10 @@ N_Vector N_VCloneEmpty_SensWrapper(N_Vector w)
   ops->nvscaleaddmultivectorarray     = w->ops->nvscaleaddmultivectorarray;
   ops->nvlinearcombinationvectorarray = w->ops->nvlinearcombinationvectorarray;
 
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  ops->nvhascomplexdata = w->ops->nvhascomplexdata;
+#endif
+
   /* Create content */
   content = NULL;
   content = (N_VectorContent_SensWrapper)malloc(sizeof *content);
@@ -239,9 +283,11 @@ N_Vector N_VCloneEmpty_SensWrapper(N_Vector w)
   /* initialize vector array to null */
   for (i = 0; i < NV_NVECS_SW(w); i++) { content->vecs[i] = NULL; }
 
-  /* Attach content and ops */
+  /* Attach content and ops. The clone shares the wrapper's context. Generic
+     functions read it, and malloc does not initialize it. */
   v->content = content;
   v->ops     = ops;
+  v->sunctx  = w->sunctx;
 
   return (v);
 }

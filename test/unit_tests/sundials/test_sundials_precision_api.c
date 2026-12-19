@@ -15,6 +15,8 @@
 
 #include <nvector/nvector_serial.h>
 #include <string.h>
+
+#include "sundials_precision_impl.h"
 #include <sundials/sundials_errors.h>
 #include <sundials/sundials_math.h>
 #include <sundials/sundials_nvector_senswrapper.h>
@@ -426,6 +428,17 @@ static int test_custom_matrix(SUNContext ctx)
   return 0;
 }
 
+/* Release a block filled with a pattern. The volatile writes keep the
+   compiler from removing the allocation and the pattern. */
+static int release_patterned_block(size_t size)
+{
+  volatile unsigned char* bytes = malloc(size);
+  CHECK(bytes);
+  for (size_t i = 0; i < size; i++) { bytes[i] = 0xAB; }
+  free((void*)bytes);
+  return 0;
+}
+
 /* A wrapper clone copies only the operations the wrapper defines. Every other
    slot, including the optional precision slots, must be NULL and not heap
    garbage that a solver guard could call. */
@@ -436,21 +449,31 @@ static int test_senswrapper_clone(SUNContext ctx)
   N_Vector w = N_VNew_SensWrapper(2, y);
   CHECK(w);
 
-  /* Fill freed memory of the table's size with a pattern, so an
-     uninitialized table is not zero by chance. */
-  for (int k = 0; k < 64; k++)
+  /* Release blocks of the sizes the clone allocates. malloc often hands
+     these blocks back, so any field the clone does not set holds the
+     pattern, not zero. */
+  for (int k = 0; k < 256; k++)
   {
-    void* p = malloc(sizeof(struct N_Vector_Ops_));
-    CHECK(p);
-    memset(p, 0xAB, sizeof(struct N_Vector_Ops_));
-    free(p);
+    CHECK(release_patterned_block(sizeof(struct N_Vector_Ops_)) == 0);
+    CHECK(release_patterned_block(sizeof(struct N_Vector_)) == 0);
   }
 
   N_Vector c = N_VCloneEmpty_SensWrapper(w);
   CHECK(c);
+
+  /* The clone shares the wrapper's context. */
+  CHECK(c->sunctx == w->sunctx);
+
+  /* A clone copies only the operations the wrapper defines. Every other
+     slot, including the optional precision slots, must be NULL. A solver
+     guard calls these slots when they are not NULL. */
   CHECK(!c->ops->nvgetprecision && !c->ops->nvclonewithprecision &&
         !c->ops->nvconvert && !c->ops->nvgetarraypointerraw &&
         !c->ops->nvsetarraypointerraw && !c->ops->nvlinearsumcomplex);
+  CHECK(c->ops->nvgetcommunicator == w->ops->nvgetcommunicator);
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  CHECK(c->ops->nvhascomplexdata == w->ops->nvhascomplexdata);
+#endif
   CHECK(N_VGetPrecision(c) == SUN_PRECISION_WORKING);
 
   N_VDestroy(c);
@@ -459,14 +482,82 @@ static int test_senswrapper_clone(SUNContext ctx)
   return 0;
 }
 
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+static sunbooleantype complex_data(N_Vector v)
+{
+  (void)v;
+  return SUNTRUE;
+}
+
+static sunbooleantype real_data(N_Vector v)
+{
+  (void)v;
+  return SUNFALSE;
+}
+
+static SUNComm child_communicator(N_Vector v)
+{
+  (void)v;
+#if SUNDIALS_MPI_ENABLED
+  return MPI_COMM_SELF;
+#else
+  return 42;
+#endif
+}
+
+/* The guard must use the optional domain query, not the destructor pointer.
+   A vector with the wrapper destructor but a different implementation must
+   not be read as wrapper content. */
+static int test_senswrapper_domain(SUNContext ctx)
+{
+  N_Vector fake = N_VNewEmpty(ctx);
+  CHECK(fake);
+  fake->ops->nvdestroy = N_VDestroy_SensWrapper;
+  fake->ops->nvgetprecision = NULL;
+  CHECK(sunVectorSupportsScalar(fake));
+  N_VFreeEmpty(fake);
+
+  N_Vector real_child = N_VNewEmpty(ctx);
+  N_Vector complex_child = N_VNewEmpty(ctx);
+  N_Vector comm_child = N_VNewEmpty(ctx);
+  CHECK(real_child && complex_child && comm_child);
+  real_child->ops->nvhascomplexdata = real_data;
+  complex_child->ops->nvhascomplexdata = complex_data;
+  comm_child->ops->nvgetcommunicator = child_communicator;
+
+  N_Vector w = N_VNewEmpty_SensWrapper(2, ctx);
+  CHECK(w);
+  NV_VEC_SW(w, 0) = real_child;
+  NV_VEC_SW(w, 1) = complex_child;
+  CHECK(w->ops->nvhascomplexdata && w->ops->nvhascomplexdata(w));
+  CHECK(!sunVectorSupportsScalar(w));
+
+  /* The wrapper finds a communicator even when an earlier child has none. */
+  NV_VEC_SW(w, 1) = comm_child;
+  CHECK(N_VGetCommunicator(w) == child_communicator(NULL));
+
+  NV_VEC_SW(w, 1) = real_child;
+  CHECK(!w->ops->nvhascomplexdata(w));
+  CHECK(sunVectorSupportsScalar(w));
+
+  N_VDestroy(w);
+  N_VFreeEmpty(real_child);
+  N_VFreeEmpty(complex_child);
+  N_VFreeEmpty(comm_child);
+  return 0;
+}
+#endif
+
 int main(void)
 {
   SUNContext ctx = NULL;
   CHECK(SUNContext_Create(SUN_COMM_NULL, &ctx) == SUN_SUCCESS);
   CHECK(SUNContext_ClearErrHandlers(ctx) == SUN_SUCCESS);
   int failed = test_legacy(ctx) || test_custom_vector(ctx) ||
-               test_custom_matrix(ctx) ||
-               test_senswrapper_clone(ctx);
+               test_custom_matrix(ctx) || test_senswrapper_clone(ctx);
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  failed = failed || test_senswrapper_domain(ctx);
+#endif
   CHECK(SUNContext_Free(&ctx) == SUN_SUCCESS);
   return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
