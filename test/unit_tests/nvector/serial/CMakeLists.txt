@@ -93,6 +93,27 @@ sundials_add_test(
   TEST_ARGS ${serial_format_test_args}
   NO_DIFF)
 
+# Verify that a C-only target can link the static library, whose implementation
+# is C++. The same consumer is also tested against an installed package below.
+if(BUILD_STATIC_LIBS)
+  sundials_add_executable(test_nvector_serial_static
+                          test_nvector_serial_static.c)
+  target_link_libraries(test_nvector_serial_static
+                        PRIVATE sundials_nvecserial_static)
+  sundials_add_test(test_nvector_serial_static test_nvector_serial_static
+                    NO_DIFF LABELS static)
+
+  if(NOT WIN32 AND NOT CMAKE_CROSSCOMPILING)
+    configure_file(test_install_consumer.cmake.in test_install_consumer.cmake
+                   @ONLY)
+    add_test(NAME test_nvector_serial_install_c
+             COMMAND ${CMAKE_COMMAND} "-DTEST_CONFIG=$<CONFIG>" -P
+                     "${CMAKE_CURRENT_BINARY_DIR}/test_install_consumer.cmake")
+    set_tests_properties(test_nvector_serial_install_c
+                         PROPERTIES LABELS "static;install" TIMEOUT 300)
+  endif()
+endif()
+
 # Add the build and install targets for each example
 foreach(example_tuple ${nvector_serial_fortran_examples})
 

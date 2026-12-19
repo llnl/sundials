@@ -369,6 +369,24 @@ SUNErrCode serialReplaceWorking(void* data, N_Vector v)
   return SUN_SUCCESS;
 }
 
+SUNErrCode serialReplaceRaw(void* data, N_Vector v)
+{
+  SUNErrCode err = SUN_SUCCESS;
+  if (!v || !v->ops || !v->ops->nvgetvectorid || !v->content)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VGetVectorID(v) != SUNDIALS_NVEC_SERIAL)
+  {
+    err = SUN_ERR_ARG_WRONGTYPE;
+  }
+  else if (!data && getLength(v) > 0) { err = SUN_ERR_ARG_CORRUPT; }
+  if (err != SUN_SUCCESS) { return serial::Reject(v, __func__, nullptr, err); }
+
+  replaceData(NV_CONTENT_S(v), data);
+  return SUN_SUCCESS;
+}
+
 /* Deprecated concrete lifecycle and utility exports. */
 
 SUNErrCode N_VBufPack_Serial(N_Vector v, void* buf)

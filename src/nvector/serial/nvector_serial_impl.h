@@ -137,6 +137,7 @@ extern "C" {
 
 SUNDIALS_NO_EXPORT void serialInstallOps(N_Vector v);
 SUNDIALS_NO_EXPORT SUNErrCode serialReplaceWorking(void* data, N_Vector v);
+SUNDIALS_NO_EXPORT SUNErrCode serialReplaceRaw(void* data, N_Vector v);
 SUNDIALS_NO_EXPORT void* serialGetWorking(N_Vector v);
 SUNDIALS_NO_EXPORT void serialSetWorking(void* data, N_Vector v);
 

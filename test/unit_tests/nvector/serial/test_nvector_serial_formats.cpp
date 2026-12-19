@@ -201,6 +201,44 @@ bool test_mixed_widths(SUNContext ctx)
   return test_mixed_batch(ctx, SUNTRUE) && test_mixed_batch(ctx, SUNFALSE);
 }
 
+bool test_scalar_carrying_width(SUNContext ctx)
+{
+  if constexpr (std::numeric_limits<sunrealtype>::digits <=
+                std::numeric_limits<float>::digits)
+  {
+    return true;
+  }
+
+  // Rounding the coefficient to single before multiplying differs from
+  // evaluating the product in working precision. Scalar-carrying operations
+  // use the operands' scalar minima rather than the working real type.
+  constexpr float input             = 0x1.ef7c8ep-1f;
+  constexpr sunrealtype coefficient = 0x1.6c5f211p+0;
+  float data[] = {input}, out[] = {0};
+  auto x = borrow(ctx, SUN_PRECISION_SINGLE, data);
+  if (!x)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto z = borrow(ctx, SUN_PRECISION_SINGLE, out);
+  CHECK(z);
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  const sunscalartype c{coefficient, 0};
+#else
+  const sunscalartype c = coefficient;
+#endif
+  N_VScale(c, x.get(), z.get());
+
+  volatile float narrowed = static_cast<float>(coefficient);
+  const float expected    = narrowed * input;
+  const float wide = static_cast<float>(static_cast<double>(coefficient) * input);
+  CHECK(expected != wide);
+  CHECK(out[0] == expected);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+  return true;
+}
+
 bool test_working_reduction(SUNContext ctx)
 {
   if constexpr (std::numeric_limits<sunrealtype>::digits <=
@@ -223,6 +261,59 @@ bool test_working_reduction(SUNContext ctx)
   sunrealtype dot  = 0;
   CHECK(N_VDotProdReal(x.get(), y.get(), &dot) == SUN_SUCCESS);
   CHECK(ref::within(static_cast<double>(dot), 1.0, bound));
+
+  // Complex reductions accumulate real and imaginary components in the
+  // working complex type, not in the single-precision storage type.
+  suncomplexfloat cterms[] = {{0x1p24f, 0x1p24f}, {1, 1}, {-0x1p24f, -0x1p24f}};
+  suncomplexfloat cones[]  = {{1, 0}, {1, 0}, {1, 0}};
+  auto cx                  = borrow(ctx, SUN_PRECISION_COMPLEX_SINGLE, cterms);
+  if (!cx)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto cy = borrow(ctx, SUN_PRECISION_COMPLEX_SINGLE, cones);
+  CHECK(cy);
+
+  suncomplextype cdot{};
+  CHECK(N_VDotProdComplex(cx.get(), cy.get(), &cdot) == SUN_SUCCESS);
+  CHECK(cdot == suncomplextype(1, -1));
+  cdot = {};
+  CHECK(N_VDotProdLocalComplex(cx.get(), cy.get(), &cdot) == SUN_SUCCESS);
+  CHECK(cdot == suncomplextype(1, -1));
+
+  // Multi-dot conjugates the entries of Y rather than x.
+  N_Vector Y[] = {cy.get(), cy.get()};
+  suncomplextype mdots[2]{};
+  CHECK(N_VDotProdMultiComplex(2, cx.get(), Y, mdots) == SUN_SUCCESS);
+  CHECK(mdots[0] == suncomplextype(1, 1) && mdots[1] == suncomplextype(1, 1));
+  mdots[0] = mdots[1] = {};
+  CHECK(N_VDotProdMultiLocalComplex(2, cx.get(), Y, mdots) == SUN_SUCCESS);
+  CHECK(mdots[0] == suncomplextype(1, 1) && mdots[1] == suncomplextype(1, 1));
+  return true;
+}
+
+bool test_complex_scale_projection(SUNContext ctx)
+{
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  float data[] = {2, -4}, out[] = {0, 0};
+  auto x = borrow(ctx, SUN_PRECISION_SINGLE, data);
+  if (!x)
+  {
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    return true;
+  }
+  auto z = borrow(ctx, SUN_PRECISION_SINGLE, out);
+  CHECK(z);
+
+  // The regular scalar API carries sunscalartype. Real storage applies the
+  // real component rather than rejecting the coefficient.
+  N_VScale(sunscalartype{2, 1}, x.get(), z.get());
+  CHECK(out[0] == 4 && out[1] == -8);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+#else
+  (void)ctx;
+#endif
   return true;
 }
 
@@ -464,6 +555,10 @@ bool test_format(SUNContext ctx, SUNPrecision precision, const char* name,
   CHECK(N_VSetArrayPointerRaw(replacement.data(), empty.get()) == SUN_SUCCESS);
   CHECK(N_VGetArrayPointerRaw(empty.get()) == replacement.data());
   CHECK(!N_VGetOwnData_Serial(empty.get()));
+  CHECK(N_VReplaceArrayPointerRaw_Serial(data.data(), borrowed.get()) ==
+        SUN_SUCCESS);
+  CHECK(N_VGetArrayPointerRaw(borrowed.get()) == data.data());
+  CHECK(!N_VGetOwnData_Serial(borrowed.get()));
   if (precision != SUN_PRECISION_WORKING)
   {
     CHECK(!N_VGetArrayPointer(borrowed.get()));
@@ -582,7 +677,8 @@ int main(int argc, char* argv[])
     test_format(ctx, SUN_PRECISION_COMPLEX_DOUBLE, "COMPLEX_DOUBLE",
                 required("COMPLEX_DOUBLE", SUN_PRECISION_COMPLEX_DOUBLE),
                 std::array{suncomplexdouble{3, 4}, suncomplexdouble{-2, 0}}) &&
-    test_mixed_widths(ctx) && test_working_reduction(ctx) &&
+    test_mixed_widths(ctx) && test_scalar_carrying_width(ctx) &&
+    test_working_reduction(ctx) && test_complex_scale_projection(ctx) &&
     test_mixed_domains(ctx);
   return SUNContext_Free(&ctx) == SUN_SUCCESS && passed ? EXIT_SUCCESS
                                                         : EXIT_FAILURE;

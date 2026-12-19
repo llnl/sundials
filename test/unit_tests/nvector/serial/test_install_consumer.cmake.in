@@ -1,0 +1,85 @@
+# ---------------------------------------------------------------
+# SUNDIALS Copyright Start
+# Copyright (c) 2025-2026, Lawrence Livermore National Security,
+# University of Maryland Baltimore County, and the SUNDIALS contributors.
+# All rights reserved.
+#
+# See the top-level LICENSE and NOTICE files for details.
+#
+# SPDX-License-Identifier: BSD-3-Clause
+# SUNDIALS Copyright End
+# ---------------------------------------------------------------
+# Install the build tree and verify that a C-only project can link the
+# installed static Serial target.
+# ---------------------------------------------------------------
+
+if(NOT TEST_CONFIG)
+  set(TEST_CONFIG Release)
+endif()
+
+set(_root "@CMAKE_CURRENT_BINARY_DIR@/install-c-consumer")
+set(_destdir "${_root}/destdir")
+set(_prefix "${_root}/prefix")
+set(_install_prefix "${_destdir}${_prefix}")
+set(_build "${_root}/build")
+
+file(REMOVE_RECURSE "${_root}")
+file(MAKE_DIRECTORY "${_root}")
+
+function(run_or_fail)
+  execute_process(
+    COMMAND ${ARGN}
+    RESULT_VARIABLE _result
+    OUTPUT_VARIABLE _output
+    ERROR_VARIABLE _error)
+  if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "Command failed: ${ARGN}\n${_output}\n${_error}")
+  endif()
+endfunction()
+
+# Keep absolute example install paths inside the temporary tree as well.
+run_or_fail(
+  "@CMAKE_COMMAND@"
+  -E
+  env
+  "DESTDIR=${_destdir}"
+  "@CMAKE_COMMAND@"
+  --install
+  "@CMAKE_BINARY_DIR@"
+  --prefix
+  "${_prefix}"
+  --config
+  "${TEST_CONFIG}")
+
+set(_generator_args -G "@CMAKE_GENERATOR@")
+if(NOT "@CMAKE_GENERATOR_PLATFORM@" STREQUAL "")
+  list(APPEND _generator_args -A "@CMAKE_GENERATOR_PLATFORM@")
+endif()
+if(NOT "@CMAKE_GENERATOR_TOOLSET@" STREQUAL "")
+  list(APPEND _generator_args -T "@CMAKE_GENERATOR_TOOLSET@")
+endif()
+
+set(_configure_args
+    "-DCMAKE_BUILD_TYPE=${TEST_CONFIG}" "-DCMAKE_C_COMPILER=@CMAKE_C_COMPILER@"
+    "-DCMAKE_PREFIX_PATH=${_install_prefix}")
+if(NOT "@CMAKE_MAKE_PROGRAM@" STREQUAL "")
+  list(APPEND _configure_args "-DCMAKE_MAKE_PROGRAM=@CMAKE_MAKE_PROGRAM@")
+endif()
+
+run_or_fail(
+  "@CMAKE_COMMAND@"
+  ${_generator_args}
+  -S
+  "@CMAKE_CURRENT_SOURCE_DIR@/install_consumer"
+  -B
+  "${_build}"
+  ${_configure_args})
+run_or_fail("@CMAKE_COMMAND@" --build "${_build}" --config "${TEST_CONFIG}")
+
+set(_consumer "${_build}/sundials_serial_c_consumer@CMAKE_EXECUTABLE_SUFFIX@")
+if(NOT EXISTS "${_consumer}")
+  set(_consumer
+      "${_build}/${TEST_CONFIG}/sundials_serial_c_consumer@CMAKE_EXECUTABLE_SUFFIX@"
+  )
+endif()
+run_or_fail("${_consumer}")

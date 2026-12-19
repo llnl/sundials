@@ -68,6 +68,21 @@ inline constexpr SUNPrecision WorkingReal = SUN_PRECISION_DOUBLE;
 inline constexpr SUNPrecision WorkingReal = SUN_PRECISION_EXTENDED;
 #endif
 
+inline constexpr SUNPrecision WorkingComplex =
+  sp::join(WorkingReal, SUN_PRECISION_COMPLEX_SINGLE);
+
+enum class Reduction
+{
+  None,
+  Real,
+  Complex
+};
+
+template<class T>
+inline constexpr bool is_complex_scalar_v =
+  std::is_same_v<std::remove_cv_t<T>, suncomplextype> ||
+  std::is_same_v<std::remove_cv_t<T>, SUNComplexCoefficient>;
+
 // The carrier and both language views of complex pointer data have the
 // interleaved component representation. Use the traits' byte access at the ABI.
 using ComplexABI =
@@ -116,6 +131,7 @@ struct Operands
   SUNPrecision uniform        = SUN_PRECISION_NONE;
   SUNPrecision compute        = SUN_PRECISION_NONE;
   SUNPrecision scalar_compute = SUN_PRECISION_NONE;
+  Reduction reduction         = Reduction::None;
   bool carries_scalar         = false;
   bool scalar_pointers_valid  = true;
   bool vector_pointers_valid  = true;
@@ -192,7 +208,16 @@ struct Operands
 
   SUNPrecision Compute() const
   {
-    return carries_scalar ? sp::join(scalar_compute, WorkingReal) : compute;
+    // Reductions accumulate in working precision: real quantities in the
+    // working real type and complex dot products in the working scalar type.
+    // Scalar-carrying ops instead use the operand scalar minima, which keep
+    // half coefficients and arithmetic in at least single precision.
+    switch (reduction)
+    {
+    case Reduction::Real: return sp::join(compute, WorkingReal);
+    case Reduction::Complex: return sp::join(compute, WorkingComplex);
+    default: return carries_scalar ? scalar_compute : compute;
+    }
   }
 };
 
@@ -287,7 +312,7 @@ struct MixedStorage
   }
 };
 
-template<class R, class F>
+template<class R, Reduction Red = Reduction::None, class F>
 R RunFormat(const Operands& operands, F&& op);
 
 enum class ElementwiseResult
@@ -303,7 +328,9 @@ struct SameFormatKernels : Base
 {
   using T    = typename Base::Value;
   using Part = decltype(std::real(T{}));
-  using Base::complex;
+  // Arithmetic follows the compute type, which may be complex for a real
+  // reduction's complex result even when the storage is real.
+  static constexpr bool complex = sp::detail::is_complex<T>::value;
   using Base::Load;
   using Base::Store;
 
@@ -331,6 +358,7 @@ struct SameFormatKernels : Base
                                       int n, bool& projected)
   {
     if (!a) { return SUN_ERR_ARG_CORRUPT; }
+    (void)op;
     if constexpr (std::is_same_v<C, SUNComplexCoefficient> ||
                   std::is_same_v<C, suncomplextype>)
     {
@@ -339,17 +367,9 @@ struct SameFormatKernels : Base
       {
         if (CoefficientParts(a[i]).imag() != 0)
         {
-          // Only the explicit complex API opts in to coefficient projection.
-          if constexpr (std::is_same_v<C, suncomplextype>)
-          {
-            projected = true;
-            break;
-          }
-          else
-          {
-            return Reject(v, op,
-                          "Real Serial storage requires real coefficients");
-          }
+          // All-real operations apply only the real coefficient component.
+          projected = true;
+          break;
         }
       }
     }
@@ -370,14 +390,15 @@ struct SameFormatKernels : Base
     return true;
   }
 
-  template<class R, class F, class... Args>
+  template<class R, Reduction Red = Reduction::None, class F, class... Args>
   static R ForResult(F op, Args... args)
   {
     if constexpr (Base::mixed)
     {
       Operands operands;
+      operands.reduction = Red;
       operands.CheckAll(args...);
-      return RunFormat<R>(operands, op);
+      return RunFormat<R, Red>(operands, op);
     }
     else { return op(SameFormatKernels{}); }
   }
@@ -823,13 +844,16 @@ struct SameFormatKernels : Base
         }
       }
     }
+    constexpr auto reduction =
+      std::is_same_v<R, sunrealtype> ? Reduction::Real : Reduction::Complex;
     for (int j = 0; j < n; ++j)
     {
       // Multi-dot conjugates Y, as does the generic multi-dot fallback.
-      const auto err = ForResult<SUNErrCode>([&](auto k)
-      {
-        return k.nvDotProd_Serial(y[j], x, result + j);
-      }, y[j], x, result);
+      const auto err =
+        ForResult<SUNErrCode,
+                  reduction>([&](auto k)
+                             { return k.nvDotProd_Serial(y[j], x, result + j); },
+                             y[j], x, result);
       if (err != SUN_SUCCESS) { return err; }
     }
     return SUN_SUCCESS;
@@ -903,8 +927,9 @@ struct SameFormatKernels : Base
     for (int j = 0; j < n; ++j)
     {
       const auto norm = [&](auto k) { return k.nvWrmsNormMask_Serial(x[j], w[j], id); };
-      result[j] = id ? ForResult<sunrealtype>(norm, x[j], w[j], id, result)
-                     : ForResult<sunrealtype>(norm, x[j], w[j], result);
+      result[j] =
+        id ? ForResult<sunrealtype, Reduction::Real>(norm, x[j], w[j], id, result)
+           : ForResult<sunrealtype, Reduction::Real>(norm, x[j], w[j], result);
     }
     return SUN_SUCCESS;
   }
@@ -993,7 +1018,7 @@ using ComputeFormats = sp::format_list<
 #endif
   >;
 
-template<class R, class F>
+template<class R, Reduction Red, class F>
 R RunFormat(const Operands& operands, F&& op)
 {
   std::conditional_t<std::is_void_v<R>, bool, R> result{};
@@ -1007,16 +1032,35 @@ R RunFormat(const Operands& operands, F&& op)
     sp::dispatch_known<Formats>(operands.uniform, [&](auto id)
     {
       constexpr auto free = sp::compute_for<sp::op_kind::scalar_free, id.value>;
-      constexpr auto scalar = sp::join(WorkingReal,
-        sp::compute_for<sp::op_kind::scalar_carrying, id.value>);
-      using Free = Storage<id.value, sp::compute_type<free>>;
-      using Scalar = Storage<id.value, sp::compute_type<scalar>>;
-      if constexpr (free != scalar)
+      constexpr auto scalar =
+        sp::compute_for<sp::op_kind::scalar_carrying, id.value>;
+      if constexpr (Red == Reduction::Real)
       {
-        if (operands.carries_scalar) { invoke(SameFormatKernels<Scalar>{}); }
-        else { invoke(SameFormatKernels<Free>{}); }
+        constexpr auto reduction = sp::join(free, WorkingReal);
+        invoke(
+          SameFormatKernels<Storage<id.value, sp::compute_type<reduction>>>{});
       }
-      else { invoke(SameFormatKernels<Free>{}); }
+      else if constexpr (Red == Reduction::Complex)
+      {
+        constexpr auto reduction = sp::join(free, WorkingComplex);
+        invoke(
+          SameFormatKernels<Storage<id.value, sp::compute_type<reduction>>>{});
+      }
+      else if constexpr (free != scalar)
+      {
+        if (operands.carries_scalar)
+        {
+          invoke(SameFormatKernels<Storage<id.value, sp::compute_type<scalar>>>{});
+        }
+        else
+        {
+          invoke(SameFormatKernels<Storage<id.value, sp::compute_type<free>>>{});
+        }
+      }
+      else
+      {
+        invoke(SameFormatKernels<Storage<id.value, sp::compute_type<free>>>{});
+      }
       return SUN_SUCCESS;
     });
   }

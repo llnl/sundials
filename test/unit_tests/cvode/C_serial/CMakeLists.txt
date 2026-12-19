@@ -94,4 +94,18 @@ foreach(test_tuple ${unit_tests})
 
 endforeach()
 
+# Verify that a C-only consumer can link CVODE's static target. CVODE embeds the
+# C++ Serial objects, so this checks C++ runtime propagation through embedded
+# object libraries.
+if(BUILD_STATIC_LIBS
+   AND NOT WIN32
+   AND NOT CMAKE_CROSSCOMPILING)
+  configure_file(test_static_consumer.cmake.in test_static_consumer.cmake @ONLY)
+  add_test(NAME test_cvode_static_c_consumer
+           COMMAND ${CMAKE_COMMAND} "-DTEST_CONFIG=$<CONFIG>" -P
+                   "${CMAKE_CURRENT_BINARY_DIR}/test_static_consumer.cmake")
+  set_tests_properties(test_cvode_static_c_consumer PROPERTIES LABELS "static"
+                                                               TIMEOUT 300)
+endif()
+
 message(STATUS "Added CVODE C serial units tests")

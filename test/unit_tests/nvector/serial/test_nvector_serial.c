@@ -128,10 +128,26 @@ int main(int argc, char* argv[])
       fails += N_VGetArrayPointer(owned) != first;
       fails += N_VReplaceArrayPointer_Serial(second, owned) != SUN_SUCCESS;
       fails += N_VGetArrayPointer(owned) != second;
+      fails += N_VGetOwnData_Serial(owned);
       fails += N_VReplaceArrayPointer_Serial(first, borrowed) != SUN_SUCCESS;
       fails += N_VReplaceArrayPointer_Serial(second, borrowed) != SUN_SUCCESS;
       fails += N_VGetArrayPointer(borrowed) != second;
+      fails += N_VGetOwnData_Serial(borrowed);
       fails += N_VReplaceArrayPointer_Serial(NULL, empty) != SUN_SUCCESS;
+
+      /* The raw entry point accepts any storage format and preserves the
+       * same ownership rules. */
+      fails += N_VReplaceArrayPointerRaw_Serial(first, owned) != SUN_SUCCESS;
+      fails += N_VGetArrayPointerRaw(owned) != first;
+      fails += N_VGetOwnData_Serial(owned);
+      fails += N_VReplaceArrayPointerRaw_Serial(first, owned) != SUN_SUCCESS;
+      fails += N_VGetArrayPointerRaw(owned) != first;
+      fails += N_VGetOwnData_Serial(owned);
+      fails += N_VReplaceArrayPointerRaw_Serial(NULL, empty) != SUN_SUCCESS;
+      fails += N_VReplaceArrayPointerRaw_Serial(NULL, owned) !=
+               SUN_ERR_ARG_CORRUPT;
+      fails += N_VGetArrayPointerRaw(owned) != first;
+      (void)SUNContext_GetLastError(sunctx);
     }
     N_VDestroy(owned);
     N_VDestroy(borrowed);

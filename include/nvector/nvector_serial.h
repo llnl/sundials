@@ -106,12 +106,19 @@ N_Vector N_VNewWithPrecision_Serial(sunindextype length, SUNPrecision precision,
    vector, setting a different raw pointer releases any owned data and borrows
    the replacement. N_VBufSize reports storage size in bytes.
 
-   Coefficients and scalar dot-product results still use sunscalartype.
-   Non-real coefficients for real storage and complex scalar dot products in
-   a real build are rejected. N_VDotProdReal remains available in both builds. */
+   Coefficients and scalar dot-product results still use sunscalartype. Real
+   storage applies the real part of a complex coefficient; error-check builds
+   warn when a nonzero imaginary part is discarded. The regular scalar dot
+   product rejects complex storage in a real build; use N_VDotProdComplex
+   there. N_VDotProdReal remains available in both builds. */
 SUNDIALS_EXPORT
 N_Vector N_VMakeWithPrecision_Serial(sunindextype length, SUNPrecision precision,
                                      void* v_data, SUNContext sunctx);
+
+/* Format-independent replacement with the same ownership semantics as
+   N_VReplaceArrayPointer_Serial, for storage of any compiled format. */
+SUNDIALS_EXPORT
+SUNErrCode N_VReplaceArrayPointerRaw_Serial(void* v_data, N_Vector v);
 
 /* Report whether a Serial vector owns its data. */
 SUNDIALS_EXPORT

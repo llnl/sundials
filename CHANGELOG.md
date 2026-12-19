@@ -99,6 +99,20 @@ through `SUNDIALS_SERIAL_PRECISIONS`, subject to the working-precision limit.
 The default remains working-only. Tagged construction, cloning, conversion,
 and raw storage access are available through the precision APIs.
 
+Serial mixed-precision arithmetic now selects its compute width per operation.
+Scalar-carrying operations use the operand and output scalar minima, real
+reductions accumulate in working real precision, and complex dot products
+accumulate in working complex precision. Complex coefficients applied to real
+storage use their real component; error-check builds warn when a nonzero
+imaginary part is discarded. Added `N_VReplaceArrayPointerRaw_Serial` for
+format-independent replacement of Serial storage with the same ownership
+semantics as `N_VReplaceArrayPointer_Serial`.
+
+Static library targets now propagate the C++ runtime to C and Fortran
+consumers when their objects require it, including objects embedded from
+other SUNDIALS libraries. C and Fortran applications can link C++-implemented
+SUNDIALS static libraries without naming the C++ runtime themselves.
+
 Added 16 NVECTOR and two SUNMatrix complex operations in both REAL and
 COMPLEX builds, without changing the regular operations. By-value coefficients
 use `SUNComplexCoefficient`, the C-compatible carrier for C++ callers and an

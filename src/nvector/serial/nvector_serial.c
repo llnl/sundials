@@ -199,6 +199,11 @@ SUNErrCode N_VReplaceArrayPointer_Serial(sunscalartype* data, N_Vector v)
   return serialReplaceWorking(data, v);
 }
 
+SUNErrCode N_VReplaceArrayPointerRaw_Serial(void* data, N_Vector v)
+{
+  return serialReplaceRaw(data, v);
+}
+
 sunscalartype* N_VGetArrayPointer_Serial(N_Vector v) { return getWorking(v); }
 
 void N_VSetArrayPointer_Serial(sunscalartype* data, N_Vector v)

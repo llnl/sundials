@@ -1714,6 +1714,34 @@ namespace {
 SERIAL_KERNELS(SERIAL_CALL)
 #undef SERIAL_CALL
 
+template<class R, class F, class... Args>
+constexpr serial::Reduction ReductionFor()
+{
+  if constexpr (std::is_same_v<R, sunrealtype>)
+  {
+    // Every kernel returning sunrealtype is a real reduction.
+    return serial::Reduction::Real;
+  }
+  else if constexpr (std::is_same_v<F, nvDotProd_SerialCall> ||
+                     std::is_same_v<F, nvDotProdMulti_SerialCall>)
+  {
+    using ResultPointer =
+      std::tuple_element_t<sizeof...(Args) - 1, std::tuple<Args...>>;
+    using Result = std::remove_pointer_t<ResultPointer>;
+    if constexpr (serial::is_complex_scalar_v<Result>)
+    {
+      return serial::Reduction::Complex;
+    }
+    else { return serial::Reduction::Real; }
+  }
+  else if constexpr (std::is_same_v<F, nvWrmsNormVectorArray_SerialCall> ||
+                     std::is_same_v<F, nvWrmsNormMaskVectorArray_SerialCall>)
+  {
+    return serial::Reduction::Real;
+  }
+  else { return serial::Reduction::None; }
+}
+
 template<class R, bool NativeComplex = false, class F, class... Args>
 R DispatchSerial(bool fallback, const char* name, F op, Args... args)
 {
@@ -1773,9 +1801,10 @@ R DispatchSerial(bool fallback, const char* name, F op, Args... args)
       return op(WorkingKernels{}, args...);
     }
   }
-  operands.carries_scalar |= std::is_same_v<R, sunrealtype>;
+  constexpr auto reduction = ReductionFor<R, F, Args...>();
+  operands.reduction       = reduction;
   const auto run = [&](auto kernels) { return op(kernels, args...); };
-  return serial::RunFormat<R>(operands, run);
+  return serial::RunFormat<R, reduction>(operands, run);
 }
 
 template<class T>

@@ -160,6 +160,33 @@ macro(sundials_add_library target)
     # give the object library its own target name
     set(obj_target ${target}_obj${_lib_suffix})
 
+    # Static libraries containing C++ objects require a C++ runtime even when a
+    # consumer links them with a C compiler. Track this on object libraries so
+    # libraries that embed their objects inherit the requirement as well.
+    set(_requires_cxx_runtime FALSE)
+    foreach(_source IN LISTS sources sundials_add_library_UNPARSED_ARGUMENTS)
+      get_source_file_property(_source_language "${_source}" LANGUAGE)
+      if(_source_language MATCHES "^(CXX|CUDA|HIP)$"
+         OR (NOT _source_language
+             AND _source MATCHES "\\.(C|cc|cxx|cpp|c\\+\\+|cppm|ixx|cu|hip)$"))
+        set(_requires_cxx_runtime TRUE)
+      endif()
+    endforeach()
+    foreach(_object_library IN LISTS sundials_add_library_OBJECT_LIBRARIES)
+      if(TARGET "${_object_library}${_lib_suffix}")
+        set(_object_target "${_object_library}${_lib_suffix}")
+      else()
+        set(_object_target "${_object_library}")
+      endif()
+      if(TARGET "${_object_target}")
+        get_target_property(_object_requires_cxx_runtime "${_object_target}"
+                            SUNDIALS_REQUIRES_CXX_RUNTIME)
+        if(_object_requires_cxx_runtime)
+          set(_requires_cxx_runtime TRUE)
+        endif()
+      endif()
+    endforeach()
+
     # --------------------------------------------------------------------------
     # Create Object library
     # --------------------------------------------------------------------------
@@ -168,7 +195,9 @@ macro(sundials_add_library target)
     add_library(${obj_target} OBJECT ${sources}
                                      ${sundials_add_library_UNPARSED_ARGUMENTS})
 
-    set_target_properties(${obj_target} PROPERTIES FOLDER "obj")
+    set_target_properties(
+      ${obj_target} PROPERTIES FOLDER "obj" SUNDIALS_REQUIRES_CXX_RUNTIME
+                                            ${_requires_cxx_runtime})
 
     # add all object libraries to object library
     if(sundials_add_library_OBJECT_LIBRARIES)
@@ -323,6 +352,25 @@ macro(sundials_add_library target)
         if(SUNDIALS_ENABLE_ADIAK)
           target_link_libraries(${_actual_target_name} PUBLIC adiak::adiak
                                                               ${CMAKE_DL_LIBS})
+        endif()
+      endif()
+
+      # C and Fortran linkers do not implicitly add the C++ runtime. CMake can
+      # select the C++ linker for imported static libraries when CXX is enabled
+      # in the consumer, but not in a C-only or Fortran-only project, so provide
+      # the runtime directly.
+      if(${_libtype} MATCHES "STATIC" AND _requires_cxx_runtime)
+        target_link_libraries(
+          ${_actual_target_name}
+          INTERFACE
+            "$<$<LINK_LANGUAGE:C,Fortran>:${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}>"
+        )
+        if(CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
+          target_link_directories(
+            ${_actual_target_name}
+            INTERFACE
+            "$<$<LINK_LANGUAGE:C,Fortran>:${CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES}>"
+          )
         endif()
       endif()
 

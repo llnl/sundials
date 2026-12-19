@@ -41,9 +41,11 @@ obtain the pointer once and use zero-based C indexing to read or write
 ``v_data[i]``. This does not transfer ownership of the array.
 
 Use :c:func:`N_VGetOwnData_Serial` to query whether the vector owns its array.
-Use :c:func:`N_VReplaceArrayPointer_Serial` to replace the backing array.
-Unlike :c:func:`N_VSetArrayPointer`, it releases any previous owned storage
-when installing a different pointer and makes the vector borrow the new array.
+Use :c:func:`N_VReplaceArrayPointer_Serial` to replace the backing array of a
+working-format vector, or :c:func:`N_VReplaceArrayPointerRaw_Serial` for any
+compiled storage format. Unlike :c:func:`N_VSetArrayPointer`, these functions
+release any previous owned storage when installing a different pointer and
+make the vector borrow the new array.
 
 
 .. _NVectors.NVSerial.Functions:
@@ -114,6 +116,15 @@ user-callable routines:
    it and borrows *v_data*. The replacement must not point into an owned
    array that will be released. The caller must keep the borrowed array valid
    while the vector uses it and is responsible for releasing it.
+
+   Returns ``SUN_SUCCESS`` on success or a :c:type:`SUNErrCode` on failure.
+
+
+.. c:function:: SUNErrCode N_VReplaceArrayPointerRaw_Serial(void* v_data, N_Vector v)
+
+   Format-independent version of :c:func:`N_VReplaceArrayPointer_Serial`. The
+   replacement may have any compiled storage format and follows the same
+   ownership rules. ``NULL`` is allowed only for a zero-length vector.
 
    Returns ``SUN_SUCCESS`` on success or a :c:type:`SUNErrCode` on failure.
 
