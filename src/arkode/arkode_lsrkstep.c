@@ -668,10 +668,10 @@ int lsrkStep_TakeStepRKC(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
 
      Note beta(s) in Eq. 2.7 is positive (i.e., beta = -zR = h * lambdaR assuming
      that h * lambdaR < 0) and we have incorporated the minus sign on zR below. We
-     use the minimum number of stages (ss = 2) when zR > 0. */
+     use the minimum number of stages (ss = 2) when zR >= 0. */
   sunrealtype zR = ark_mem->h * step_mem->lambdaR;
   sunrealtype zI = ark_mem->h * step_mem->lambdaI;
-  int ss         = zR > ZERO ? 2 : (int)SUNRceil(SUNRsqrt(ONE - coefz * zR));
+  int ss         = zR < ZERO ? (int)SUNRceil(SUNRsqrt(ONE - coefz * zR)) : 2;
   ss             = SUNMAX(ss, 2);
 
   /* Check if number of stages exceeds maximum allowed.
@@ -1112,15 +1112,14 @@ int lsrkStep_TakeStepRKL(ARKodeMem ark_mem, sunrealtype* dsmPtr, int* nflagPtr)
      Using delta t_expl = 2 / lambda_max, note tau_max * lambda_max in Eq. 19 is
      positive (i.e., tau_max * lambda_max = -zR = h * lambdaR assuming that
      h * lambdaR < 0) and we have incorporated the minus sign on zR below. We
-     use the minimum number of stages (ss = 2) for zR > 0. */
+     use the minimum number of stages (ss = 2) for zR >= 0. */
   sunrealtype zR    = ark_mem->h * step_mem->lambdaR;
   sunrealtype zI    = ark_mem->h * step_mem->lambdaI;
   sunrealtype zRabs = SUNRabs(zR);
-  int ss =
-    zR > ZERO
-      ? 2
-      : (int)SUNRceil(
-          (SUNRsqrt(SUN_RCONST(9.0) + SUN_RCONST(8.0) * zRabs) - ONE) / TWO);
+  int ss            = zR < ZERO
+                        ? (int)SUNRceil(
+                 (SUNRsqrt(SUN_RCONST(9.0) + SUN_RCONST(8.0) * zRabs) - ONE) / TWO)
+                        : 2;
 
   ss = SUNMAX(ss, 2);
 

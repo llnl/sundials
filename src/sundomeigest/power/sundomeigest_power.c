@@ -490,6 +490,16 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
     normAv = N_VDotProd(Av, Av);
     SUNCheckLastErr();
 
+    if (normAv < SUN_SMALL_REAL)
+    {
+      *lambdaR = ZERO;
+      *lambdaI = ZERO;
+
+      PI_CONTENT(DEE)->lambdaR = *lambdaR;
+      PI_CONTENT(DEE)->lambdaI = *lambdaI;
+      return SUN_SUCCESS;
+    }
+
     normAv = SUNRsqrt(normAv);
     N_VScale(ONE / normAv, Av, V);
     SUNCheckLastErr();
@@ -518,6 +528,16 @@ SUNErrCode SUNDomEigEstimator_Estimate_Power(SUNDomEigEstimator DEE,
 
     normAv = N_VDotProd(Av, Av);
     SUNCheckLastErr();
+
+    if (normAv < SUN_SMALL_REAL)
+    {
+      *lambdaR = ZERO;
+      *lambdaI = ZERO;
+
+      PI_CONTENT(DEE)->lambdaR = *lambdaR;
+      PI_CONTENT(DEE)->lambdaI = *lambdaI;
+      return SUN_SUCCESS;
+    }
 
     normAv = SUNRsqrt(normAv);
     N_VScale(ONE / normAv, Av, V);
