@@ -500,6 +500,16 @@ SUNErrCode SUNDomEigEstimator_Estimate_Arnoldi(SUNDomEigEstimator DEE,
     normAv = N_VDotProd(Av, Av);
     SUNCheckLastErr();
 
+    if (normAv < SUN_SMALL_REAL)
+    {
+      *lambdaR = ZERO;
+      *lambdaI = ZERO;
+      
+      Arnoldi_CONTENT(DEE)->lambdaR = *lambdaR;
+      Arnoldi_CONTENT(DEE)->lambdaI = *lambdaI;
+      return SUN_SUCCESS;
+    }
+
     normAv = SUNRsqrt(normAv);
     N_VScale(ONE / normAv, Av, V[0]);
     SUNCheckLastErr();
@@ -522,6 +532,27 @@ SUNErrCode SUNDomEigEstimator_Estimate_Arnoldi(SUNDomEigEstimator DEE,
     (*num_ATimes)++;
     (*num_iters)++;
     if (retval != 0) { return SUN_ERR_USER_FCN_FAIL; }
+
+    /* Check if the new vector is effectively zero.
+       This could happen if the operator is zero or
+       the initial vector is in the null space and
+       hence the operator is singular.
+       TODO: Discuss whether returning a zero eigenvalue is the best approach
+       in this situation, or if an alternative error handling should be used.
+    */
+    if (i == 0)
+    {
+      normAv = N_VDotProd(V[i + 1], V[i + 1]);
+      if (normAv < SUN_SMALL_REAL)
+      {
+        *lambdaR = ZERO;
+        *lambdaI = ZERO;
+        
+        Arnoldi_CONTENT(DEE)->lambdaR = *lambdaR;
+        Arnoldi_CONTENT(DEE)->lambdaI = *lambdaI;
+        return SUN_SUCCESS;
+      }
+    }
 
     SUNCheckCall(SUNModifiedGS(V, Hes, i + 1, (int)n, &(Hes[i + 1][i])));
 
