@@ -1348,8 +1348,9 @@ When using matrix-based linear solver modules, the IDALS solver interface needs
 a function to compute an approximation to the Jacobian matrix
 :math:`J(t,y,\dot{y})`. This function must be of type :c:type:`IDALsJacFn`. The
 user can supply a Jacobian function or, if using a
-:ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` matrix
-:math:`J`, can use the default internal difference quotient approximation that
+:ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`, :ref:`SUNMATRIX_BAND <SUNMatrix.Band>`,
+or CSC-format :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrix :math:`J`, can use
+the default internal difference quotient approximation that
 comes with the IDALS interface. To specify a user-supplied Jacobian function
 ``jac``, IDALS provides the function :c:func:`IDASetJacFn`. The IDALS interface
 passes the pointer ``user_data`` to the Jacobian function. This allows the user
@@ -1379,9 +1380,16 @@ in the program. The pointer ``user_data`` may be specified through
       initialized through a call to :c:func:`IDASetLinearSolver`.  By default,
       IDALS uses an internal difference quotient function for the
       :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` and
-      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules.  If ``NULL`` is passed to
-      ``jac``, this default function is used.
-      An error will occur if no ``jac`` is supplied when using other matrix types.
+      :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` modules, and for
+      :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrices in ``SUN_CSC_MAT``
+      format.  If ``NULL`` is passed to ``jac``, this default function is used.
+      An error will occur if no ``jac`` is supplied when using other matrix
+      types, including sparse matrices in ``SUN_CSR_MAT`` format.
+
+      When the internal approximation is used with a CSC sparse matrix, the
+      matrix passed to :c:func:`IDASetLinearSolver` serves as a template for the
+      Jacobian's sparsity pattern; see
+      :ref:`the requirements on this template <IDA.Mathematics.SparseDQ>`.
 
    .. versionadded:: 4.0.0
 

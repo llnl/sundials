@@ -116,6 +116,7 @@ set(sundials_SOURCES
     sundials_nvector.c
     sundials_stepper.c
     sundials_profiler.c
+    sundials_sparse_dq.c
     sundials_version.c)
 
 if(SUNDIALS_ENABLE_MPI)
