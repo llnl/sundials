@@ -224,11 +224,11 @@ integer :: comm
 integer(C_INT64_T), intent(in) :: num_subvectors
 type(C_PTR) :: vec_array_1d
 type(C_PTR) :: sunctx
-type(C_PTR) :: fresult
-integer(C_INT) :: farg1
-integer(C_INT64_T) :: farg2
-type(C_PTR) :: farg3
-type(C_PTR) :: farg4
+type(C_PTR) :: fresult 
+integer(C_INT) :: farg1 
+integer(C_INT64_T) :: farg2 
+type(C_PTR) :: farg3 
+type(C_PTR) :: farg4 
 
 farg1 = int(comm, C_INT)
 farg2 = num_subvectors
@@ -245,10 +245,10 @@ type(N_Vector), pointer :: swig_result
 integer(C_INT64_T), intent(in) :: num_subvectors
 type(C_PTR) :: vec_array_1d
 type(C_PTR) :: sunctx
-type(C_PTR) :: fresult
-integer(C_INT64_T) :: farg1
-type(C_PTR) :: farg2
-type(C_PTR) :: farg3
+type(C_PTR) :: fresult 
+integer(C_INT64_T) :: farg1 
+type(C_PTR) :: farg2 
+type(C_PTR) :: farg3 
 
 farg1 = num_subvectors
 farg2 = vec_array_1d
@@ -263,9 +263,9 @@ use, intrinsic :: ISO_C_BINDING
 type(N_Vector), pointer :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT64_T), intent(in) :: vec_num
-type(C_PTR) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT64_T) :: farg2
+type(C_PTR) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT64_T) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = vec_num
@@ -280,10 +280,10 @@ integer(C_INT) :: swig_result
 real(C_DOUBLE), dimension(*), target, intent(inout) :: v_data_1d
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT64_T), intent(in) :: vec_num
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-type(C_PTR) :: farg2
-integer(C_INT64_T) :: farg3
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+type(C_PTR) :: farg2 
+integer(C_INT64_T) :: farg3 
 
 farg1 = c_loc(v_data_1d(1))
 farg2 = c_loc(v)
@@ -297,8 +297,8 @@ result(swig_result)
 use, intrinsic :: ISO_C_BINDING
 integer(C_INT64_T) :: swig_result
 type(N_Vector), target, intent(inout) :: v
-integer(C_INT64_T) :: fresult
-type(C_PTR) :: farg1
+integer(C_INT64_T) :: fresult 
+type(C_PTR) :: farg1 
 
 farg1 = c_loc(v)
 fresult = swigc_FN_VGetNumSubvectors_MPIManyVector(farg1)
@@ -311,9 +311,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT64_T) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT64_T), intent(in) :: vec_num
-integer(C_INT64_T) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT64_T) :: farg2
+integer(C_INT64_T) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT64_T) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = vec_num
@@ -327,9 +327,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -343,9 +343,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -359,9 +359,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -375,9 +375,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -391,9 +391,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -407,9 +407,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -423,9 +423,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -439,9 +439,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -455,9 +455,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf
@@ -471,9 +471,9 @@ use, intrinsic :: ISO_C_BINDING
 integer(C_INT) :: swig_result
 type(N_Vector), target, intent(inout) :: v
 integer(C_INT), intent(in) :: tf
-integer(C_INT) :: fresult
-type(C_PTR) :: farg1
-integer(C_INT) :: farg2
+integer(C_INT) :: fresult 
+type(C_PTR) :: farg1 
+integer(C_INT) :: farg2 
 
 farg1 = c_loc(v)
 farg2 = tf

@@ -195,15 +195,15 @@
  * the fortran.cxx file.
  */
 #define SWIG_contract_assert(RETURNNULL, EXPR, MSG) \
- if (!(EXPR)) { SWIG_exception_impl("$decl", SWIG_ValueError, MSG, RETURNNULL); }
+ if (!(EXPR)) { SWIG_exception_impl("$decl", SWIG_ValueError, MSG, RETURNNULL); } 
 
 
-#define SWIGVERSION 0x040000
+#define SWIGVERSION 0x040000 
 #define SWIG_VERSION SWIGVERSION
 
 
-#define SWIG_as_voidptr(a) (void *)((const void *)(a))
-#define SWIG_as_voidptrptr(a) ((void)SWIG_as_voidptr(*a),(void**)(a))
+#define SWIG_as_voidptr(a) (void *)((const void *)(a)) 
+#define SWIG_as_voidptrptr(a) ((void)SWIG_as_voidptr(*a),(void**)(a)) 
 
 
 #ifdef __STDC_NO_COMPLEX__
@@ -233,7 +233,7 @@ SWIGEXPORT N_Vector _wrap_FN_VMake_MPIManyVector(int const *farg1, int64_t const
   N_Vector *arg3 = (N_Vector *) 0 ;
   SUNContext arg4 = (SUNContext) 0 ;
   N_Vector result;
-
+  
 #if SUNDIALS_MPI_ENABLED
   int flag = 0;
   MPI_Initialized(&flag);
@@ -260,7 +260,7 @@ SWIGEXPORT N_Vector _wrap_FN_VNew_MPIManyVector(int64_t const *farg1, void *farg
   N_Vector *arg2 = (N_Vector *) 0 ;
   SUNContext arg3 = (SUNContext) 0 ;
   N_Vector result;
-
+  
   arg1 = (sunindextype)(*farg1);
   arg2 = (N_Vector *)(farg2);
   arg3 = (SUNContext)(farg3);
@@ -275,7 +275,7 @@ SWIGEXPORT N_Vector _wrap_FN_VGetSubvector_MPIManyVector(N_Vector farg1, int64_t
   N_Vector arg1 = (N_Vector) 0 ;
   sunindextype arg2 ;
   N_Vector result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (sunindextype)(*farg2);
   result = (N_Vector)N_VGetSubvector_MPIManyVector(arg1,arg2);
@@ -290,7 +290,7 @@ SWIGEXPORT int _wrap_FN_VSetSubvectorArrayPointer_MPIManyVector(double *farg1, N
   N_Vector arg2 = (N_Vector) 0 ;
   sunindextype arg3 ;
   SUNErrCode result;
-
+  
   arg1 = (sunscalartype *)(farg1);
   arg2 = (N_Vector)(farg2);
   arg3 = (sunindextype)(*farg3);
@@ -304,7 +304,7 @@ SWIGEXPORT int64_t _wrap_FN_VGetNumSubvectors_MPIManyVector(N_Vector farg1) {
   int64_t fresult ;
   N_Vector arg1 = (N_Vector) 0 ;
   sunindextype result;
-
+  
   arg1 = (N_Vector)(farg1);
   result = N_VGetNumSubvectors_MPIManyVector(arg1);
   fresult = (sunindextype)(result);
@@ -317,7 +317,7 @@ SWIGEXPORT int64_t _wrap_FN_VGetSubvectorLocalLength_MPIManyVector(N_Vector farg
   N_Vector arg1 = (N_Vector) 0 ;
   sunindextype arg2 ;
   sunindextype result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (sunindextype)(*farg2);
   result = N_VGetSubvectorLocalLength_MPIManyVector(arg1,arg2);
@@ -331,7 +331,7 @@ SWIGEXPORT int _wrap_FN_VEnableFusedOps_MPIManyVector(N_Vector farg1, int const 
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableFusedOps_MPIManyVector(arg1,arg2);
@@ -345,7 +345,7 @@ SWIGEXPORT int _wrap_FN_VEnableLinearCombination_MPIManyVector(N_Vector farg1, i
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableLinearCombination_MPIManyVector(arg1,arg2);
@@ -359,7 +359,7 @@ SWIGEXPORT int _wrap_FN_VEnableScaleAddMulti_MPIManyVector(N_Vector farg1, int c
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableScaleAddMulti_MPIManyVector(arg1,arg2);
@@ -373,7 +373,7 @@ SWIGEXPORT int _wrap_FN_VEnableDotProdMulti_MPIManyVector(N_Vector farg1, int co
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableDotProdMulti_MPIManyVector(arg1,arg2);
@@ -387,7 +387,7 @@ SWIGEXPORT int _wrap_FN_VEnableLinearSumVectorArray_MPIManyVector(N_Vector farg1
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableLinearSumVectorArray_MPIManyVector(arg1,arg2);
@@ -401,7 +401,7 @@ SWIGEXPORT int _wrap_FN_VEnableScaleVectorArray_MPIManyVector(N_Vector farg1, in
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableScaleVectorArray_MPIManyVector(arg1,arg2);
@@ -415,7 +415,7 @@ SWIGEXPORT int _wrap_FN_VEnableConstVectorArray_MPIManyVector(N_Vector farg1, in
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableConstVectorArray_MPIManyVector(arg1,arg2);
@@ -429,7 +429,7 @@ SWIGEXPORT int _wrap_FN_VEnableWrmsNormVectorArray_MPIManyVector(N_Vector farg1,
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableWrmsNormVectorArray_MPIManyVector(arg1,arg2);
@@ -443,7 +443,7 @@ SWIGEXPORT int _wrap_FN_VEnableWrmsNormMaskVectorArray_MPIManyVector(N_Vector fa
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableWrmsNormMaskVectorArray_MPIManyVector(arg1,arg2);
@@ -457,7 +457,7 @@ SWIGEXPORT int _wrap_FN_VEnableDotProdMultiLocal_MPIManyVector(N_Vector farg1, i
   N_Vector arg1 = (N_Vector) 0 ;
   int arg2 ;
   SUNErrCode result;
-
+  
   arg1 = (N_Vector)(farg1);
   arg2 = (int)(*farg2);
   result = (SUNErrCode)N_VEnableDotProdMultiLocal_MPIManyVector(arg1,arg2);

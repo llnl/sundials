@@ -64,6 +64,10 @@ previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 Added support to compute internal difference-quotient approximations to sparse
 Jacobians (CSC format only) for all SUNDIALS packages.
 
+sundials4py now supports builds with `SUNDIALS_SCALAR_TYPE=COMPLEX`. The
+`sunscalartype` attribute identifies the NumPy dtype for vector and matrix
+entries, while `sunrealtype` remains the dtype for times, tolerances, and norms.
+
 ### Bug Fixes
 
 The Newton nonlinear solver now reports missing required callbacks during
