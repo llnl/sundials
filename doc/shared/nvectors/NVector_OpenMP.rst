@@ -22,9 +22,8 @@ The NVECTOR_OPENMP Module
 
 In situations where a user has a multi-core processing unit capable of
 running multiple parallel threads with shared memory, SUNDIALS provides
-an implementation of NVECTOR using OpenMP, called NVECTOR_OPENMP, and
-an implementation using Pthreads, called NVECTOR_PTHREADS. Testing has
-shown that vectors should be of length at least :math:`100,000` before
+an implementation of NVECTOR using OpenMP, called NVECTOR_OPENMP.
+Testing has shown that vectors should be of length at least :math:`100,000` before
 the overhead associated with creating and using the threads is made up
 by the parallelism in the vector calculations.
 

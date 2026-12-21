@@ -111,7 +111,7 @@ class Sundials(CachedCMakePackage, CudaPackage, ROCmPackage):
     # Parallelism
     variant("mpi", default=True, description="Enable MPI parallel vector")
     variant("openmp", default=False, description="Enable OpenMP parallel vector")
-    variant("pthread", default=False, description="Enable Pthreads parallel vector")
+    variant("pthread", default=False, when="@:8.0.0", description="Enable Pthreads support")
     variant("raja", default=False, when="@3.0.0:", description="Enable RAJA vector")
     variant("sycl", default=False, when="@5.7.0:", description="Enable SYCL vector")
 
@@ -371,7 +371,6 @@ class Sundials(CachedCMakePackage, CudaPackage, ROCmPackage):
             "nvector/parallel/Makefile",
             "nvector/parhyp/Makefile",
             "nvector/petsc/Makefile",
-            "nvector/pthreads/Makefile",
             "nvector/serial/Makefile",
             "sunlinsol/band/Makefile",
             "sunlinsol/dense/Makefile",
@@ -402,7 +401,6 @@ class Sundials(CachedCMakePackage, CudaPackage, ROCmPackage):
             "cvode/fcmix_serial/Makefile",
             "ida/fcmix_openmp/Makefile",
             "ida/fcmix_parallel/Makefile",
-            "ida/fcmix_pthreads/Makefile",
             "ida/fcmix_serial/Makefile",
             "kinsol/fcmix_parallel/Makefile",
             "kinsol/fcmix_serial/Makefile",
