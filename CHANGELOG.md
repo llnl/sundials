@@ -69,7 +69,6 @@ to match the configuration of the `sunscalartype` alias.
 
 ### New Features and Enhancements
 
-<<<<<<< HEAD
 Migrated KINSOL examples from vector/matrix content macros to accessor
 functions, including OpenMP and SuperLU_MT variants.
 
@@ -117,8 +116,6 @@ and `N_VDotProdLocalScalar`, including their N_Vector operation slots.
 Their result type remains `sunscalartype`. Added `N_VDotProdReal` and
 `N_VDotProdLocalReal` as explicit aliases for the existing real-part dot
 products. Arithmetic and fallback behavior are unchanged.
-=======
->>>>>>> 03c6a9e65 (NVector: Finalize scalar and real dot-product APIs)
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
 subdirectories for each problem variant. The subdirectories contain the example
 source, input files, scripts, and reference output. The old example Makefiles
@@ -855,7 +852,6 @@ in ARKODE to utilize more efficient methods:
 | 5th Order Implicit | `ARKODE_ARK548L2SA_DIRK_8_4_5`                                   | `ARKODE_ESDIRK547L2SA2_7_4_5`                                      |
 | 4th Order ARK      | `ARKODE_ARK436L2SA_ERK_6_3_4` and `ARKODE_ARK436L2SA_DIRK_6_3_4` | `ARKODE_ARK437L2SA_ERK_7_3_4` and `ARKODE_ARK437L2SA_DIRK_7_3_4`   |
 | 5th Order ARK      | `ARKODE_ARK548L2SA_ERK_8_4_5` and `ARKODE_ARK548L2SA_DIRK_8_4_5` | `ARKODE_ARK548L2SAb_ERK_8_4_5` and `ARKODE_ARK548L2SAb_DIRK_8_4_5` |
-
 
 The old default methods can be loaded using the functions `ERKStepSetTableName`
 or `ERKStepSetTableNum` with ERKStep and `ARKStepSetTableName` or
