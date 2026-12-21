@@ -55,6 +55,12 @@ previous values, [ 4247.0/9840.0, 21343.0/108240.0, 49.0/132.0 ].
 Added support to compute internal difference-quotient approximations to sparse
 Jacobians (CSC format only) for all SUNDIALS packages.
 
+Added `MRIStepSetUseExtSTSErrorEstimate` (command-line key
+`arkid.use_extsts_error_estimate`) to include the embedded error estimates of
+the super-time-stepping (STS) methods in the temporal error estimate of ExtSTS
+methods created with `MRIStepCreateExtSTS`, for use when the STS error may
+dominate.  The option is disabled by default.
+
 ### Bug Fixes
 
 The Newton nonlinear solver now reports missing required callbacks during
