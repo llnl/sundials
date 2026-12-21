@@ -125,8 +125,6 @@ Their result type remains `sunscalartype`. Added `N_VDotProdReal` and
 `N_VDotProdLocalReal` as explicit aliases for the existing real-part dot
 products. Arithmetic and fallback behavior are unchanged.
 
->>>>>>> 03c6a9e65 (NVector: Finalize scalar and real dot-product APIs)
-
 Added 16 NVECTOR and two SUNMatrix complex operations in both REAL and
 COMPLEX builds, without changing the regular operations. By-value coefficients
 use `SUNComplexCoefficient`, the C-compatible carrier for C++ callers and an
@@ -148,9 +146,7 @@ bfloat16 capability probes. Requested formats are reported separately from
 formats implemented by the current kernels.Added a `SUNContext` precision format registry in `sundials/sundials_precision.h`
 for looking up built-in format descriptors and registering custom descriptors.
 The registry provides metadata only: it does not imply backend format support,
-<<<<<<< HEAD
 change vectors, or provide host conversion hooks.Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
-=======
 change vectors, or provide host conversion hooks.
 
 Added generic NVECTOR and SUNMatrix APIs to query storage formats, clone at a
@@ -903,7 +899,6 @@ in ARKODE to utilize more efficient methods:
 | 5th Order Implicit | `ARKODE_ARK548L2SA_DIRK_8_4_5`                                   | `ARKODE_ESDIRK547L2SA2_7_4_5`                                      |
 | 4th Order ARK      | `ARKODE_ARK436L2SA_ERK_6_3_4` and `ARKODE_ARK436L2SA_DIRK_6_3_4` | `ARKODE_ARK437L2SA_ERK_7_3_4` and `ARKODE_ARK437L2SA_DIRK_7_3_4`   |
 | 5th Order ARK      | `ARKODE_ARK548L2SA_ERK_8_4_5` and `ARKODE_ARK548L2SA_DIRK_8_4_5` | `ARKODE_ARK548L2SAb_ERK_8_4_5` and `ARKODE_ARK548L2SAb_DIRK_8_4_5` |
-
 
 The old default methods can be loaded using the functions `ERKStepSetTableName`
 or `ERKStepSetTableNum` with ERKStep and `ARKStepSetTableName` or

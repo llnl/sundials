@@ -126,8 +126,6 @@ Their result type remains ``sunscalartype``. Added ``N_VDotProdReal`` and
 ``N_VDotProdLocalReal`` as explicit aliases for the existing real-part dot
 products. Arithmetic and fallback behavior are unchanged.
 
->>>>>>> 03c6a9e65 (NVector: Finalize scalar and real dot-product APIs)
-
 Added 16 :ref:`NVECTOR <NVectors.Ops.Complex>` and two
 :ref:`SUNMatrix <SUNMatrix.Ops.Complex>` complex operations in both REAL and
 COMPLEX builds, without changing the regular operations. By-value coefficients
@@ -149,9 +147,7 @@ bfloat16 capability probes. Requested formats are reported separately from
 formats implemented by the current kernels.Added a :ref:`precision format registry <SUNDIALS.SUNContext.PrecisionRegistry>`
 to :c:type:`SUNContext`. The C API looks up built-in format descriptors and
 registers custom descriptors. The registry provides metadata only: it does not
-<<<<<<< HEAD
 imply backend format support, change vectors, or provide host conversion hooks.Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with
-=======
 imply backend format support, change vectors, or provide host conversion hooks.
 
 Added :ref:`NVECTOR <NVectors.Ops.Precision>` and
