@@ -72,12 +72,6 @@ using EXEC_POLICY                = RAJA::cuda_exec<256, false>;
 constexpr auto LocalNvector      = N_VNew_Raja;
 constexpr auto CopyVecFromDevice = N_VCopyFromDevice_Raja;
 
-#elif USE_OMPDEV_NVEC
-#define NVECTOR_ID_STRING "OpenMPDEV"
-using EXEC_POLICY                = RAJA::omp_target_parallel_for_exec<256>;
-constexpr auto LocalNvector      = N_VNew_OpenMPDEV;
-constexpr auto CopyVecFromDevice = N_VCopyFromDevice_OpenMPDEV;
-
 #elif USE_CUDAUVM_NVEC
 #define NVECTOR_ID_STRING "CUDA-managed"
 using EXEC_POLICY                = RAJA::cuda_exec<256, false>;
@@ -1355,9 +1349,6 @@ int EnableFusedVectorOps(N_Vector y)
 #elif defined(USE_RAJA_NVEC)
   retval = N_VEnableFusedOps_Raja(N_VGetLocalVector_MPIPlusX(y), 1);
   if (check_retval(&retval, "N_VEnableFusedOps_Raja", 1)) return (-1);
-#elif defined(USE_OMPDEV_NVEC)
-  retval = N_VEnableFusedOps_OpenMPDEV(N_VGetLocalVector_MPIPlusX(y), 1);
-  if (check_retval(&retval, "N_VEnableFusedOps_OpenMPDEV", 1)) return (-1);
 #elif defined(USE_SERIAL_NVEC)
   retval = N_VEnableFusedOps_Serial(N_VGetLocalVector_MPIPlusX(y), 1);
   if (check_retval(&retval, "N_VEnableFusedOps_Serial", 1)) { return (-1); }
@@ -1553,20 +1544,6 @@ int SetupProblem(int argc, char* argv[], UserData* udata, UserOptions* uopt,
                               hipHostMallocDefault));
   GPU_SAFE_CALL(hipHostMalloc(&(udata->Erecv), udata->nvar * sizeof(double),
                               hipHostMallocDefault));
-#elif defined(USE_OMPDEV_NVEC)
-  int dev = omp_get_default_device();
-
-  udata->Wsend = (double*)omp_target_alloc(udata->nvar * sizeof(double), dev);
-  if (check_retval((void*)udata->Wsend, "omp_target_alloc", 0)) return 1;
-
-  udata->Wrecv = (double*)omp_target_alloc(udata->nvar * sizeof(double), dev);
-  if (check_retval((void*)udata->Wrecv, "omp_target_alloc", 0)) return 1;
-
-  udata->Esend = (double*)omp_target_alloc(udata->nvar * sizeof(double), dev);
-  if (check_retval((void*)udata->Esend, "omp_target_alloc", 0)) return 1;
-
-  udata->Erecv = (double*)omp_target_alloc(udata->nvar * sizeof(double), dev);
-  if (check_retval((void*)udata->Erecv, "omp_target_alloc", 0)) return 1;
 #elif defined(USE_SERIAL_NVEC)
   udata->Wsend = new double[udata->nvar];
   udata->Wrecv = new double[udata->nvar];
@@ -1672,11 +1649,6 @@ UserData::~UserData()
   GPU_SAFE_CALL(GPU_PREFIX(FreeHost)(Wrecv));
   GPU_SAFE_CALL(GPU_PREFIX(FreeHost)(Esend));
   GPU_SAFE_CALL(GPU_PREFIX(FreeHost)(Erecv));
-#elif USE_OMPDEV_NVEC
-  omp_target_free(Wsend);
-  omp_target_free(Wrecv);
-  omp_target_free(Esend);
-  omp_target_free(Erecv);
 #elif USE_SERIAL_NVEC
   delete[] Wsend;
   delete[] Wrecv;
