@@ -19,10 +19,16 @@
 
 install(CODE "MESSAGE(\"\nInstall NVECTOR_HIP\n\")")
 
+set(nvechip_SOURCES nvector_hip.hip.cpp)
+if(SUNDIALS_ENABLE_THRUST_REDUCTIONS)
+  list(APPEND nvechip_SOURCES
+       ${SUNDIALS_SOURCE_DIR}/src/nvector/sundials_thrust_reductions.cpp)
+endif()
+
 # Create the library
 sundials_add_library(
   sundials_nvechip
-  SOURCES nvector_hip.hip.cpp
+  SOURCES ${nvechip_SOURCES}
   HEADERS ${SUNDIALS_SOURCE_DIR}/include/nvector/nvector_hip.h
           ${SUNDIALS_SOURCE_DIR}/include/nvector/nvector_hip_deprecated.h
   INCLUDE_SUBDIR nvector
