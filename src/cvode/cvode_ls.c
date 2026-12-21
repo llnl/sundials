@@ -28,6 +28,7 @@
 
 #include "cvode_impl.h"
 #include "cvode_ls_impl.h"
+#include "sundials_sparse_dq.h"
 
 /* Private constants */
 #define MIN_INC_MULT SUN_RCONST(1000.0)
@@ -164,6 +165,10 @@ int CVodeSetLinearSolver(void* cvode_mem, SUNLinearSolver LS, SUNMatrix A)
 
   /* set SUNLinearSolver pointer */
   cvls_mem->LS = LS;
+
+  /* Sparse DQ Jacobian workspace is allocated on first use */
+  cvls_mem->sparseDQgroupptr  = NULL;
+  cvls_mem->sparseDQgroupcols = NULL;
 
   /* Linear solver type information */
   cvls_mem->iterative   = iterative;
@@ -925,7 +930,7 @@ int cvLsPSolve(void* cvode_mem, N_Vector r, N_Vector z, sunrealtype tol, int lr)
 /*-----------------------------------------------------------------
   cvLsDQJac
 
-  This routine is a wrapper for the Dense and Band
+  This routine is a wrapper for the Dense, Band, and Sparse
   implementations of the difference quotient Jacobian
   approximation routines.
   ---------------------------------------------------------------*/
@@ -975,6 +980,10 @@ int cvLsDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
   else if (SUNMatGetID(Jac) == SUNMATRIX_BAND)
   {
     retval = cvLsBandDQJac(t, y, fy, Jac, cv_mem, tmp1, tmp2);
+  }
+  else if (SUNMatGetID(Jac) == SUNMATRIX_SPARSE)
+  {
+    retval = cvLsSparseDQJac(t, y, fy, Jac, cv_mem, tmp1, tmp2);
   }
   else
   {
@@ -1207,6 +1216,231 @@ int cvLsBandDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
 }
 
 /*-----------------------------------------------------------------
+  cvLsSparseDQJac
+
+  This routine generates a sparse difference quotient approximation to
+  the Jacobian of f(t,y), retaining the input CSC SUNMatrix sparsity pattern.
+
+  Rather than perturbing one solution component at a time (as the dense
+  routine does, at a cost of N RHS evaluations), the columns of the
+  Jacobian are partitioned into "structurally orthogonal" groups by a
+  greedy Curtis-Powell-Reid coloring: no two columns in a group have a
+  nonzero in the same row. Every column in a group may then be perturbed
+  at once, since each row of the resulting difference receives a
+  contribution from at most one perturbed column. The cost is therefore
+  one RHS evaluation per group, which for a banded or otherwise
+  locally-coupled system is far fewer than N.
+
+  IMPORTANT: the sparsity pattern of the template matrix must be a
+  superset of the true Jacobian's nonzero structure. This is a
+  correctness requirement, not merely an accuracy one. If an entry that
+  is truly nonzero is absent from the pattern, then two columns that the
+  coloring believes are orthogonal may in fact both perturb the same row;
+  their contributions are summed into that row's difference, and the
+  values stored for entries that ARE in the pattern come out wrong. By
+  contrast, extra entries in the pattern do not affect accuracy -- they are
+  simply computed as (approximately) zero -- but they may increase cost,
+  since they can force additional column groups and hence additional
+  function evaluations.
+
+  Structurally empty columns are never perturbed and are not assigned to
+  any group, so they neither cost an evaluation nor constrain the
+  coloring.
+
+  On return every entry of data[0 .. colptrs[N]-1] has been assigned; the
+  sparsity pattern itself is left untouched.
+  -----------------------------------------------------------------*/
+int cvLsSparseDQJac(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix Jac,
+                    CVodeMem cv_mem, N_Vector tmp1, N_Vector tmp2)
+{
+  N_Vector ftemp, ytemp;
+  sunrealtype fnorm, minInc, inc, inc_inv, srur, conj;
+  sunrealtype *data, *ewt_data, *fy_data, *ftemp_data, *y_data, *ytemp_data;
+  sunrealtype* cns_data;
+  sunindextype *colptrs, *rowvals, *groupptr, *groupcols;
+  sunindextype group, j, k, p, N, M, nnz, ngroups;
+  SUNErrCode err;
+  CVLsMem cvls_mem;
+  int retval = 0;
+
+  /* Sparse DQ currently operates on CSC matrices only */
+  if (SUNSparseMatrix_SparseType(Jac) != SUN_CSC_MAT)
+  {
+    cvProcessError(cv_mem, CVLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   "cvLsSparseDQJac requires a CSC SUNMatrix");
+    return (CVLS_ILL_INPUT);
+  }
+
+  /* Access LsMem interface structure */
+  cvls_mem = (CVLsMem)cv_mem->cv_lmem;
+
+  /* Access matrix data */
+  M       = SUNSparseMatrix_Rows(Jac);
+  N       = SUNSparseMatrix_Columns(Jac);
+  nnz     = SUNSparseMatrix_NNZ(Jac);
+  colptrs = SUNSparseMatrix_IndexPointers(Jac);
+  rowvals = SUNSparseMatrix_IndexValues(Jac);
+  data    = SUNSparseMatrix_Data(Jac);
+
+  if (colptrs == NULL || rowvals == NULL || data == NULL)
+  {
+    cvProcessError(cv_mem, CVLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   "Sparse SUNMatrix has NULL data or index arrays");
+    return (CVLS_ILL_INPUT);
+  }
+
+  if (sunSparseCheckCSCPattern(M, N, nnz, colptrs, rowvals) != SUN_SUCCESS)
+  {
+    cvProcessError(cv_mem, CVLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   "Sparse SUNMatrix has an invalid sparsity pattern");
+    return (CVLS_ILL_INPUT);
+  }
+
+  /* Rename work vectors for readability */
+  ftemp = tmp1;
+  ytemp = tmp2;
+
+  /* Obtain pointers to the vector data */
+  ewt_data   = N_VGetArrayPointer(cv_mem->cv_ewt);
+  fy_data    = N_VGetArrayPointer(fy);
+  ftemp_data = N_VGetArrayPointer(ftemp);
+  y_data     = N_VGetArrayPointer(y);
+  ytemp_data = N_VGetArrayPointer(ytemp);
+  cns_data   = (cv_mem->cv_constraints)
+                 ? N_VGetArrayPointer(cv_mem->cv_constraints)
+                 : NULL;
+
+  /* Build the column partition on the first call and reuse it thereafter:
+     it depends only on the sparsity pattern, which is held fixed for the
+     internal DQ Jacobian, so recomputing it at every Jacobian evaluation
+     would be wasted work. Any grouping cached from a previous pattern is
+     discarded in the Initialize routine, and the cached (M, N, nnz) triple
+     is a further guard against the matrix being resized underneath us. */
+  if ((cvls_mem->sparseDQgroupptr == NULL) || (cvls_mem->sparseDQM != M) ||
+      (cvls_mem->sparseDQN != N) || (cvls_mem->sparseDQnnz != colptrs[N]))
+  {
+    sunSparseDQFreeColumnGroups(&cvls_mem->sparseDQgroupptr,
+                                &cvls_mem->sparseDQgroupcols);
+    cvls_mem->sparseDQngroups = 0;
+    cvls_mem->sparseDQM       = 0;
+    cvls_mem->sparseDQN       = 0;
+    cvls_mem->sparseDQnnz     = 0;
+
+    /* Partition the columns into structurally orthogonal groups. The pattern
+       was validated above, so any failure other than an allocation failure
+       indicates corrupted input. */
+    err = sunSparseDQColumnGroups(M, N, colptrs, rowvals, &ngroups, &groupptr,
+                                  &groupcols);
+    if (err == SUN_ERR_MALLOC_FAIL)
+    {
+      cvProcessError(cv_mem, CVLS_MEM_FAIL, __LINE__, __func__, __FILE__,
+                     MSG_LS_MEM_FAIL);
+      return (CVLS_MEM_FAIL);
+    }
+    if (err != SUN_SUCCESS)
+    {
+      cvProcessError(cv_mem, CVLS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                     "Sparse SUNMatrix has an invalid sparsity pattern");
+      return (CVLS_ILL_INPUT);
+    }
+
+    cvls_mem->sparseDQgroupptr  = groupptr;
+    cvls_mem->sparseDQgroupcols = groupcols;
+    cvls_mem->sparseDQngroups   = ngroups;
+    cvls_mem->sparseDQM         = M;
+    cvls_mem->sparseDQN         = N;
+    cvls_mem->sparseDQnnz       = colptrs[N];
+  }
+  else
+  {
+    groupptr  = cvls_mem->sparseDQgroupptr;
+    groupcols = cvls_mem->sparseDQgroupcols;
+    ngroups   = cvls_mem->sparseDQngroups;
+  }
+
+  /* Load ytemp with y = predicted y vector */
+  N_VScale(ONE, y, ytemp);
+
+  /* Set minimum increment based on uround and norm of f */
+  srur   = SUNRsqrt(cv_mem->cv_uround);
+  fnorm  = N_VWrmsNorm(fy, cv_mem->cv_ewt);
+  minInc = (fnorm != ZERO) ? (MIN_INC_MULT * SUNRabs(cv_mem->cv_h) *
+                              cv_mem->cv_uround * N * fnorm)
+                           : ONE;
+
+  /* Loop over the column groups, performing one evaluation per group */
+  for (group = 0; group < ngroups; group++)
+  {
+    /* Increment all y_j in group */
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
+    {
+      j = groupcols[p];
+
+      inc = SUNMAX(srur * SUNRabs(y_data[j]), minInc / ewt_data[j]);
+
+      /* Adjust sign(inc) if y_j has an inequality constraint. */
+      if (cv_mem->cv_constraints)
+      {
+        conj = cns_data[j];
+        if (SUNRabs(conj) == ONE)
+        {
+          if ((ytemp_data[j] + inc) * conj < ZERO) { inc = -inc; }
+        }
+        else if (SUNRabs(conj) == TWO)
+        {
+          if ((ytemp_data[j] + inc) * conj <= ZERO) { inc = -inc; }
+        }
+      }
+
+      ytemp_data[j] += inc;
+    }
+
+    /* Evaluate f with incremented y */
+    retval = cv_mem->cv_f(t, ytemp, ftemp, cv_mem->cv_user_data);
+    cvls_mem->nfeDQ++;
+    if (retval != 0) { break; }
+
+    /* Restore ytemp, then form and load difference quotients. Within this
+       group every row touched by column j was claimed by column j alone, so
+       ftemp_data[row] - fy_data[row] isolates column j's contribution. */
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
+    {
+      j = groupcols[p];
+
+      ytemp_data[j] = y_data[j];
+
+      /* Recompute inc exactly as in the perturbation loop above. It depends
+         only on y_data[j], ewt_data[j], and minInc, and ytemp_data[j] has just
+         been restored to y_data[j], so this reproduces the increment that was
+         actually applied without requiring an extra work vector. */
+      inc = SUNMAX(srur * SUNRabs(y_data[j]), minInc / ewt_data[j]);
+
+      /* Adjust sign(inc) as before. */
+      if (cv_mem->cv_constraints)
+      {
+        conj = cns_data[j];
+        if (SUNRabs(conj) == ONE)
+        {
+          if ((ytemp_data[j] + inc) * conj < ZERO) { inc = -inc; }
+        }
+        else if (SUNRabs(conj) == TWO)
+        {
+          if ((ytemp_data[j] + inc) * conj <= ZERO) { inc = -inc; }
+        }
+      }
+
+      inc_inv = ONE / inc;
+      for (k = colptrs[j]; k < colptrs[j + 1]; k++)
+      {
+        data[k] = inc_inv * (ftemp_data[rowvals[k]] - fy_data[rowvals[k]]);
+      }
+    }
+  }
+
+  return (retval);
+}
+
+/*-----------------------------------------------------------------
   cvLsDQJtimes
 
   This routine generates a difference quotient approximation to
@@ -1296,7 +1530,23 @@ static int cvLsLinSys(sunrealtype t, N_Vector y, N_Vector fy, SUNMatrix A,
     /* Clear the linear system matrix if necessary */
     if (SUNLinSolGetType(cvls_mem->LS) == SUNLINEARSOLVER_DIRECT)
     {
-      retval = SUNMatZero(A);
+      /* For the internal sparse DQ Jacobian we restore the sparsity pattern
+         rather than zeroing it. Two things would otherwise destroy it:
+         SUNMatZero_Sparse erases indexvals/indexptrs along with the data,
+         and the SUNMatScaleAddI below may insert diagonal entries and
+         reallocate, so from the second setup onward A carries the pattern of
+         I - gamma*J rather than that of J. savedJ holds a copy of the user's
+         template pattern (see cvLsInitialize), and cvLsSparseDQJac
+         overwrites every stored value, so this copy both restores the
+         pattern and leaves no stale data behind.
+
+         A user-supplied sparse Jacobian function is expected to build the
+         pattern itself, so the zeroing path is kept for that case. */
+      if (cvls_mem->jacDQ && (SUNMatGetID(A) == SUNMATRIX_SPARSE))
+      {
+        retval = SUNMatCopy(cvls_mem->savedJ, A);
+      }
+      else { retval = SUNMatZero(A); }
       if (retval)
       {
         cvProcessError(cv_mem, CVLS_SUNMAT_FAIL, __LINE__, __func__, __FILE__,
@@ -1365,6 +1615,18 @@ int cvLsInitialize(CVodeMem cv_mem)
   }
   cvls_mem = (CVLsMem)cv_mem->cv_lmem;
 
+  /* Discard any cached sparse DQ column grouping. A grouping is valid only
+     for the sparsity pattern it was built from, and a reinitialization may
+     supply a template matrix with a different pattern; comparing dimensions
+     and nonzero counts cannot reliably detect that. The grouping is dropped
+     here and rebuilt lazily on the next sparse DQ Jacobian evaluation. */
+  sunSparseDQFreeColumnGroups(&cvls_mem->sparseDQgroupptr,
+                              &cvls_mem->sparseDQgroupcols);
+  cvls_mem->sparseDQngroups = 0;
+  cvls_mem->sparseDQM       = 0;
+  cvls_mem->sparseDQN       = 0;
+  cvls_mem->sparseDQnnz     = 0;
+
   /* Test for valid combinations of matrix & Jacobian routines: */
   if (cvls_mem->A != NULL)
   {
@@ -1384,13 +1646,15 @@ int cvLsInitialize(CVodeMem cv_mem)
       /* Check if an internal or user-supplied Jacobian function is used */
       if (cvls_mem->jacDQ)
       {
-        /* Internal difference quotient Jacobian. Check that A is dense or band,
-           otherwise return an error */
+        /* Internal difference quotient Jacobian. Check that A is dense, band,
+           or CSC sparse, otherwise return an error */
         retval = 0;
         if (cvls_mem->A->ops->getid)
         {
           if ((SUNMatGetID(cvls_mem->A) == SUNMATRIX_DENSE) ||
-              (SUNMatGetID(cvls_mem->A) == SUNMATRIX_BAND))
+              (SUNMatGetID(cvls_mem->A) == SUNMATRIX_BAND) ||
+              ((SUNMatGetID(cvls_mem->A) == SUNMATRIX_SPARSE) &&
+               (SUNSparseMatrix_SparseType(cvls_mem->A) == SUN_CSC_MAT)))
           {
             cvls_mem->jac    = cvLsDQJac;
             cvls_mem->J_data = cv_mem;
@@ -1422,6 +1686,23 @@ int cvLsInitialize(CVodeMem cv_mem)
                          MSG_LS_MEM_FAIL);
           cvls_mem->last_flag = CVLS_MEM_FAIL;
           return (CVLS_MEM_FAIL);
+        }
+      }
+
+      /* Preserve the user-provided sparsity pattern for the internal sparse
+         DQ Jacobian. cvLsSparseDQJac fills values into an existing pattern
+         and never creates one, but A's pattern does not survive the
+         SUNMatScaleAddI in cvLsLinSys; savedJ is the copy that cvLsLinSys
+         restores from ahead of each DQ evaluation. */
+      if (cvls_mem->jacDQ && (SUNMatGetID(cvls_mem->A) == SUNMATRIX_SPARSE))
+      {
+        retval = SUNMatCopy(cvls_mem->A, cvls_mem->savedJ);
+        if (retval)
+        {
+          cvProcessError(cv_mem, CVLS_SUNMAT_FAIL, __LINE__, __func__, __FILE__,
+                         MSG_LS_SUNMAT_FAILED);
+          cvls_mem->last_flag = CVLS_SUNMAT_FAIL;
+          return (cvls_mem->last_flag);
         }
       }
 
@@ -1849,6 +2130,10 @@ int cvLsFree(CVodeMem cv_mem)
   /* Free savedJ memory */
   SUNMatDestroy(cvls_mem->savedJ);
   cvls_mem->savedJ = NULL;
+
+  /* Free sparse DQ Jacobian workspace */
+  sunSparseDQFreeColumnGroups(&cvls_mem->sparseDQgroupptr,
+                              &cvls_mem->sparseDQgroupcols);
 
   /* Nullify other N_Vector pointers */
   cvls_mem->ycur = NULL;
