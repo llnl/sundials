@@ -3509,7 +3509,9 @@ int CVode(void* cvode_mem, sunrealtype tout, N_Vector yout, sunrealtype* tret,
     }
 
     /* Call cvStep to take a step */
-    kflag = cvStep(cv_mem);
+    cv_mem->cv_instep = SUNTRUE;
+    kflag             = cvStep(cv_mem);
+    cv_mem->cv_instep = SUNFALSE;
 
     /* Process failed step cases, and exit loop */
     if (kflag != CV_SUCCESS)
