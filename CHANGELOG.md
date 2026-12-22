@@ -59,6 +59,12 @@ Jacobians (CSC format only) for all SUNDIALS packages.
 
 ### Bug Fixes
 
+Fixed the ARKODE Lagrange interpolation module returning incorrect values when
+evaluated with a polynomial degree lower than the number of stored history
+points. This affected the variable order and cutoff order implicit stage
+predictors (`ARKodeSetPredictorMethod` options 2 and 3), which could produce
+inaccurate initial guesses for the nonlinear solver.
+
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.

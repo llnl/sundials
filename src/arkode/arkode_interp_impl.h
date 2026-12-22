@@ -133,10 +133,10 @@ int arkInterpEvaluate_Lagrange(ARKodeMem ark_mem, ARKInterp interp,
                                sunrealtype tau, int d, int order, N_Vector yout);
 
 /* Lagrange structure utility routines */
-sunrealtype LBasis(ARKInterp interp, int idx, sunrealtype t);
-sunrealtype LBasisD(ARKInterp interp, int idx, sunrealtype t);
-sunrealtype LBasisD2(ARKInterp interp, int idx, sunrealtype t);
-sunrealtype LBasisD3(ARKInterp interp, int idx, sunrealtype t);
+sunrealtype LBasis(ARKInterp interp, int n, int idx, sunrealtype t);
+sunrealtype LBasisD(ARKInterp interp, int n, int idx, sunrealtype t);
+sunrealtype LBasisD2(ARKInterp interp, int n, int idx, sunrealtype t);
+sunrealtype LBasisD3(ARKInterp interp, int n, int idx, sunrealtype t);
 
 #ifdef __cplusplus
 }
