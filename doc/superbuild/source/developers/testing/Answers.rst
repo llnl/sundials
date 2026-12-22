@@ -96,6 +96,26 @@ is expected/desired. Changing output files requires careful verification that th
      with your updates.
 
 
+Updating Answers for the Ubuntu/gcc GitHub Actions CI
+-----------------------------------------------------
+
+The Ubuntu/gcc CI reads its answers from bundles stored in
+``ghcr.io/sundials-codes/sundials-answers``. The bundle used by a commit is recorded in
+``test/answers.manifest.json``. The steps are the same for pull requests from branches and forks:
+
+#. When the tests fail because an answer changed, review the diff in the CI job summary.
+
+#. If the change is expected, a maintainer submits a review of the pull request ("Approve" or
+   "Comment") that starts with ``/update-answers``. A normal comment will not work because it is not
+   tied to a commit. If the pull request changes before the update runs, review it again.
+
+#. The bot publishes the new answers and replies with a diff and the commands to add the new manifest
+   to the pull request. A maintainer or the author runs them. Maintainers can only push to a fork if
+   the author enabled "Allow edits by maintainers".
+
+#. The push starts a new CI run, which uses the new answers.
+
+
 Adding Answer Files for a New Machine
 -------------------------------------
 

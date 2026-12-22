@@ -1,0 +1,123 @@
+name: Comment Oracle Diff on CI Failure
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment-diff:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download oracle diff markdown artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          mkdir -p /tmp/answers_diffs
+          gh run download "$RUN_ID" \
+            --repo "${{ github.repository }}" \
+            --pattern 'answers_diff_md_*' \
+            --dir /tmp/answers_diffs || true
+          ls -la /tmp/answers_diffs
+
+      - name: Post or update PR failure diff comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            const run = context.payload.workflow_run;
+            const isFork = run.head_repository?.full_name !== `${context.repo.owner}/${context.repo.repo}`;
+            let prs = run.pull_requests || [];
+            if (prs.length === 0 && run.head_repository) {
+              // GitHub leaves pull_requests empty for forks, so look the PR up
+              const { data } = await github.rest.pulls.list({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: 'open',
+                head: `${run.head_repository.owner.login}:${run.head_branch}`,
+              });
+              prs = data.filter(pr => pr.head.sha === run.head_sha);
+            }
+            if (prs.length === 0) {
+              core.info('No pull request associated with this workflow_run; skipping comment.');
+              return;
+            }
+            const issue_number = prs[0].number;
+            const { owner, repo } = context.repo;
+            const marker = '<!-- sundials-answers-failure-diff -->';
+
+            const root = '/tmp/answers_diffs';
+            const sections = [];
+            if (fs.existsSync(root)) {
+              for (const entry of fs.readdirSync(root).sort()) {
+                const mdPath = path.join(root, entry, 'answers_diff.md');
+                if (!fs.existsSync(mdPath)) continue;
+                const content = fs.readFileSync(mdPath, 'utf8')
+                  .replace('<!-- sundials-answers-diff -->', '')
+                  .trim();
+                if (content) {
+                  sections.push(`#### \`${entry}\`\n\n${content}`);
+                }
+              }
+            }
+
+            if (sections.length === 0) {
+              core.info('No oracle diff markdown artifacts found; likely not an answer mismatch.');
+              return;
+            }
+
+            const header = [
+              marker,
+              '### Oracle Answer Mismatch in CI',
+              '',
+              `Detected output differences in [CI run ${run.id}](${run.html_url}).`,
+              'See the job summary and `answers_diff_*` artifacts on that run for the full unified diff.',
+              '',
+              '> [!WARNING]',
+              `> Maintainers should view the [full diff here](${run.html_url}) before updating the answer files.`,
+              '',
+              `If these changes are expected, a maintainer can submit a review of ${run.head_sha} that starts with \`/update-answers\`.`,
+              '',
+            ].join('\n');
+
+            const maxBytes = 60000;
+            // Fork PRs control the artifact text, so do not repost it as the bot
+            let body = header + (isFork ? '' : sections.join('\n\n---\n\n'));
+            if (Buffer.byteLength(body, 'utf8') > maxBytes) {
+              body = body.slice(0, maxBytes) +
+                `\n\n_Comment truncated. Download the full \`answers_diff_*\` artifacts from [CI run ${run.id}](${run.html_url})._`;
+            }
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker) && c.user.login === 'github-actions[bot]');
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }

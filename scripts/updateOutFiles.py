@@ -80,7 +80,10 @@ def main():
         help="Prompt before updating differing answer files",
     )
     parser.add_argument(
-        "--copy", "-c", action="store_true", help="Copy file to destination if not found"
+        "--copy",
+        "-c",
+        action="store_true",
+        help="Copy file to destination if not found",
     )
     parser.add_argument("--verbose", "-v", action="count", default=0, help="Enable verbose output")
 
@@ -124,7 +127,12 @@ def main():
         # extract test names from list and append .out
         with open(failed, "r") as f:
             for line in f:
-                output_files.append(line.split(":")[1].rstrip() + ".out")
+                name = line.split(":", 1)[1].strip()
+                # The log may come from an untrusted CI artifact
+                if not name or "/" in name or "\\" in name:
+                    print_error(f"Error: invalid test name {name!r} in {failed}")
+                    return -1
+                output_files.append(name + ".out")
 
     # if failed tests were found update the output files
     if output_files:
@@ -138,6 +146,9 @@ def main():
             source_file = os.path.join(output, out_file)
             if args.verbose > 0:
                 print(f"[{idx + 1} of {num_output_files}] Test {out_file[:-4]}")
+            if os.path.islink(source_file):
+                print_error(f"Error: {source_file} is a symbolic link")
+                return -1
             # Some tests do not have an output file (e.g., unit tests)
             if not os.path.isfile(source_file):
                 print_warning(f"  Warning: did not find the output file {out_file}")
@@ -180,9 +191,7 @@ def main():
                 should_copy = args.copy
                 destination_file = os.path.join(args.destination, out_file)
                 if args.interactive:
-                    should_copy = prompt_yes_no(
-                        f"  Copy {out_file} to {args.destination}? [y/N]: "
-                    )
+                    should_copy = prompt_yes_no(f"  Copy {out_file} to {args.destination}? [y/N]: ")
                 if should_copy:
                     print(f"  Copying {out_file} to {args.destination}")
                     shutil.copy(source_file, destination_file)

@@ -1,0 +1,19 @@
+name: Request Answer Update
+
+# Signals update-answers.yml when a review starting with /update-answers is
+# submitted. GitHub runs the pull request's copy of this file, so it must not be
+# given permissions or secrets, and update-answers.yml must not trust anything
+# from it.
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  request:
+    if: startsWith(github.event.review.body, '/update-answers')
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Update requested"

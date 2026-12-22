@@ -1,0 +1,115 @@
+name: Diff Oracle Answers
+
+on:
+  pull_request:
+    paths:
+      - 'test/answers.manifest.json'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Base git ref'
+        type: string
+        default: 'origin/develop'
+      head:
+        description: 'Head git ref'
+        type: string
+        default: 'HEAD'
+      mode:
+        description: 'Diff mode (numeric, unified, both)'
+        type: choice
+        options:
+          - both
+          - numeric
+          - unified
+        default: 'both'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  diff-answers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install oras
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
+
+      - name: Restore oracle bundle cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sundials-answers
+          key: sundials-answers-${{ hashFiles('test/answers.manifest.json') }}
+          restore-keys: |
+            sundials-answers-
+
+      - name: Compute oracle diff
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+          HEAD: ${{ github.event.pull_request.head.sha || inputs.head }}
+          MODE: ${{ inputs.mode || 'both' }}
+        run: |
+          python3 scripts/diffAnswers.py \
+            --base "$BASE" \
+            --head "$HEAD" \
+            --mode "$MODE" \
+            --format markdown \
+            --max-inline-bytes 40000 \
+            --full-diff-out answers_diff.patch >> "$GITHUB_STEP_SUMMARY"
+
+          # Keep PR comments numeric-only so raw .out content is never rendered in comments
+          python3 scripts/diffAnswers.py \
+            --base "$BASE" \
+            --head "$HEAD" \
+            --mode numeric \
+            --format markdown > answers_diff.md
+
+      - name: Upload full unified diff artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: answers_diff.patch
+          path: answers_diff.patch
+          if-no-files-found: ignore
+
+      - name: Post or update PR diff comment
+        # Fork PRs get a read-only token and cannot comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const summary = fs.readFileSync('answers_diff.md', 'utf8');
+            const body = `${summary}\n\nSee the [workflow run summary](${runUrl}) and \`answers_diff.patch\` artifact for the full unified diff.`;
+            const marker = '<!-- sundials-answers-diff -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker) && c.user.login === 'github-actions[bot]');
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }

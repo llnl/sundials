@@ -1,0 +1,479 @@
+name: Update Oracle Answers
+
+on:
+  workflow_run:
+    workflows: ["Request Answer Update"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to update answers for'
+        type: string
+        required: true
+      head_sha:
+        description: 'Full SHA of the reviewed PR head commit'
+        type: string
+        required: true
+      run_id:
+        description: 'Optional CI workflow run ID (defaults to latest run for PR head SHA)'
+        type: string
+        required: false
+        default: ''
+      container_tag:
+        description: 'CI container tag for target key and env metadata'
+        type: string
+        required: false
+        default: 'spack-v1.2.2'
+      mode:
+        description: 'Diff mode for summary comment'
+        type: choice
+        options:
+          - both
+          - numeric
+          - unified
+        default: 'both'
+
+permissions: {}
+
+jobs:
+  # Handles untrusted CI outputs, so it has no secrets and no write access
+  build:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      updated: ${{ steps.apply.outputs.updated }}
+      targets: ${{ steps.apply.outputs.targets }}
+      diff_url: ${{ steps.diff_artifact.outputs.artifact-url }}
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.event == 'pull_request_review' &&
+        github.event.workflow_run.conclusion == 'success'
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify maintainer review and resolve PR
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+
+            // Return the login of a maintainer whose /update-answers review is on the
+            // PR's current head commit, or null
+            async function findApprover(pr) {
+              const reviews = (await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number: pr.number,
+                per_page: 100,
+              })).filter(r => r.user && r.commit_id === pr.head.sha);
+
+              // Reviews are returned in chronological order; check the newest first
+              for (let i = reviews.length - 1; i >= 0; i--) {
+                const review = reviews[i];
+                if (!/^\/update-answers(\s|$)/.test(review.body || '')) continue;
+                if (!['APPROVED', 'COMMENTED'].includes(review.state)) continue;
+                const withdrawn = reviews.slice(i + 1).some(
+                  r => r.user.id === review.user.id && r.state === 'CHANGES_REQUESTED');
+                if (withdrawn) continue;
+                const { data: perm } = await github.rest.repos.getCollaboratorPermissionLevel({
+                  owner,
+                  repo,
+                  username: review.user.login,
+                });
+                if (['admin', 'maintain', 'write'].includes(perm.permission)) {
+                  return review.user.login;
+                }
+              }
+              return null;
+            }
+
+            let pr = null;
+            if (context.eventName === 'workflow_dispatch') {
+              const sha = context.payload.inputs.head_sha.trim();
+              ({ data: pr } = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: parseInt(context.payload.inputs.pr_number, 10),
+              }));
+              if (pr.head.sha !== sha) {
+                core.setFailed(`PR head is ${pr.head.sha}, not ${sha}; review it and try again.`);
+                return;
+              }
+            } else {
+              // The triggering run used the PR's copy of its workflow, so it only
+              // says where to look. The review itself is checked through the API.
+              const run = context.payload.workflow_run;
+              if (!run.head_repository) {
+                core.setFailed('The PR repository no longer exists.');
+                return;
+              }
+              const candidates = (await github.paginate(github.rest.pulls.list, {
+                owner,
+                repo,
+                state: 'open',
+                head: `${run.head_repository.owner.login}:${run.head_branch}`,
+                per_page: 100,
+              })).filter(p => p.head.sha === run.head_sha);
+              for (const candidate of candidates) {
+                const approver = await findApprover(candidate);
+                if (approver) {
+                  core.info(`Requested by ${approver} on ${candidate.head.sha}`);
+                  pr = candidate;
+                  break;
+                }
+              }
+              if (!pr) {
+                core.setFailed(
+                  'No /update-answers review by a user with write access was found on the ' +
+                  `current head of an open PR (run commit ${run.head_sha}).`
+                );
+                return;
+              }
+            }
+
+            core.setOutput('number', String(pr.number));
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('base_ref', pr.base.ref);
+
+      # Scripts come from the same ref as this workflow. PR code is never checked
+      # out; only its manifest is read, as data
+      - name: Checkout trusted scripts
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Load manifest from PR
+        id: manifest
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
+        run: |
+          git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
+          echo "merge_base=$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
+          for rev in "$HEAD_SHA" "origin/$BASE_REF"; do
+            if git cat-file -e "$rev:test/answers.manifest.json"; then
+              git show "$rev:test/answers.manifest.json" > test/answers.manifest.json
+              break
+            fi
+          done
+
+      - name: Install oras
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
+
+      - name: Find CI run and download output_files artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          EXPLICIT_RUN_ID: ${{ inputs.run_id || '' }}
+        run: |
+          mkdir -p /tmp/ci_artifacts
+          RUN_ID="$EXPLICIT_RUN_ID"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list \
+              --repo "${{ github.repository }}" \
+              --workflow ci.yml \
+              --commit "$HEAD_SHA" \
+              --status completed \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // empty')
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "ERROR: Could not find a ci.yml run for commit $HEAD_SHA" >&2
+            exit 1
+          fi
+          echo "Downloading output_files_* artifacts from run $RUN_ID..."
+          gh run download "$RUN_ID" \
+            --repo "${{ github.repository }}" \
+            --pattern 'output_files_*' \
+            --dir /tmp/ci_artifacts || true
+
+          ls -la /tmp/ci_artifacts
+
+      - name: Apply updates and pack bundles
+        id: apply
+        env:
+          CONTAINER_TAG: ${{ inputs.container_tag || 'spack-v1.2.2' }}
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import re
+          import shutil
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          artifacts_root = Path("/tmp/ci_artifacts")
+          manifest_path = Path("test/answers.manifest.json")
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          cache_dir = Path.home() / ".cache" / "sundials-answers"
+          container_tag = os.environ.get("CONTAINER_TAG", "spack-v1.2.2")
+
+          # Map ubuntu gcc artifact names: output_files_<index>_<precision>_<buildtype>_<tpls>
+          pattern = re.compile(r"^output_files_(32|64)_(single|double|extended)_([^_]+)_([^_]+)$")
+          by_target: dict[str, tuple[str, list[Path]]] = {}
+
+          for entry in sorted(artifacts_root.iterdir()):
+              if not entry.is_dir():
+                  continue
+              m = pattern.match(entry.name)
+              if not m:
+                  print(f"Skipping non-ubuntu-gcc artifact: {entry.name}")
+                  continue
+              precision = m.group(2)
+              target = f"linux-ubuntu24.04-x86_64/gcc/{container_tag}/{precision}"
+              by_target.setdefault(target, (precision, []))[1].append(entry)
+
+          if not by_target:
+              print("No matching ubuntu-gcc output_files_* artifacts found.")
+              sys.exit(0)
+
+          # CI only uploads the outputs of failed tests, so a new target would get an
+          # incomplete bundle. New targets need a full set of answers first.
+          missing = sorted(set(by_target) - set(manifest.get("targets", {})))
+          if missing:
+              sys.exit(
+                  f"ERROR: no existing answers for {', '.join(missing)}. Create a complete "
+                  "bundle with 'scripts/answersStore.py pack' first."
+              )
+
+          updated_targets = []
+          for target, (precision, artifact_dirs) in sorted(by_target.items()):
+              print(f"=== Processing target: {target} ===")
+              with tempfile.TemporaryDirectory() as tmp:
+                  work_dir = Path(tmp) / "answers"
+                  subprocess.run(
+                      [
+                          sys.executable,
+                          "scripts/answersStore.py",
+                          "pull",
+                          "--manifest",
+                          str(manifest_path),
+                          "--target",
+                          target,
+                          "--dest",
+                          str(work_dir),
+                          "--cache-dir",
+                          str(cache_dir),
+                      ],
+                      check=True,
+                  )
+
+                  # Track per-file contents across matrix jobs to catch conflicts
+                  seen_updates: dict[str, tuple[bytes, str]] = {}
+                  for art_dir in artifact_dirs:
+                      build_dirs = list(art_dir.glob("test/build_*")) + list(art_dir.glob("build_*"))
+                      for bdir in build_dirs:
+                          if not (bdir / "Testing" / "Temporary" / "LastTestsFailed.log").is_file():
+                              continue
+                          before = {
+                              p.relative_to(work_dir).as_posix(): p.read_bytes()
+                              for p in work_dir.rglob("*.out")
+                          }
+                          subprocess.run(
+                              [
+                                  sys.executable,
+                                  "scripts/updateOutFiles.py",
+                                  str(bdir),
+                                  str(work_dir),
+                                  "--copy",
+                                  "-v",
+                              ],
+                              check=True,
+                          )
+                          for p in work_dir.rglob("*.out"):
+                              rel = p.relative_to(work_dir).as_posix()
+                              data = p.read_bytes()
+                              if before.get(rel) != data:
+                                  if rel in seen_updates and seen_updates[rel][0] != data:
+                                      print(
+                                          f"CONFLICT: {rel} differs between "
+                                          f"{seen_updates[rel][1]} and {art_dir.name}",
+                                          file=sys.stderr,
+                                      )
+                                      sys.exit(1)
+                                  seen_updates[rel] = (data, art_dir.name)
+
+                  if not seen_updates:
+                      print(f"No .out updates detected for {target}.")
+                      continue
+
+                  subprocess.run(
+                      [
+                          sys.executable,
+                          "scripts/answersStore.py",
+                          "pack",
+                          str(work_dir),
+                          "--target",
+                          target,
+                          "--manifest",
+                          str(manifest_path),
+                          "--meta",
+                          "os=ubuntu-24.04",
+                          "--meta",
+                          "arch=x86_64",
+                          "--meta",
+                          "compiler=gcc",
+                          "--meta",
+                          f"deps={container_tag}",
+                          "--meta",
+                          f"container=ghcr.io/llnl/sundials-ci-int32-{precision}:{container_tag}",
+                          "--meta",
+                          f"precision={precision}",
+                          "--bundle-dir",
+                          "staged",
+                          "--cache",
+                          "--cache-dir",
+                          str(cache_dir),
+                      ],
+                      check=True,
+                  )
+                  updated_targets.append(target)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"updated={'true' if updated_targets else 'false'}\n")
+              f.write(f"targets={', '.join(updated_targets)}\n")
+          PY
+
+      # Committed locally only, so that the diff below can see the new manifest
+      - name: Commit updated manifest locally
+        if: steps.apply.outputs.updated == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add test/answers.manifest.json
+          git commit --allow-empty -m "Test: update answers manifest"
+
+      - name: Compute answer diff summary
+        if: steps.apply.outputs.updated == 'true'
+        env:
+          MODE: ${{ inputs.mode || 'both' }}
+          BASE_REF: ${{ steps.manifest.outputs.merge_base }}
+        run: |
+          python3 scripts/diffAnswers.py \
+            --base "$BASE_REF" \
+            --head HEAD \
+            --mode "$MODE" \
+            --format markdown \
+            --max-inline-bytes 40000 \
+            --full-diff-out answers_diff.patch >> "$GITHUB_STEP_SUMMARY"
+
+          # Keep PR comments numeric-only so raw .out content is never rendered in comments
+          python3 scripts/diffAnswers.py \
+            --base "$BASE_REF" \
+            --head HEAD \
+            --mode numeric \
+            --format markdown > answers_diff.md
+
+      - name: Upload full unified diff artifact
+        id: diff_artifact
+        if: steps.apply.outputs.updated == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: answers_diff.patch
+          path: answers_diff.patch
+          if-no-files-found: ignore
+
+      - name: Stage bundles, manifest, and summary for publishing
+        if: steps.apply.outputs.updated == 'true'
+        run: |
+          cp test/answers.manifest.json answers_diff.md staged/
+
+      - name: Upload staged bundles
+        if: steps.apply.outputs.updated == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: answers-staged
+          path: staged/
+
+  # Holds the registry token. Staged files are only hashed and pushed here,
+  # never extracted. Restrict the environment to the default branch.
+  publish:
+    needs: build
+    if: needs.build.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    environment: answers-publish
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout trusted scripts
+        uses: actions/checkout@v7
+
+      - name: Download staged bundles
+        uses: actions/download-artifact@v8
+        with:
+          name: answers-staged
+          path: staged
+
+      - name: Install oras
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
+
+      - name: Push bundles to ghcr.io
+        env:
+          ANSWERS_USER: ${{ secrets.ANSWERS_REGISTRY_USER }}
+          ANSWERS_TOKEN: ${{ secrets.ANSWERS_REGISTRY_TOKEN }}
+        run: |
+          echo "$ANSWERS_TOKEN" | oras login ghcr.io -u "$ANSWERS_USER" --password-stdin
+          python3 scripts/answersStore.py publish --manifest staged/answers.manifest.json --bundle-dir staged
+          oras logout ghcr.io
+
+      - name: Upload updated manifest
+        uses: actions/upload-artifact@v7
+        with:
+          name: answers-manifest-pr-${{ needs.build.outputs.number }}
+          path: staged/answers.manifest.json
+
+      - name: Post update comment on PR
+        uses: actions/github-script@v7
+        env:
+          TARGETS: ${{ needs.build.outputs.targets }}
+          PR_NUMBER: ${{ needs.build.outputs.number }}
+          HEAD_SHA: ${{ needs.build.outputs.head_sha }}
+          DIFF_URL: ${{ needs.build.outputs.diff_url }}
+        with:
+          script: |
+            const fs = require('fs');
+            const targets = process.env.TARGETS;
+            const number = process.env.PR_NUMBER;
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const header = [
+              `Pushed new answers for \`${targets}\`, built from the CI outputs of ${process.env.HEAD_SHA}.`,
+              '',
+              '> [!WARNING]',
+              `> Maintainers should view the [full diff here](${process.env.DIFF_URL || runUrl}) before updating the answer files. The table below is only a summary.`,
+              '',
+              'To use the new answers, a maintainer or the PR author can then run:',
+              '',
+              '```bash',
+              `gh pr checkout ${number} --repo ${context.repo.owner}/${context.repo.repo}`,
+              'rm -f test/answers.manifest.json',
+              `gh run download ${context.runId} --repo ${context.repo.owner}/${context.repo.repo} -n answers-manifest-pr-${number} -D test`,
+              'git add test/answers.manifest.json',
+              'git commit -s -m "Test: update answers manifest"',
+              'git push',
+              '```',
+              '',
+              '',
+            ].join('\n');
+            const footer = `\n\nSee the [workflow run summary](${runUrl}) and \`answers_diff.patch\` artifact for the full unified diff.`;
+            let diff = fs.readFileSync('staged/answers_diff.md', 'utf8');
+            if (diff.length > 50000) {
+              diff = diff.slice(0, 50000) + '\n\n_Diff truncated; see the workflow run._';
+            }
+            const body = header + diff + footer;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: parseInt(number, 10),
+              body,
+            });
