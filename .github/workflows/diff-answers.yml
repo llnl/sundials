@@ -25,7 +25,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
   pull-requests: write
 
 jobs:
@@ -38,13 +37,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install oras
-        uses: oras-project/setup-oras@v1
-
-      - name: Login to ghcr.io
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "$GITHUB_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
 
       - name: Restore oracle bundle cache
         uses: actions/cache@v4
@@ -56,17 +49,11 @@ jobs:
 
       - name: Compute oracle diff
         id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+          HEAD: ${{ github.event.pull_request.head.sha || inputs.head }}
+          MODE: ${{ inputs.mode || 'both' }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-            HEAD="${{ github.event.pull_request.head.sha }}"
-            MODE="both"
-          else
-            BASE="${{ inputs.base }}"
-            HEAD="${{ inputs.head }}"
-            MODE="${{ inputs.mode }}"
-          fi
-
           python3 scripts/diffAnswers.py \
             --base "$BASE" \
             --head "$HEAD" \
@@ -90,7 +77,8 @@ jobs:
           if-no-files-found: ignore
 
       - name: Post or update PR diff comment
-        if: github.event_name == 'pull_request'
+        # Fork PRs get a read-only token and cannot comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/github-script@v7
         with:
           script: |
@@ -108,7 +96,7 @@ jobs:
               issue_number,
               per_page: 100,
             });
-            const existing = comments.find(c => c.body && c.body.includes(marker));
+            const existing = comments.find(c => c.body && c.body.includes(marker) && c.user.login === 'github-actions[bot]');
 
             if (existing) {
               await github.rest.issues.updateComment({

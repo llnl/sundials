@@ -32,7 +32,8 @@ import hashlib
 import io
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 import shutil
 import subprocess
 import sys
@@ -40,9 +41,64 @@ import tarfile
 import tempfile
 
 SCHEMA_VERSION = 1
-DEFAULT_REGISTRY = "ghcr.io/llnl/sundials-answers"
+DEFAULT_REGISTRY = "ghcr.io/sundials-codes/sundials-answers"
 DEFAULT_MANIFEST = Path("test/answers.manifest.json")
 ARTIFACT_TYPE = "application/vnd.llnl.sundials.answers.v1"
+
+
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
+DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
+TARGET_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*(/[A-Za-z0-9][A-Za-z0-9._+-]*)*")
+
+
+def validate_manifest(data: dict, registry: str = DEFAULT_REGISTRY) -> dict:
+    """Reject manifests with unexpected registries, hashes, or paths.
+
+    Manifests come from pull requests, so every value used to build a path or
+    an OCI reference is treated as untrusted.
+    """
+    if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError("Unsupported or missing manifest schema_version")
+    if data.setdefault("registry", registry) != registry:
+        raise ValueError(f"Unexpected registry {data['registry']!r}; expected {registry!r}")
+    targets = data.setdefault("targets", {})
+    if not isinstance(targets, dict):
+        raise ValueError("Manifest 'targets' must be an object")
+    for target, entry in targets.items():
+        if not TARGET_RE.fullmatch(target):
+            raise ValueError(f"Invalid target key {target!r}")
+        if not isinstance(entry, dict):
+            raise ValueError(f"Invalid entry for {target}")
+        if not SHA256_RE.fullmatch(str(entry.get("bundle_sha256", ""))):
+            raise ValueError(f"Invalid bundle_sha256 for {target}")
+        digest = entry.get("digest")
+        if digest is not None and not DIGEST_RE.fullmatch(str(digest)):
+            raise ValueError(f"Invalid digest for {target}")
+        files = entry.get("files")
+        if not isinstance(files, dict):
+            raise ValueError(f"Missing file hashes for {target}")
+        for name, sha in files.items():
+            path = PurePosixPath(name)
+            if (
+                not name
+                or path.is_absolute()
+                or ".." in path.parts
+                or "\\" in name
+                or not name.isprintable()
+                or path.as_posix() != name
+            ):
+                raise ValueError(f"Unsafe file name {name!r} in {target}")
+            if not SHA256_RE.fullmatch(str(sha)):
+                raise ValueError(f"Invalid hash for {name!r} in {target}")
+    return data
+
+
+def verify_files(root: Path, expected: dict[str, str]) -> None:
+    """Require the files under root to match the manifest's hashes exactly."""
+    actual = {k: sha256_file(p) for k, p in collect_answer_files(root, suffix="").items()}
+    if actual != expected:
+        bad = sorted(k for k in set(actual) | set(expected) if actual.get(k) != expected.get(k))
+        raise RuntimeError(f"Bundle contents do not match manifest file hashes: {bad[:5]}")
 
 
 def default_cache_dir() -> Path:
@@ -71,6 +127,8 @@ def collect_answer_files(source_dir: Path, suffix: str = ".out") -> dict[str, Pa
             if suffix and not name.endswith(suffix):
                 continue
             abs_path = Path(root) / name
+            if abs_path.is_symlink() or not abs_path.is_file():
+                raise RuntimeError(f"Not a regular file: {abs_path}")
             rel_path = abs_path.relative_to(source_dir).as_posix()
             found[rel_path] = abs_path
     return found
@@ -105,22 +163,16 @@ def build_deterministic_bundle(
     return bundle_sha256, file_hashes
 
 
-def load_manifest(path: Path) -> dict:
+def load_manifest(path: Path, registry: str = DEFAULT_REGISTRY) -> dict:
     if not path.is_file():
         return {
             "schema_version": SCHEMA_VERSION,
-            "registry": DEFAULT_REGISTRY,
+            "registry": registry,
             "targets": {},
         }
     with path.open("r", encoding="utf-8") as f:
         data = json.load(f)
-    if data.get("schema_version") != SCHEMA_VERSION:
-        raise ValueError(
-            f"Unsupported manifest schema_version {data.get('schema_version')!r} in {path}"
-        )
-    data.setdefault("registry", DEFAULT_REGISTRY)
-    data.setdefault("targets", {})
-    return data
+    return validate_manifest(data, registry)
 
 
 def save_manifest(path: Path, data: dict) -> None:
@@ -205,7 +257,10 @@ def safe_extract_tarball(tarball: Path, dest_dir: Path) -> None:
             if not (member.isfile() or member.isdir()):
                 raise RuntimeError(f"Unsafe non-regular entry in tarball: {member.name}")
             member_path = (dest_root / member.name).resolve()
-            if not str(member_path).startswith(str(dest_root) + os.sep) and member_path != dest_root:
+            if (
+                not str(member_path).startswith(str(dest_root) + os.sep)
+                and member_path != dest_root
+            ):
                 raise RuntimeError(f"Unsafe path in tarball: {member.name}")
         if sys.version_info >= (3, 12):
             tf.extractall(dest_root, filter="data")
@@ -232,9 +287,7 @@ def ensure_target_extracted(
         cached_root.mkdir(parents=True, exist_ok=True)
         if not tarball_path.is_file():
             digest = entry.get("digest")
-            ref = entry.get("ref") or (
-                f"{registry}@{digest}" if digest else f"{registry}:sha256-{bundle_sha256}"
-            )
+            ref = f"{registry}@{digest}" if digest else f"{registry}:sha256-{bundle_sha256}"
             with tempfile.TemporaryDirectory(dir=cached_root) as tmp:
                 pulled = oras_pull(ref, Path(tmp))
                 shutil.move(str(pulled), str(tarball_path))
@@ -248,7 +301,15 @@ def ensure_target_extracted(
 
         with tempfile.TemporaryDirectory(dir=cached_root) as tmp_extract:
             safe_extract_tarball(tarball_path, Path(tmp_extract))
-            shutil.move(tmp_extract, str(extracted_dir))
+            # Move the contents into place under a name we control
+            shutil.copytree(tmp_extract, extracted_dir)
+
+    # Always verify, including cache hits
+    try:
+        verify_files(extracted_dir, entry["files"])
+    except RuntimeError:
+        shutil.rmtree(extracted_dir, ignore_errors=True)
+        raise
 
     if dest_dir is not None:
         if dest_dir.exists():
@@ -281,9 +342,8 @@ def cmd_hash_dir(args: argparse.Namespace) -> int:
 
 def cmd_pack(args: argparse.Namespace) -> int:
     manifest_path = Path(args.manifest)
-    manifest = load_manifest(manifest_path)
-    registry = args.registry or manifest.get("registry", DEFAULT_REGISTRY)
-    manifest["registry"] = registry
+    registry = args.registry or DEFAULT_REGISTRY
+    manifest = load_manifest(manifest_path, registry)
 
     with tempfile.TemporaryDirectory() as tmp:
         tarball = Path(args.out) if args.out else Path(tmp) / "answers.tar.gz"
@@ -294,6 +354,11 @@ def cmd_pack(args: argparse.Namespace) -> int:
         digest = ""
         if args.push:
             digest = oras_push(registry, tag, tarball)
+
+        if args.bundle_dir:
+            bundle_dir = Path(args.bundle_dir)
+            bundle_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(tarball, bundle_dir / f"{bundle_sha}.tar.gz")
 
         if args.cache:
             cache_root = Path(args.cache_dir) / bundle_sha
@@ -339,9 +404,42 @@ def cmd_pack(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_publish(args: argparse.Namespace) -> int:
+    """Push bundles staged by 'pack --bundle-dir' and record their digests."""
+    registry = args.registry or DEFAULT_REGISTRY
+    manifest_path = Path(args.manifest)
+    manifest = load_manifest(manifest_path, registry)
+    bundles = sorted(Path(args.bundle_dir).glob("*.tar.gz"))
+    if not bundles:
+        raise RuntimeError(f"No bundles found in {args.bundle_dir}")
+
+    work = []
+    for bundle in bundles:
+        sha = sha256_file(bundle)
+        entries = [e for e in manifest["targets"].values() if e["bundle_sha256"] == sha]
+        if bundle.name != f"{sha}.tar.gz" or not entries:
+            raise RuntimeError(f"Bundle {bundle.name} does not match the manifest")
+        work.append((bundle, sha, entries))
+
+    for bundle, sha, entries in work:
+        with tempfile.TemporaryDirectory() as tmp:
+            tarball = Path(tmp) / "answers.tar.gz"
+            shutil.copy2(bundle, tarball)
+            digest = oras_push(registry, f"sha256-{sha}", tarball)
+        if not DIGEST_RE.fullmatch(digest):
+            raise RuntimeError(f"Unexpected digest from oras push: {digest!r}")
+        for entry in entries:
+            entry["digest"] = digest
+            entry["ref"] = f"{registry}@{digest}"
+        print(f"Pushed {registry}@{digest}")
+
+    save_manifest(manifest_path, manifest)
+    return 0
+
+
 def cmd_pull(args: argparse.Namespace) -> int:
-    manifest = load_manifest(Path(args.manifest))
-    registry = args.registry or manifest.get("registry", DEFAULT_REGISTRY)
+    registry = args.registry or DEFAULT_REGISTRY
+    manifest = load_manifest(Path(args.manifest), registry)
     cache_dir = Path(args.cache_dir)
 
     targets = [args.target] if args.target else sorted(manifest["targets"].keys())
@@ -398,6 +496,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("--registry", help=f"OCI registry repo (default: {DEFAULT_REGISTRY})")
     p_pack.add_argument("--out", help="Optional output path for the generated .tar.gz bundle")
     p_pack.add_argument("--suffix", default=".out", help="File suffix to include (default: .out)")
+    p_pack.add_argument("--bundle-dir", help="Also save the bundle here for a later 'publish'")
     p_pack.add_argument("--push", action="store_true", help="Push bundle to ghcr.io via oras")
     p_pack.add_argument(
         "--cache",
@@ -411,6 +510,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_pack.set_defaults(func=cmd_pack)
 
+    p_publish = sub.add_parser("publish", help="Push staged bundles and record their digests")
+    p_publish.add_argument("--manifest", required=True, help="Manifest to update in place")
+    p_publish.add_argument("--bundle-dir", required=True, help="Directory of staged bundles")
+    p_publish.add_argument("--registry", help=f"OCI registry repo (default: {DEFAULT_REGISTRY})")
+    p_publish.set_defaults(func=cmd_publish)
+
     p_pull = sub.add_parser("pull", help="Pull and extract oracle bundles referenced by a manifest")
     p_pull.add_argument(
         "--manifest",
@@ -418,7 +523,9 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Path to manifest JSON (default: {DEFAULT_MANIFEST})",
     )
     p_pull.add_argument("--target", help="Pull only a single target key")
-    p_pull.add_argument("--dest", help="Optional destination directory to copy extracted files into")
+    p_pull.add_argument(
+        "--dest", help="Optional destination directory to copy extracted files into"
+    )
     p_pull.add_argument("--registry", help=f"OCI registry repo (default: {DEFAULT_REGISTRY})")
     p_pull.add_argument(
         "--cache-dir",

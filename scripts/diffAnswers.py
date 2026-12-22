@@ -43,6 +43,7 @@ import answersStore  # noqa: E402
 # Tokenize signed floats (with optional exponent), signed ints, or non-whitespace chunks
 NUMBER_RE = re.compile(r"^[+-]?(?:(?:\d+\.\d*|\.\d+)(?:[eEdD][+-]?\d+)?|\d+[eEdD][+-]?\d+)$")
 INT_RE = re.compile(r"^[+-]?\d+$")
+NONFINITE_RE = re.compile(r"^[+-]?(?:nan|inf|infinity)$", re.IGNORECASE)
 TOKEN_RE = re.compile(r"[^\s=,;:\[\]()]+")
 
 
@@ -59,6 +60,7 @@ class FileDiff:
     max_rel_diff: float | None = None
     int_changes: list[str] = field(default_factory=list)
     text_only_lines: int = 0
+    new_nonfinite: int = 0
     unified_diff: str = ""
 
 
@@ -146,6 +148,11 @@ def compute_numeric_stats(old_text: str, new_text: str) -> dict:
     }
 
 
+def count_nonfinite(text: str) -> int:
+    """Count NaN and Inf values in an answer file."""
+    return sum(1 for tok in TOKEN_RE.findall(text) if NONFINITE_RE.match(tok))
+
+
 def _guess_int_label(line: str, value: str) -> str:
     """Try to extract a short preceding label like 'nst' from 'nst = 57'."""
     m = re.search(rf"([A-Za-z_][A-Za-z0-9_]*)\s*[:=]\s*{re.escape(value)}\b", line)
@@ -197,6 +204,8 @@ def diff_file_pair(
         new_lines=len(new_text.splitlines()),
     )
 
+    fd.new_nonfinite = max(0, count_nonfinite(new_text) - count_nonfinite(old_text))
+
     if mode in ("numeric", "both"):
         if status == "modified":
             stats = compute_numeric_stats(old_text, new_text)
@@ -212,25 +221,44 @@ def diff_file_pair(
     if mode in ("unified", "both"):
         fromfile = f"a/{target}/{filename}" if old_path else "/dev/null"
         tofile = f"b/{target}/{filename}" if new_path else "/dev/null"
-        fd.unified_diff = compute_unified_diff(old_text, new_text, fromfile, tofile, context=context)
+        fd.unified_diff = compute_unified_diff(
+            old_text, new_text, fromfile, tofile, context=context
+        )
 
     return fd
 
 
 def load_manifest_at_ref(git_ref: str, manifest_rel: str) -> dict:
+    # A bad ref is an error; only a valid commit without a manifest is "empty"
     proc = subprocess.run(
-        ["git", "show", f"{git_ref}:{manifest_rel}"],
+        ["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{git_ref}^{{commit}}"],
         capture_output=True,
         text=True,
     )
     if proc.returncode != 0:
-        # Treat missing manifest at base ref as empty (initial rollout)
+        raise ValueError(f"Invalid or unavailable git ref: {git_ref!r}")
+    commit = proc.stdout.strip()
+
+    listing = subprocess.run(
+        ["git", "ls-tree", "--full-tree", "--name-only", commit, "--", manifest_rel],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    if not listing.stdout.strip():
+        # No manifest at this commit (initial rollout)
         return {
             "schema_version": answersStore.SCHEMA_VERSION,
             "registry": answersStore.DEFAULT_REGISTRY,
             "targets": {},
         }
-    return json.loads(proc.stdout)
+    proc = subprocess.run(
+        ["git", "show", f"{commit}:{manifest_rel}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return answersStore.validate_manifest(json.loads(proc.stdout))
 
 
 def diff_directories(
@@ -276,8 +304,10 @@ def diff_manifests(
         old_entry = old_targets.get(target)
         new_entry = new_targets.get(target)
 
-        if old_entry and new_entry and old_entry.get("bundle_sha256") == new_entry.get(
-            "bundle_sha256"
+        if (
+            old_entry
+            and new_entry
+            and old_entry.get("bundle_sha256") == new_entry.get("bundle_sha256")
         ):
             continue
 
@@ -297,14 +327,18 @@ def diff_manifests(
 
         old_dir = (
             answersStore.ensure_target_extracted(
-                old_entry, old_manifest.get("registry", answersStore.DEFAULT_REGISTRY), cache_dir
+                old_entry,
+                old_manifest.get("registry", answersStore.DEFAULT_REGISTRY),
+                cache_dir,
             )
             if old_entry
             else None
         )
         new_dir = (
             answersStore.ensure_target_extracted(
-                new_entry, new_manifest.get("registry", answersStore.DEFAULT_REGISTRY), cache_dir
+                new_entry,
+                new_manifest.get("registry", answersStore.DEFAULT_REGISTRY),
+                cache_dir,
             )
             if new_entry
             else None
@@ -327,10 +361,14 @@ def _fmt_float(val: float | None) -> str:
 def _escape_md_cell(text: str) -> str:
     """Escape characters that could break or spoof Markdown table cells."""
     return (
-        text.replace("\r", " ")
+        text.replace("&", "&amp;")
+        .replace("\r", " ")
         .replace("\n", " ")
         .replace("|", "\\|")
-        .replace("`", "\\`")
+        .replace("`", "&#96;")
+        .replace("[", "&#91;")
+        .replace("]", "&#93;")
+        .replace("@", "&#64;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
     )
@@ -353,6 +391,8 @@ def format_text(diffs: list[FileDiff], mode: str) -> str:
             if fd.status == "modified":
                 parts = [
                     f"lines={fd.changed_lines}",
+                    f"text_diffs={fd.text_only_lines}",
+                    f"new_nonfinite={fd.new_nonfinite}",
                     f"float_diffs={fd.float_diffs}",
                     f"max_abs={_fmt_float(fd.max_abs_diff)}",
                     f"max_rel={_fmt_float(fd.max_rel_diff)}",
@@ -378,16 +418,28 @@ def format_markdown(
     max_inline_bytes: int,
     full_diff_name: str | None = None,
 ) -> str:
-    lines: list[str] = ["<!-- sundials-answers-diff -->", "### Oracle Answer Diff Summary", ""]
+    diffs = sorted(diffs, key=lambda fd: fd.new_nonfinite == 0)
+    lines: list[str] = [
+        "<!-- sundials-answers-diff -->",
+        "### Oracle Answer Diff Summary",
+        "",
+    ]
     if not diffs:
         lines.append("No oracle answer differences found.")
         return "\n".join(lines)
 
+    nonfinite = [fd for fd in diffs if fd.new_nonfinite]
+    if nonfinite:
+        lines += [
+            f"**Warning: {len(nonfinite)} file(s) contain new NaN or Inf values.**",
+            "",
+        ]
+
     if mode in ("numeric", "both"):
         lines.append(
-            "| Target | File | Status | Lines | Float Δs | Max Abs Δ | Max Rel Δ | Int Changes |"
+            "| Target | File | Status | Lines | Text Δs | New NaN/Inf | Float Δs | Max Abs Δ | Max Rel Δ | Int Changes |"
         )
-        lines.append("| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :--- |")
+        lines.append("| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |")
         for fd in diffs:
             int_summary = ", ".join(fd.int_changes[:3])
             if len(fd.int_changes) > 3:
@@ -398,7 +450,9 @@ def format_markdown(
             safe_file = _escape_md_cell(fd.filename)
             safe_int = _escape_md_cell(int_summary)
             lines.append(
-                f"| `{safe_target}` | `{safe_file}` | {fd.status} | {fd.changed_lines} "
+                f"| <code>{safe_target}</code> | <code>{safe_file}</code> | {fd.status} | {fd.changed_lines} "
+                f"| {fd.text_only_lines if fd.status == 'modified' else '—'} "
+                f"| {f'**{fd.new_nonfinite}**' if fd.new_nonfinite else '0'} "
                 f"| {fd.float_diffs if fd.status == 'modified' else '—'} "
                 f"| `{_fmt_float(fd.max_abs_diff)}` | `{_fmt_float(fd.max_rel_diff)}` "
                 f"| {safe_int} |"
@@ -448,8 +502,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--base",
-        default="origin/main",
-        help="Base git ref for manifest diff (default: origin/main)",
+        default="origin/develop",
+        help="Base git ref for manifest diff (default: origin/develop)",
     )
     parser.add_argument(
         "--head",

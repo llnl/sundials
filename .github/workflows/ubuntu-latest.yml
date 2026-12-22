@@ -56,6 +56,19 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: true
+      # Extended precision is build-only, and other container tags (e.g.,
+      # spack-develop) have no stored answers and use the defaults in docker.sh
+      - name: Install oras
+        if: matrix.precision != 'extended' && inputs.container_tag == 'spack-v1.2.2'
+        uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
+      - name: Pull test answers
+        if: matrix.precision != 'extended' && inputs.container_tag == 'spack-v1.2.2'
+        env:
+          TARGET: linux-ubuntu24.04-x86_64/gcc/${{ inputs.container_tag }}/${{ matrix.precision }}
+        run: |
+          dest="$GITHUB_WORKSPACE/test/answers_store"
+          python3 scripts/answersStore.py pull --target "$TARGET" --dest "$dest"
+          echo "SUNDIALS_TEST_ANSWER_DIR=$dest" >> "$GITHUB_ENV"
       - name: Run test_driver.sh
         uses: ./.github/actions/test-driver
         with:
@@ -75,7 +88,8 @@ jobs:
           from pathlib import Path
 
           workspace = Path(os.environ.get("GITHUB_WORKSPACE", "."))
-          baseline_dir = workspace / "test" / "answers" / "linux-ubuntu20.04-x86_64" / "gcc-9.4.0" / "${{ matrix.precision }}"
+          default_dir = workspace / "test" / "answers" / "linux-ubuntu20.04-x86_64" / "gcc-9.4.0" / "${{ matrix.precision }}"
+          baseline_dir = Path(os.environ.get("SUNDIALS_TEST_ANSWER_DIR") or default_dir)
           summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
           patch_out = workspace / "answers_diff.patch"
 
