@@ -70,6 +70,7 @@ jobs:
               '### Oracle Answer Mismatch in CI',
               '',
               `Detected output differences in [CI run ${run.id}](${run.html_url}).`,
+              'See the job summary and `answers_diff_*` artifacts on that run for the full unified diff.',
               'Comment `/update-answers` if these changes are expected.',
               '',
             ].join('\n');

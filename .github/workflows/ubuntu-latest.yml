@@ -131,9 +131,21 @@ jobs:
           with summary_path.open("a", encoding="utf-8") as f:
               f.write(proc.stdout)
               f.write("\n")
-          md_out = workspace / "answers_diff.md"
-          md_out.write_text(proc.stdout + "\n", encoding="utf-8")
           print(proc.stdout)
+
+          # Generate a compact numeric-only summary for the PR comment
+          summary_cmd = [
+              arg if arg != "both" else "numeric"
+              for arg in cmd
+          ]
+          # Drop --full-diff-out from the second invocation
+          if "--full-diff-out" in summary_cmd:
+              idx = summary_cmd.index("--full-diff-out")
+              del summary_cmd[idx : idx + 2]
+          sproc = subprocess.run(summary_cmd, capture_output=True, text=True)
+          if sproc.returncode == 0:
+              md_out = workspace / "answers_diff.md"
+              md_out.write_text(sproc.stdout + "\n", encoding="utf-8")
           PY
       - name: Archive oracle diff summary from failed build
         uses: actions/upload-artifact@v7
