@@ -251,6 +251,7 @@ static int IDAHandleFailure(IDAMem IDA_mem, int sflag);
 /* Functions for rootfinding */
 
 static int IDARcheck1(IDAMem IDA_mem);
+static int IDARcheckRestart(IDAMem IDA_mem);
 static int IDARcheck2(IDAMem IDA_mem);
 static int IDARcheck3(IDAMem IDA_mem, sunrealtype tout, int itask);
 static int IDARootfind(IDAMem IDA_mem);
@@ -525,6 +526,8 @@ int IDAInit(void* ida_mem, IDAResFn res, sunrealtype t0, N_Vector yy0,
   IDA_mem->ida_nrtfn   = 0;
   IDA_mem->ida_gactive = NULL;
   IDA_mem->ida_mxgnull = 1;
+
+  IDA_mem->ida_root_restart = SUNFALSE;
 
   /* Initial setup not done yet */
 
@@ -818,6 +821,12 @@ int IDARootInit(void* ida_mem, int nrtfn, IDARootFn g)
   SUNDIALS_MARK_FUNCTION_BEGIN(IDA_PROFILER);
 
   nrt = (nrtfn < 0) ? 0 : nrtfn;
+
+  /* The saved values of g are no longer valid. If this call is made
+     before a continuation call to IDASolve, the root data are
+     re-initialized there (see IDARcheckRestart); otherwise IDARcheck1
+     initializes them. */
+  IDA_mem->ida_root_restart = SUNTRUE;
 
   /* If rerunning IDARootInit() with a different number of root
      functions (changing number of gfun components), then free
@@ -1199,6 +1208,7 @@ int IDASolve(void* ida_mem, sunrealtype tout, sunrealtype* tret, N_Vector yret,
     IDA_mem->ida_kused = 0; /* set in case of an error return before a step */
 
     /* Check for exact zeros of the root functions at or near t0. */
+    IDA_mem->ida_root_restart = SUNFALSE;
     if (IDA_mem->ida_nrtfn > 0)
     {
       ier = IDARcheck1(IDA_mem);
@@ -1237,7 +1247,11 @@ int IDASolve(void* ida_mem, sunrealtype tout, sunrealtype* tret, N_Vector yret,
     {
       irfndp = IDA_mem->ida_irfnd;
 
-      ier = IDARcheck2(IDA_mem);
+      /* If IDARootInit was called since the last return, the saved
+         values of g belong to the old root functions: re-initialize them
+         at tretlast. Otherwise check the last root found, if any. */
+      if (IDA_mem->ida_root_restart) { ier = IDARcheckRestart(IDA_mem); }
+      else { ier = IDARcheck2(IDA_mem); }
 
       if (ier == CLOSERT)
       {
@@ -3529,6 +3543,91 @@ static int IDARcheck1(IDAMem IDA_mem)
       IDA_mem->ida_glo[i]     = IDA_mem->ida_ghi[i];
     }
   }
+  return (IDA_SUCCESS);
+}
+
+/*
+ * IDARcheckRestart
+ *
+ * This routine re-initializes the rootfinding memory information when
+ * IDARootInit was called before a continuation call to IDASolve. The
+ * search restarts at tlo = tretlast, the last value of tret returned
+ * by IDASolve, so that roots in (tretlast, tn] are not missed, and
+ * glo = g(tlo, y(tlo), y'(tlo)) is evaluated with the current root
+ * functions. As in IDARcheck1, a g_i that is zero at tlo is made
+ * inactive unless it is nonzero at tlo+(small increment).
+ *
+ * This routine returns an int equal to:
+ *  IDA_RTFUNC_FAIL < 0 if the g function failed, or
+ *  IDA_SUCCESS     = 0 otherwise.
+ */
+
+static int IDARcheckRestart(IDAMem IDA_mem)
+{
+  int i, retval;
+  sunrealtype smallh, hratio, tplus;
+  sunbooleantype zroot;
+
+  for (i = 0; i < IDA_mem->ida_nrtfn; i++)
+  {
+    IDA_mem->ida_iroots[i]  = 0;
+    IDA_mem->ida_gactive[i] = SUNTRUE;
+  }
+  IDA_mem->ida_tlo  = IDA_mem->ida_tretlast;
+  IDA_mem->ida_ttol = ((SUNRabs(IDA_mem->ida_tn) + SUNRabs(IDA_mem->ida_hh)) *
+                       IDA_mem->ida_uround * HUNDRED);
+
+  /* Evaluate g at tlo and check for zero values. */
+  (void)IDAGetSolution(IDA_mem, IDA_mem->ida_tlo, IDA_mem->ida_yy,
+                       IDA_mem->ida_yp);
+  retval = IDA_mem->ida_gfun(IDA_mem->ida_tlo, IDA_mem->ida_yy, IDA_mem->ida_yp,
+                             IDA_mem->ida_glo, IDA_mem->ida_user_data);
+  IDA_mem->ida_nge++;
+  if (retval != 0) { return (IDA_RTFUNC_FAIL); }
+
+  zroot = SUNFALSE;
+  for (i = 0; i < IDA_mem->ida_nrtfn; i++)
+  {
+    if (SUNRabs(IDA_mem->ida_glo[i]) == ZERO)
+    {
+      zroot                   = SUNTRUE;
+      IDA_mem->ida_gactive[i] = SUNFALSE;
+    }
+  }
+
+  if (zroot)
+  {
+    /* Some g_i is zero at tlo; look at g at tlo+(small increment). */
+    smallh = (IDA_mem->ida_hh > ZERO) ? IDA_mem->ida_ttol : -IDA_mem->ida_ttol;
+    tplus  = IDA_mem->ida_tlo + smallh;
+    if ((tplus - IDA_mem->ida_tn) * IDA_mem->ida_hh >= ZERO)
+    {
+      hratio = smallh / IDA_mem->ida_hh;
+      N_VLinearSum(ONE, IDA_mem->ida_yy, hratio, IDA_mem->ida_phi[1],
+                   IDA_mem->ida_yy);
+    }
+    else
+    {
+      (void)IDAGetSolution(IDA_mem, tplus, IDA_mem->ida_yy, IDA_mem->ida_yp);
+    }
+    retval = IDA_mem->ida_gfun(tplus, IDA_mem->ida_yy, IDA_mem->ida_yp,
+                               IDA_mem->ida_ghi, IDA_mem->ida_user_data);
+    IDA_mem->ida_nge++;
+    if (retval != 0) { return (IDA_RTFUNC_FAIL); }
+
+    /* Activate the components of g that were zero at tlo but are not
+       zero at tlo+smallh. */
+    for (i = 0; i < IDA_mem->ida_nrtfn; i++)
+    {
+      if (!IDA_mem->ida_gactive[i] && SUNRabs(IDA_mem->ida_ghi[i]) != ZERO)
+      {
+        IDA_mem->ida_gactive[i] = SUNTRUE;
+        IDA_mem->ida_glo[i]     = IDA_mem->ida_ghi[i];
+      }
+    }
+  }
+
+  IDA_mem->ida_root_restart = SUNFALSE;
   return (IDA_SUCCESS);
 }
 

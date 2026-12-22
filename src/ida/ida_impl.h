@@ -303,6 +303,8 @@ typedef struct IDAMemRec
   long int ida_nge;       /* counter for g evaluations                       */
   sunbooleantype* ida_gactive; /* array with active/inactive event functions      */
   int ida_mxgnull; /* number of warning messages about possible g==0  */
+  sunbooleantype ida_root_restart; /* SUNTRUE if IDARootInit was called after
+                                     the first step, so glo must be reset   */
 
   /*---------------------------
     Inequality Constraints Data
