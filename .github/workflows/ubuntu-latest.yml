@@ -65,6 +65,81 @@ jobs:
           phase: ${{ matrix.precision == 'extended' && 'BUILD' || '' }}
         env:
           CMAKE_BUILD_TYPE: ${{ matrix.buildtype }}
+      - name: Generate oracle diff summary for failed tests
+        if: failure() && matrix.precision != 'extended'
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          workspace = Path(os.environ.get("GITHUB_WORKSPACE", "."))
+          baseline_dir = workspace / "test" / "answers" / "linux-ubuntu20.04-x86_64" / "gcc-9.4.0" / "${{ matrix.precision }}"
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          patch_out = workspace / "answers_diff.patch"
+
+          if not baseline_dir.is_dir():
+              print(f"Baseline directory not found: {baseline_dir}")
+              sys.exit(0)
+
+          build_dirs = sorted((workspace / "test").glob("build_*"))
+          failed_tests = set()
+          output_dirs = []
+          for bdir in build_dirs:
+              failed_log = bdir / "Testing" / "Temporary" / "LastTestsFailed.log"
+              out_dir = bdir / "Testing" / "output"
+              if not failed_log.is_file() or not out_dir.is_dir():
+                  continue
+              output_dirs.append(out_dir)
+              for line in failed_log.read_text(encoding="utf-8", errors="replace").splitlines():
+                  parts = line.split(":", 1)
+                  if len(parts) == 2 and parts[1].strip():
+                      failed_tests.add(parts[1].strip() + ".out")
+
+          if not output_dirs or not failed_tests:
+              print("No failed test output files found (likely a build/configure failure).")
+              sys.exit(0)
+
+          target_label = "linux-ubuntu24.04-x86_64/gcc/${{ inputs.container_tag }}/${{ matrix.precision }}"
+          cmd = [
+              sys.executable,
+              str(workspace / "scripts" / "diffAnswers.py"),
+              "--old-dir",
+              str(baseline_dir),
+              "--new-dir",
+              str(output_dirs[0]),
+              "--target",
+              target_label,
+              "--mode",
+              "both",
+              "--format",
+              "markdown",
+              "--max-inline-bytes",
+              "40000",
+              "--full-diff-out",
+              str(patch_out),
+          ]
+          for test_name in sorted(failed_tests):
+              cmd.extend(["--test", test_name])
+
+          proc = subprocess.run(cmd, capture_output=True, text=True)
+          if proc.returncode != 0:
+              print(proc.stderr, file=sys.stderr)
+              sys.exit(0)
+
+          with summary_path.open("a", encoding="utf-8") as f:
+              f.write(proc.stdout)
+              f.write("\n")
+          print(proc.stdout)
+          PY
+      - name: Archive oracle diff patch from failed build
+        uses: actions/upload-artifact@v7
+        if: failure() && matrix.precision != 'extended'
+        with:
+          name: answers_diff_${{ matrix.indexsize }}_${{ matrix.precision }}_${{ matrix.buildtype }}_${{ matrix.tpls }}
+          path: ${{ github.workspace }}/answers_diff.patch
+          if-no-files-found: ignore
       - name: Archive build files from failed build
         uses: actions/upload-artifact@v7
         if: failure()
