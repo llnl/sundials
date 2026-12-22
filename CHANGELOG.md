@@ -57,6 +57,10 @@ Jacobians (CSC format only) for all SUNDIALS packages.
 
 ### Bug Fixes
 
+Fixed a bug in the root finding algorithms of ARKODE, CVODE(S), and IDA(S) where
+the secant step could leave the bracket `[tlo, thi]` when the product of the
+bracket width and the root function value was subnormal.
+
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.
