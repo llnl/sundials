@@ -93,6 +93,17 @@ jobs:
           ref: ${{ steps.pr.outputs.base_ref }}
           fetch-depth: 0
 
+      - name: Checkout trusted scripts from base branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.pr.outputs.base_ref }}
+          path: .base_tools
+          sparse-checkout: |
+            scripts/answersStore.py
+            scripts/diffAnswers.py
+            scripts/updateOutFiles.py
+          sparse-checkout-cone-mode: false
+
       - name: Install oras
         uses: oras-project/setup-oras@v1
 
@@ -180,7 +191,7 @@ jobs:
                       subprocess.run(
                           [
                               sys.executable,
-                              "scripts/answersStore.py",
+                              ".base_tools/scripts/answersStore.py",
                               "pull",
                               "--manifest",
                               str(manifest_path),
@@ -210,7 +221,7 @@ jobs:
                           subprocess.run(
                               [
                                   sys.executable,
-                                  "scripts/updateOutFiles.py",
+                                  ".base_tools/scripts/updateOutFiles.py",
                                   str(bdir),
                                   str(work_dir),
                                   "--copy",
@@ -238,7 +249,7 @@ jobs:
                   subprocess.run(
                       [
                           sys.executable,
-                          "scripts/answersStore.py",
+                          ".base_tools/scripts/answersStore.py",
                           "pack",
                           str(work_dir),
                           "--target",
@@ -292,13 +303,28 @@ jobs:
         run: |
           MODE="${{ inputs.mode || 'both' }}"
           BASE_REF="origin/${{ steps.pr.outputs.base_ref }}"
-          python3 scripts/diffAnswers.py \
+          python3 .base_tools/scripts/diffAnswers.py \
             --base "$BASE_REF" \
             --head HEAD \
             --mode "$MODE" \
             --format markdown \
             --max-inline-bytes 40000 \
-            --full-diff-out answers_diff.patch > answers_diff.md
+            --full-diff-out answers_diff.patch >> "$GITHUB_STEP_SUMMARY"
+
+          # Keep PR comments numeric-only so raw .out content is never rendered in comments
+          python3 .base_tools/scripts/diffAnswers.py \
+            --base "$BASE_REF" \
+            --head HEAD \
+            --mode numeric \
+            --format markdown > answers_diff.md
+
+      - name: Upload full unified diff artifact
+        if: steps.apply.outputs.updated == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: answers_diff.patch
+          path: answers_diff.patch
+          if-no-files-found: ignore
 
       - name: Post update comment on PR
         if: steps.apply.outputs.updated == 'true'
@@ -312,7 +338,8 @@ jobs:
             const header = isFork
               ? `Pushed updated oracle bundles to \`ghcr.io\` for: \`${targets}\`.\n\nBecause this PR is from a fork, download \`answers-manifest-pr-${{ steps.pr.outputs.number }}\` from [this workflow run](${runUrl}) and commit \`test/answers.manifest.json\` to your branch.\n\n`
               : `Updated \`test/answers.manifest.json\` and pushed new oracle bundles to \`ghcr.io\` for: \`${targets}\`.\n\n`;
-            const body = header + fs.readFileSync('answers_diff.md', 'utf8');
+            const footer = `\n\nSee the [workflow run summary](${runUrl}) and \`answers_diff.patch\` artifact for the full unified diff.`;
+            const body = header + fs.readFileSync('answers_diff.md', 'utf8') + footer;
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,

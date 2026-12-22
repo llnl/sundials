@@ -197,15 +197,20 @@ def oras_pull(ref: str, dest_dir: Path) -> Path:
 
 
 def safe_extract_tarball(tarball: Path, dest_dir: Path) -> None:
-    """Extract a .tar.gz safely, rejecting path traversal entries."""
+    """Extract a .tar.gz safely, rejecting path traversal, links, and special files."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest_root = dest_dir.resolve()
     with tarfile.open(tarball, mode="r:gz") as tf:
         for member in tf.getmembers():
+            if not (member.isfile() or member.isdir()):
+                raise RuntimeError(f"Unsafe non-regular entry in tarball: {member.name}")
             member_path = (dest_root / member.name).resolve()
             if not str(member_path).startswith(str(dest_root) + os.sep) and member_path != dest_root:
                 raise RuntimeError(f"Unsafe path in tarball: {member.name}")
-        tf.extractall(dest_root)
+        if sys.version_info >= (3, 12):
+            tf.extractall(dest_root, filter="data")
+        else:
+            tf.extractall(dest_root)
 
 
 def ensure_target_extracted(

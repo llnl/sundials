@@ -324,6 +324,24 @@ def _fmt_float(val: float | None) -> str:
     return "—" if val is None else f"{val:.3e}"
 
 
+def _escape_md_cell(text: str) -> str:
+    """Escape characters that could break or spoof Markdown table cells."""
+    return (
+        text.replace("\r", " ")
+        .replace("\n", " ")
+        .replace("|", "\\|")
+        .replace("`", "\\`")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
+
+def _markdown_fence(content: str) -> str:
+    """Return a backtick fence strictly longer than any run of backticks in content."""
+    longest = max((len(m.group(0)) for m in re.finditer(r"`+", content)), default=0)
+    return "`" * max(3, longest + 1)
+
+
 def format_text(diffs: list[FileDiff], mode: str) -> str:
     if not diffs:
         return "No oracle answer differences found."
@@ -376,11 +394,14 @@ def format_markdown(
                 int_summary += f" (+{len(fd.int_changes) - 3} more)"
             if not int_summary:
                 int_summary = "—"
+            safe_target = _escape_md_cell(fd.target)
+            safe_file = _escape_md_cell(fd.filename)
+            safe_int = _escape_md_cell(int_summary)
             lines.append(
-                f"| `{fd.target}` | `{fd.filename}` | {fd.status} | {fd.changed_lines} "
+                f"| `{safe_target}` | `{safe_file}` | {fd.status} | {fd.changed_lines} "
                 f"| {fd.float_diffs if fd.status == 'modified' else '—'} "
                 f"| `{_fmt_float(fd.max_abs_diff)}` | `{_fmt_float(fd.max_rel_diff)}` "
-                f"| {int_summary} |"
+                f"| {safe_int} |"
             )
         lines.append("")
 
@@ -390,14 +411,17 @@ def format_markdown(
         for fd in diffs:
             if not fd.unified_diff:
                 continue
+            body = fd.unified_diff.rstrip("\n")
+            fence = _markdown_fence(body)
+            safe_label = _escape_md_cell(f"{fd.target}/{fd.filename}")
             block = "\n".join(
                 [
                     "<details>",
-                    f"<summary><code>{fd.target}/{fd.filename}</code> ({fd.status})</summary>",
+                    f"<summary><code>{safe_label}</code> ({fd.status})</summary>",
                     "",
-                    "```diff",
-                    fd.unified_diff.rstrip("\n"),
-                    "```",
+                    f"{fence}diff",
+                    body,
+                    fence,
                     "</details>",
                     "",
                 ]
