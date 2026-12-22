@@ -230,6 +230,34 @@ int main(int argc, char* argv[])
   fails += Test_N_VBufPack(X, length, 0);
   fails += Test_N_VBufUnpack(X, length, 0);
 
+  /* Zero-length vectors are allowed; the min reductions must not read
+     past the (NULL) data array and should return the identity for min */
+  printf("\nTesting zero-length vector reductions:\n\n");
+  {
+    N_Vector E = N_VNew_Serial(0, sunctx);
+    if (E == NULL)
+    {
+      printf(">>> FAILED test -- unable to create zero-length vector\n");
+      fails++;
+    }
+    else
+    {
+      if (N_VMin(E) != SUN_BIG_REAL)
+      {
+        printf(">>> FAILED test -- N_VMin with zero-length vector\n");
+        fails++;
+      }
+      else { printf("PASSED test -- N_VMin with zero-length vector\n"); }
+      if (N_VMinLocal(E) != SUN_BIG_REAL)
+      {
+        printf(">>> FAILED test -- N_VMinLocal with zero-length vector\n");
+        fails++;
+      }
+      else { printf("PASSED test -- N_VMinLocal with zero-length vector\n"); }
+      N_VDestroy(E);
+    }
+  }
+
   /* Free vectors */
   N_VDestroy(W);
   N_VDestroy(X);
