@@ -62,7 +62,7 @@ extern "C" {
  * Sparse Implementation of SUNMATRIX_SPARSE
  * ------------------------------------------ */
 
-struct _SUNMatrixContent_Sparse
+struct SUNMatrixContent_Sparse_
 {
   sunindextype M;
   sunindextype N;
@@ -80,7 +80,7 @@ struct _SUNMatrixContent_Sparse
   sunindextype** rowptrs;
 };
 
-typedef struct _SUNMatrixContent_Sparse* SUNMatrixContent_Sparse;
+typedef struct SUNMatrixContent_Sparse_* SUNMatrixContent_Sparse;
 
 /* ---------------------------------------
  * Macros for access to SUNMATRIX_SPARSE
@@ -186,10 +186,6 @@ SUNErrCode SUNMatMatvec_Sparse(SUNMatrix A, N_Vector x, N_Vector y);
 SUNDIALS_EXPORT
 SUNErrCode SUNMatHermitianTransposeVec_Sparse(SUNMatrix A, N_Vector x,
                                               N_Vector y);
-
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNMatSpace_Sparse(SUNMatrix A, long int* lenrw, long int* leniw);
 
 #ifdef __cplusplus
 }

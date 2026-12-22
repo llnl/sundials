@@ -318,7 +318,7 @@ SUNErrCode SUNMemoryHelper_CopyAsync_Hip(SUNMemoryHelper helper, SUNMemory dst,
 {
   int retval         = SUN_SUCCESS;
   hipError_t hiperr  = hipSuccess;
-  hipStream_t stream = 0;
+  hipStream_t stream = nullptr;
 
   if (queue != NULL) { stream = *((hipStream_t*)queue); }
   else if (helper->queue != NULL) { stream = *((hipStream_t*)helper->queue); }

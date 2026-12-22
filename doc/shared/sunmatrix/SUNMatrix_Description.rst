@@ -38,12 +38,12 @@ that has an implementation-dependent *content* field containing
 the description and actual data of the matrix, and an *ops* field
 pointing to a structure with generic matrix operations.
 
-A :c:type:`SUNMatrix` is a pointer to the :c:struct:`_generic_SUNMatrix`
+A :c:type:`SUNMatrix` is a pointer to the :c:struct:`SUNMatrix_`
 structure:
 
-.. c:type:: struct _generic_SUNMatrix *SUNMatrix
+.. c:type:: struct SUNMatrix_ *SUNMatrix
 
-.. c:struct:: _generic_SUNMatrix
+.. c:struct:: SUNMatrix_
 
    The structure defining the SUNDIALS matrix class.
 
@@ -51,7 +51,7 @@ structure:
 
       Pointer to matrix-specific member data
 
-   .. c:member:: struct _generic_SUNMatrix_Ops *ops
+   .. c:member:: struct SUNMatrix_Ops_ *ops
 
       A virtual table of matrix operations provided by a specific
       implementation
@@ -62,7 +62,7 @@ structure:
 
 The virtual table structure is defined as
 
-.. c:struct:: _generic_SUNMatrix_Ops
+.. c:struct:: SUNMatrix_Ops_
 
    The structure defining :c:type:`SUNMatrix` operations.
 
@@ -107,11 +107,6 @@ The virtual table structure is defined as
       The function implementing :c:func:`SUNMatHermitianTransposeVec`
       
       .. versionadded:: 7.3.0
-
-   .. c:member:: SUNErrCode (*space)(SUNMatrix, long int*, long int*)
-
-      The function implementing :c:func:`SUNMatSpace`
-
 
 The generic SUNMATRIX module defines and implements the matrix
 operations acting on a ``SUNMatrix``. These routines are nothing but
@@ -195,7 +190,6 @@ set and all operations are copied when cloning a matrix.
    **Arguments:**
       * *A* -- the SUNMatrix object to free
 
-
 .. c:type:: SUNMatrix_ID
 
    Each SUNMATRIX implementation included in SUNDIALS has a unique identifier
@@ -203,7 +197,6 @@ set and all operations are copied when cloning a matrix.
    :numref:`SUNMatrix.Description.matrixIDs`. It is recommended that a
    user-supplied SUNMATRIX implementation use the ``SUNMATRIX_CUSTOM``
    identifier.
-
 
 .. _SUNMatrix.Description.matrixIDs:
 .. table:: Identifiers associated with matrix kernels supplied with SUNDIALS

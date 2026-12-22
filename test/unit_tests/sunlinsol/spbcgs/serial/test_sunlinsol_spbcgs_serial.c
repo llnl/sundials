@@ -62,7 +62,7 @@ static int check_flag(void* flagvalue, const char* funcname, int opt);
 static sunrealtype urand(void);
 
 /* global copy of the problem size (for check_vector routine) */
-sunindextype problem_size;
+static sunindextype problem_size;
 
 /* ----------------------------------------------------------------------
  * SUNLinSol_SPBCGS Linear Solver Testing Routine
@@ -187,7 +187,6 @@ int main(int argc, char* argv[])
   fails += Test_SUNLinSolSetScalingVectors(LS, ProbData.s1, ProbData.s2, 0);
   fails += Test_SUNLinSolSetZeroGuess(LS, 0);
   fails += Test_SUNLinSolInitialize(LS, 0);
-  fails += Test_SUNLinSolSpace(LS, 0);
   if (fails)
   {
     printf("FAIL: SUNLinSol_SPBCGS module failed %i initialization tests\n\n",

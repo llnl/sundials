@@ -31,7 +31,7 @@ The overall organization of the CVODE package is shown in Figure
    :align: center
 
    Overall structure diagram of the CVODE package. Modules
-   specific to CVODE begin with “CV” (CVLS, CVNLS, CVDIAG,
+   specific to CVODE begin with "CV" (CVLS, CVNLS, CVDIAG,
    CVBBDPRE, and CVBANDPRE), all other items correspond to generic
    SUNDIALS vector, matrix, and solver modules.
 
@@ -64,13 +64,13 @@ Additionally, CVODE includes the *diagonal* linear solver interface,
 CVDIAG, that creates an internally generated diagonal approximation
 to the Jacobian.
 
-For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
-:ref:`SUNMATRIX_BAND <SUNMatrix.Band>` Jacobian matrices, CVODE
-includes algorithms for their approximation through difference
-quotients, although the user also has the option of supplying a routine
-to compute the Jacobian (or an approximation to it) directly. This
-user-supplied routine is required when using sparse or user-supplied
-Jacobian matrices.
+For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` Jacobian matrices in ``SUN_CSC_MAT`` format, CVODE includes
+algorithms for their approximation through difference quotients, although the
+user also has the option of supplying a routine to compute the Jacobian (or an
+approximation to it) directly. This user-supplied routine is required when
+using a SUNMatrix other than the aforementioned SUNDIALS native Dense, Band, or
+CSC Sparse implementations.
 
 For users employing matrix-free iterative linear solvers, CVODE
 includes an algorithm for the approximation by difference quotients of
@@ -86,7 +86,7 @@ difference-quotient approximation in the direct case, the references
 demonstration programs included with CVODE, offer considerable
 assistance in building preconditioners.
 
-CVODE’s linear solver interface consists of four primary phases,
+CVODE's linear solver interface consists of four primary phases,
 devoted to (1) memory allocation and initialization, (2) setup of the
 matrix data involved, (3) solution of the system, and (4) freeing of
 memory. The setup and solution phases are separate because the
@@ -95,7 +95,7 @@ during the integration, and only as required to achieve convergence.
 
 CVODE also provides two preconditioner modules, for use with any of
 the Krylov iterative linear solvers. The first one, CVBANDPRE, is
-intended to be used with ``NVECTOR_SERIAL``, ``NVECTOR_OPENMP`` or ``NVECTOR_PTHREADS``
+intended to be used with ``NVECTOR_SERIAL`` or ``NVECTOR_OPENMP``
 and provides a banded difference-quotient Jacobian-based preconditioner,
 with corresponding setup and solve routines. The second preconditioner
 module, CVBBDPRE, works in conjunction with ``NVECTOR_PARALLEL`` and generates a

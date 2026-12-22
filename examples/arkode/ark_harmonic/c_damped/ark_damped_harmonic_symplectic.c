@@ -27,7 +27,7 @@
  *
  * This is example 7.2 from:
  * Struckmeier, J., & Riedel, C. (2002). Canonical transformations and exact
- * invariants for time‐dependent Hamiltonian systems. Annalen der Physik, 11(1),
+ * invariants for time-dependent Hamiltonian systems. Annalen der Physik, 11(1),
  * 15-38.
  *
  * The example has the following command line arguments:
@@ -105,7 +105,7 @@ int main(int argc, char* argv[])
   ydata[1] = 1; /* \ddot{q} = \dot{p} */
 
   /* Create SPRKStep integrator */
-  arkode_mem = SPRKStepCreate(qdot, pdot, T0, y, sunctx);
+  arkode_mem = SPRKStepCreate(pdot, qdot, T0, y, sunctx);
 
   retval = ARKodeSetOrder(arkode_mem, order);
   if (check_retval(&retval, "ARKodeSetOrder", 1)) { return 1; }

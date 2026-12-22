@@ -150,16 +150,6 @@ if(SUNDIALS_ENABLE_NVECTOR_CUDA)
                               PROPERTIES LANGUAGE CUDA)
   set(_cuda_libs ${_common_libs} sundials_nveccuda)
 endif()
-if(SUNDIALS_ENABLE_NVECTOR_OPENMPDEV AND RAJA_BACKENDS MATCHES "TARGET_OPENMP")
-  sundials_add_example(
-    ark_brusselator_1d_task_local_nls.USE_OMPDEV_NVEC
-    SOURCES ${_brusselator_task_local_source}
-    NO_TEST
-    INSTALL_FILES ${_brusselator_task_local_header} plot_brusselator_1d.py
-    COMPILE_DEFINITIONS PRIVATE USE_OMPDEV_NVEC
-    LINK_LIBRARIES PRIVATE MPI::MPI_CXX ${_common_libs} sundials_nvecopenmpdev)
-endif()
-
 set(_common_libs sundials_arkode sundials_nvecmpiplusx RAJA
                  ${EXE_EXTRA_LINK_LIBS})
 if(RAJA_BACKENDS MATCHES "HIP")

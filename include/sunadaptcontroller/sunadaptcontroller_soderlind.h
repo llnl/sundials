@@ -32,7 +32,7 @@ extern "C" {
  * Soderlind implementation of SUNAdaptController
  * ---------------------------------------------------- */
 
-struct _SUNAdaptControllerContent_Soderlind
+struct SUNAdaptControllerContent_Soderlind_
 {
   sunrealtype k1; /* internal controller parameters */
   sunrealtype k2;
@@ -50,7 +50,7 @@ struct _SUNAdaptControllerContent_Soderlind
   int historysize; /* number of past step sizes or errors needed */
 };
 
-typedef struct _SUNAdaptControllerContent_Soderlind* SUNAdaptControllerContent_Soderlind;
+typedef struct SUNAdaptControllerContent_Soderlind_* SUNAdaptControllerContent_Soderlind;
 
 /* ------------------
  * Exported Functions
@@ -64,37 +64,6 @@ SUNErrCode SUNAdaptController_SetParams_Soderlind(SUNAdaptController C,
                                                   sunrealtype k1, sunrealtype k2,
                                                   sunrealtype k3, sunrealtype k4,
                                                   sunrealtype k5);
-
-SUNDIALS_EXPORT
-SUNAdaptController_Type SUNAdaptController_GetType_Soderlind(SUNAdaptController C);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_EstimateStep_Soderlind(SUNAdaptController C,
-                                                     sunrealtype h, int p,
-                                                     sunrealtype dsm,
-                                                     sunrealtype* hnew);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_Reset_Soderlind(SUNAdaptController C);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_SetDefaults_Soderlind(SUNAdaptController C);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_Write_Soderlind(SUNAdaptController C, FILE* fptr);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_SetErrorBias_Soderlind(SUNAdaptController C,
-                                                     sunrealtype bias);
-
-SUNDIALS_EXPORT
-SUNErrCode SUNAdaptController_UpdateH_Soderlind(SUNAdaptController C,
-                                                sunrealtype h, sunrealtype dsm);
-
-SUNDIALS_DEPRECATED_EXPORT_MSG(
-  "Work space functions will be removed in version 8.0.0")
-SUNErrCode SUNAdaptController_Space_Soderlind(SUNAdaptController C,
-                                              long int* lenrw, long int* leniw);
 
 /* Convenience routines to construct subsidiary controllers */
 

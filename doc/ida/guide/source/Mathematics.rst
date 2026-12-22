@@ -41,12 +41,12 @@ Prior to integrating a DAE initial-value problem, an important requirement is
 that the pair of vectors :math:`y_0` and :math:`\dot{y}_0` are both initialized
 to satisfy the DAE residual :math:`F(t_0,y_0, \dot{y}_0) = 0`.  For a class of
 problems that includes so-called semi-explicit index-one systems, IDA provides a
-routine that computes consistent initial conditions from a user’s initial guess
+routine that computes consistent initial conditions from a user's initial guess
 :cite:p:`BHP:98`.  For this, the user must identify sub-vectors of :math:`y`
 (not necessarily contiguous), denoted :math:`y_d` and :math:`y_a`, which are its
 differential and algebraic parts, respectively, such that :math:`F` depends on
 :math:`\dot{y}_d` but not on any components of :math:`\dot{y}_a`. The assumption
-that the system is “index one” means that for a given :math:`t` and :math:`y_d`,
+that the system is "index one" means that for a given :math:`t` and :math:`y_d`,
 the system :math:`F(t,y,\dot{y}) = 0` defines :math:`y_a` uniquely. In this
 case, a solver within IDA computes :math:`y_a` and :math:`\dot{y}_d` at :math:`t
 = t_0`, given :math:`y_d` and an initial guess for :math:`y_a`. A second
@@ -99,7 +99,7 @@ solution and on the relative and absolute tolerances input by the user, namely
    :label: IDA_errwt
 
 Because :math:`1/W_i` represents a tolerance in the component :math:`y_i`, a
-vector whose WRMS norm is 1 is regarded as “small.”
+vector whose WRMS norm is 1 is regarded as "small."
 
 .. _IDA.Mathematics.nls:
 
@@ -260,8 +260,9 @@ it is not performed, and instead, the tolerance is scaled by
 :math:`1 / \|x\|_{\text{WRMS}}` where :math:`x \in \mathbb{R}^N` is a vector of
 ones.
 
-When the Jacobian is stored using either the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`
-or :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` matrix objects,
+When the Jacobian is stored using the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or CSC-format
+:ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrix objects,
 the Jacobian :math:`J` defined in :eq:`IDA_DAE_Jacobian` can be either supplied by
 the user or IDA can compute :math:`J` internally by difference quotients. In the
 latter case, we use the approximation
@@ -275,8 +276,34 @@ latter case, we use the approximation
 
 where :math:`U` is the unit roundoff, :math:`h` is the current step size, and
 :math:`W_j` is the error weight for the component :math:`y_j` defined by
-:eq:`IDA_errwt`.  We note that with sparse and user-supplied matrix objects,
-the Jacobian *must* be supplied by a user routine.
+:eq:`IDA_errwt`. In the CSC sparse case, the columns of :math:`J` are computed
+in groups, which are determined from the sparsity pattern of the template matrix
+(see below) by a greedy form of the Curtis--Powell--Reid algorithm: two columns
+may share a group only if they have no nonzero entries in a common row, so all
+columns in a group can be perturbed simultaneously with a single evaluation of
+:math:`F`. The number of :math:`F` evaluations is therefore the number of
+groups, which is at least the largest number of nonzeros in any row of the
+pattern.
+
+.. _IDA.Mathematics.SparseDQ:
+
+We note that with user-supplied and CSR sparse SUNMatrix objects, the
+Jacobian *must* be supplied by a user routine.  When using dense, banded, or CSC sparse
+matrices, the Jacobian can be either supplied by a user routine or approximated
+internally.  When a CSC sparse Jacobian matrix is approximated, the IDA
+linear solver interface must be initialized with a template matrix whose
+sparsity pattern includes every entry of the Jacobian that may be nonzero; the
+values stored in the template are ignored.  Extra entries in the pattern do
+not affect accuracy, since they are computed as (approximately) zero, but they
+may increase the number of column groups, and hence the number of :math:`F`
+evaluations per Jacobian approximation.  A missing entry, however, yields an
+incorrect Jacobian approximation, which is not detected as an error.  The
+pattern should therefore be as tight as possible.
+
+The sparsity pattern is captured from the template matrix when the integrator
+is initialized, and is held fixed thereafter.  To change it, attach a new
+template matrix with :c:func:`IDASetLinearSolver` and then call
+:c:func:`IDAReInit`.
 
 In the case of an iterative linear solver, if a routine for :math:`Jv` is not
 supplied, such products are approximated by
@@ -412,7 +439,7 @@ to :math:`h_{\text{min}} \leq |h| \leq h_{\text{max}}` with the defaults
 
 Normally, IDA takes steps until a user-defined output value :math:`t =
 t_{\text{out}}` is overtaken, and then computes :math:`y(t_{\text{out}})` by
-interpolation. However, a “one step” mode option is available, where control
+interpolation. However, a "one step" mode option is available, where control
 returns to the calling program after each step. There are also options to force
 IDA not to integrate past a given stopping point :math:`t = t_{\text{stop}}`.
 
@@ -475,10 +502,10 @@ iteration and further also within a time integration, and since each of these
 iterations has its own test for convergence, the preconditioner may use a very
 crude approximation, as long as it captures the dominant numerical feature(s) of
 the system. We have found that the combination of a preconditioner with the
-Newton-Krylov iteration, using even a fairly poor approximation to the Jacobian,
+Newton--Krylov iteration, using even a fairly poor approximation to the Jacobian,
 can be surprisingly superior to using the same matrix without Krylov
 acceleration (i.e., a modified Newton iteration), as well as to using the
-Newton-Krylov method with no preconditioning.
+Newton--Krylov method with no preconditioning.
 
 .. _IDA.Mathematics.rootfinding:
 

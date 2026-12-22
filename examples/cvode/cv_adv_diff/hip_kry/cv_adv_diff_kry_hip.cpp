@@ -136,15 +136,15 @@ __global__ void jtvKernel(const sunrealtype* vdata, sunrealtype* Jvdata,
   }
 }
 
-/* Type : _UserData (contains model and discretization parameters) */
-struct _UserData
+/* Type : UserData_ (contains model and discretization parameters) */
+struct UserData_
 {
   sunindextype MX, MY, NEQ;
   sunrealtype dx, dy, XMAX, YMAX;
   sunrealtype hdcoef, hacoef, vdcoef;
 };
 
-typedef _UserData* UserData;
+typedef UserData_* UserData;
 
 /* Problem setup and initialization functions */
 static UserData SetUserData(int argc, char** argv);
@@ -330,7 +330,7 @@ static void SetIC(N_Vector u, UserData data)
   const sunindextype NEQ = data->NEQ;
 
   /* Extract pointer to solution vector data on the host */
-  sunrealtype* udata = N_VGetHostArrayPointer_Hip(u);
+  sunrealtype* udata = N_VGetArrayPointer(u);
 
   sunindextype i, j, tid;
   sunrealtype x, y;
@@ -370,8 +370,8 @@ static int f(sunrealtype t, N_Vector u, N_Vector udot, void* user_data)
   const sunrealtype verdc = data->vdcoef;
 
   /* Extract pointers to vector data */
-  const sunrealtype* udata = N_VGetDeviceArrayPointer_Hip(u);
-  sunrealtype* dudata      = N_VGetDeviceArrayPointer_Hip(udot);
+  const sunrealtype* udata = N_VGetDeviceArrayPointer(u);
+  sunrealtype* dudata      = N_VGetDeviceArrayPointer(udot);
 
   unsigned block = 256;
   unsigned grid  = (MX * MY + block - 1) / block;
@@ -396,8 +396,8 @@ static int jtv(N_Vector v, N_Vector Jv, sunrealtype t, N_Vector u, N_Vector fu,
   const sunrealtype verdc = data->vdcoef;
 
   /* Extract pointers to vector data */
-  const sunrealtype* vdata = N_VGetDeviceArrayPointer_Hip(v);
-  sunrealtype* Jvdata      = N_VGetDeviceArrayPointer_Hip(Jv);
+  const sunrealtype* vdata = N_VGetDeviceArrayPointer(v);
+  sunrealtype* Jvdata      = N_VGetDeviceArrayPointer(Jv);
 
   unsigned block = 256;
   unsigned grid  = (MX * MY + block - 1) / block;
@@ -442,14 +442,10 @@ static void PrintOutput(sunrealtype t, sunrealtype umax, long int nst)
 
 static void PrintFinalStats(void* cvode_mem)
 {
-  long lenrw, leniw;
-  long lenrwLS, leniwLS;
   long int nst, nfe, nsetups, nni, ncfn, netf;
   long int nli, npe, nps, ncfl, nfeLS;
   int retval;
 
-  retval = CVodeGetWorkSpace(cvode_mem, &lenrw, &leniw);
-  check_retval(&retval, "CVodeGetWorkSpace", 1);
   retval = CVodeGetNumSteps(cvode_mem, &nst);
   check_retval(&retval, "CVodeGetNumSteps", 1);
   retval = CVodeGetNumRhsEvals(cvode_mem, &nfe);
@@ -463,8 +459,6 @@ static void PrintFinalStats(void* cvode_mem)
   retval = CVodeGetNumNonlinSolvConvFails(cvode_mem, &ncfn);
   check_retval(&retval, "CVodeGetNumNonlinSolvConvFails", 1);
 
-  retval = CVodeGetLinWorkSpace(cvode_mem, &lenrwLS, &leniwLS);
-  check_retval(&retval, "CVodeGetLinWorkSpace", 1);
   retval = CVodeGetNumLinIters(cvode_mem, &nli);
   check_retval(&retval, "CVodeGetNumLinIters", 1);
   retval = CVodeGetNumPrecEvals(cvode_mem, &npe);
@@ -477,8 +471,6 @@ static void PrintFinalStats(void* cvode_mem)
   check_retval(&retval, "CVodeGetNumLinRhsEvals", 1);
 
   printf("\nFinal Statistics.. \n\n");
-  printf("lenrw   = %5ld     leniw   = %5ld\n", lenrw, leniw);
-  printf("lenrwLS = %5ld     leniwLS = %5ld\n", lenrwLS, leniwLS);
   printf("nst     = %5ld\n", nst);
   printf("nfe     = %5ld     nfeLS   = %5ld\n", nfe, nfeLS);
   printf("nni     = %5ld     nli     = %5ld\n", nni, nli);

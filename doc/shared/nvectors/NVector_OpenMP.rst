@@ -22,9 +22,8 @@ The NVECTOR_OPENMP Module
 
 In situations where a user has a multi-core processing unit capable of
 running multiple parallel threads with shared memory, SUNDIALS provides
-an implementation of NVECTOR using OpenMP, called NVECTOR_OPENMP, and
-an implementation using Pthreads, called NVECTOR_PTHREADS. Testing has
-shown that vectors should be of length at least :math:`100,000` before
+an implementation of NVECTOR using OpenMP, called NVECTOR_OPENMP.
+Testing has shown that vectors should be of length at least :math:`100,000` before
 the overhead associated with creating and using the threads is made up
 by the parallelism in the vector calculations.
 
@@ -38,7 +37,7 @@ supplied argument in the vector constructor.
 
 .. code-block:: c
 
-   struct _N_VectorContent_OpenMP {
+   struct N_VectorContent_OpenMP_ {
      sunindextype length;
      sunbooleantype own_data;
      sunrealtype *data;
@@ -161,12 +160,10 @@ NVECTOR_OPENMP functions
 The NVECTOR_OPENMP module defines OpenMP implementations of all vector
 operations listed in :numref:`NVectors.Ops`,
 :numref:`NVectors.Ops.Fused`, :numref:`NVectors.Ops.Array`, and
-:numref:`NVectors.Ops.Local`.  Their names are obtained from those in
-those sections by appending the suffix ``_OpenMP``
-(e.g. ``N_VDestroy_OpenMP``).  All the standard vector operations
-listed in :numref:`NVectors.Ops` with the suffix ``_OpenMP``
-appended are callable via the Fortran 2003 interface by prepending an
-`F' (e.g. ``FN_VDestroy_OpenMP``).
+:numref:`NVectors.Ops.Local`. These operations are invoked through the generic
+functions in those sections. The standard operations are callable through the
+Fortran 2003 interface by prepending an ``F`` to the generic function name
+(e.g., ``FN_VDestroy``).
 
 The module NVECTOR_OPENMP provides the following additional user-callable routines:
 
@@ -189,16 +186,6 @@ The module NVECTOR_OPENMP provides the following additional user-callable routin
    user-provided data array, *v_data*.
 
    (This function does *not* allocate memory for ``v_data`` itself.)
-
-
-.. c:function:: void N_VPrint_OpenMP(N_Vector v)
-
-   This function prints the content of an OpenMP vector to ``stdout``.
-
-
-.. c:function:: void N_VPrintFile_OpenMP(N_Vector v, FILE *outfile)
-
-   This function prints the content of an OpenMP vector to ``outfile``.
 
 
 By default all fused and vector array operations are disabled in the NVECTOR_OPENMP

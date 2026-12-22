@@ -21,7 +21,7 @@ Mathematical Considerations
 
 KINSOL solves nonlinear algebraic systems in real :math:`N`-space.
 
-Using Newton’s method, or the Picard iteration, one can solve
+Using Newton's method, or the Picard iteration, one can solve
 
 .. math::
   F(u) = 0 \, , \quad F:\mathbb{R}^N \rightarrow \mathbb{R}^N \, ,
@@ -166,7 +166,7 @@ first and simplest is the standard Newton strategy which applies step 2(b) as ab
 :math:`1`. The other method is a global strategy, which attempts to use the direction implied by :math:`\delta_n` in the
 most efficient way for furthering convergence of the nonlinear problem. This technique is implemented in the second
 strategy, called Linesearch. This option employs both the :math:`\alpha` and :math:`\beta` conditions of the
-Goldstein-Armijo linesearch given in :cite:p:`DeSc:96` for step 2(b), where :math:`\lambda` is chosen to
+Goldstein--Armijo linesearch given in :cite:p:`DeSc:96` for step 2(b), where :math:`\lambda` is chosen to
 guarantee a sufficient decrease in :math:`\frac{1}{2}\|F\|_{D_F}^2` relative to the step length as well as a minimum step length relative to
 the initial rate of decrease of :math:`\frac{1}{2}\|F\|_{D_F}^2`. One property of the algorithm is that the full Newton step tends to be taken
 close to the solution.
@@ -301,14 +301,15 @@ Constant :math:`\eta`
    with 0.1 as the default.
 
 The default strategy is "Eisenstat and Walker Choice 1". For both options 1 and 2, appropriate safeguards are
-incorporated to ensure that :math:`\eta` does not decrease too quickly :cite:p:`EiWa:96`.
+incorporated to ensure that :math:`\eta` does not decrease too quickly :cite:p:`EiWa:96`.
 
 Difference quotient Jacobian approximations
 -------------------------------------------
 
-With the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` and :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` matrix modules,
+With the :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`, :ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, and CSC-format
+:ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` matrix modules,
 the Jacobian may be supplied by a user routine, or approximated
-by difference quotients, at the user’s option. In the latter case, we use the usual approximation
+by difference quotients, at the user's option. In the latter case, we use the usual approximation
 
 .. math::
    J^{ij} = [F^i(u+\sigma_j e^j) - F^i(u)]/\sigma_j \, .
@@ -321,12 +322,32 @@ The increments :math:`\sigma_j` are given by
    :label: KIN_sigmaDQ_direct
 
 In the dense case, this scheme requires :math:`N` evaluations of :math:`F`, one for each column of :math:`J`. In the
-band case, the columns of :math:`J` are computed in groups, by the Curtis-Powell-Reid algorithm, with the number of
-:math:`F` evaluations equal to the bandwidth. The parameter :math:`U` above can (optionally) be replaced by a
+band case, the columns of :math:`J` are computed in groups, by the Curtis--Powell--Reid algorithm, with the number of
+:math:`F` evaluations equal to the bandwidth. In the CSC sparse case, the columns of :math:`J` are likewise computed in
+groups, which are determined from the sparsity pattern of the template matrix (see below) by a greedy form of the
+Curtis--Powell--Reid algorithm: two columns may share a group only if they have no nonzero entries in a common row, so
+all columns in a group can be perturbed simultaneously with a single evaluation of :math:`F`. The number of :math:`F`
+evaluations is therefore the number of groups, which is at least the largest number of nonzeros in any row of the
+pattern; for a banded pattern it equals the bandwidth. The parameter :math:`U` above can (optionally) be replaced by a
 user-specified value, ``relfunc``.
 
-We note that with sparse and user-supplied matrix-based linear solvers, the Jacobian *must* be supplied by a user
-routine, i.e. it is not approximated internally within KINSOL.
+.. _KINSOL.Mathematics.SparseDQ:
+
+We note that with user-supplied and CSR sparse SUNMatrix objects, the
+Jacobian *must* be supplied by a user routine.  When using dense, banded, or CSC sparse
+matrices, the Jacobian can be either supplied by a user routine or approximated
+internally.  When a CSC sparse Jacobian matrix is approximated, the KINSOL
+linear solver interface must be initialized with a template matrix whose
+sparsity pattern includes every entry of the Jacobian that may be nonzero; the
+values stored in the template are ignored.  Extra entries in the pattern do
+not affect accuracy, since they are computed as (approximately) zero, but they
+may increase the number of column groups, and hence the number of :math:`F`
+evaluations per Jacobian approximation.  A missing entry, however, yields an
+incorrect Jacobian approximation, which is not detected as an error.  The
+pattern should therefore be as tight as possible.
+
+The sparsity pattern is captured from the template matrix at the start of each
+call to :c:func:`KINSol`, and is held fixed during that solve.
 
 In the case of a matrix-free iterative linear solver, Jacobian information is needed only as matrix-vector products
 :math:`Jv`. If a routine for :math:`Jv` is not supplied, these products are approximated by directional difference
@@ -348,7 +369,7 @@ where :math:`u_{typ}` is a vector of typical values for the absolute values of t
 inverses of the scale factors given for :math:`u` as described below). This formula is suitable for *scaled* vectors
 :math:`u` and :math:`v`, and so is applied to :math:`D_u u` and :math:`D_u v`. The parameter :math:`U` above can
 (optionally) be replaced by a user-specified value, ``relfunc``. Convergence of the Newton method is maintained as long
-as the value of :math:`\sigma` remains appropriately small, as shown in :cite:p:`Bro:87`.
+as the value of :math:`\sigma` remains appropriately small, as shown in :cite:p:`Bro:87`.
 
 .. _KINSOL.Mathematics.FixedPoint:
 
@@ -394,7 +415,7 @@ see page 182 of :cite:p:`Ortega-Rheinbolt00`.
 Anderson Acceleration
 ---------------------
 
-The Picard and fixed point methods can be significantly accelerated using Anderson’s method
+The Picard and fixed point methods can be significantly accelerated using Anderson's method
 :cite:p:`Anderson65, Walker-Ni09, Fang-Saad09, LWWY11`. Anderson acceleration can be formulated as follows:
 
 1. Set :math:`u_0 =` an initial guess, :math:`m \ge 1`, and :math:`m_0 = 0`
@@ -456,31 +477,31 @@ Anderson Acceleration QR Factorization
 --------------------------------------
 
 The default QR factorization routine used in Anderson acceleration is Modified
-Gram-Schmidt, a stable orthogonalization routine that requires an increasing
+Gram--Schmidt, a stable orthogonalization routine that requires an increasing
 number of synchronizations per iteration dependent upon the number of vectors
 being orthgonalized against. While practical use of Anderson acceleration only
 requires a small number of vectors to be used in the QR factorization, this
 linearly scaling number of synchronizations per iteration can yield poor
 performance when Anderson acceleration is performed in a parallel setting. To
 combat this poor performance, low synchronization QR routines are available to
-the user, in particular: Inverse Compact WY Modified Gram-Schmidt
-:cite:p:`lowSyncGMRES`, along with variants of Classical Gram-Schmidt with
+the user, in particular: Inverse Compact WY Modified Gram--Schmidt
+:cite:p:`lowSyncGMRES`, along with variants of Classical Gram--Schmidt with
 Reorthogonalization :cite:p:`hernandez2005parallel`.  While all of these QR
 factorization routines are mathematically equivalent, they do not exhibit the
 same stability when performed with floating point arithmetic or in a parallel
 setting.
 
-Inverse Compact WY Modified Gram-Schmidt, which is based on triangular solve
-variants of Gram-Schmidt that were developed within the context of GMRES, is an
+Inverse Compact WY Modified Gram--Schmidt, which is based on triangular solve
+variants of Gram--Schmidt that were developed within the context of GMRES, is an
 option that only requires two synchronizations per iteration. Additionally, it
 adds a lower triangular solve at every iteration, but this generally does not
 affect performance due to the system solve being small i.e., the number of
 vectors being orthgonalized against.
 
 The remaining orthogonalization options are based on and include Classical
-Gram-Schmidt with Reorthogonalization (CGS-2). CGS-2 only requires three
+Gram--Schmidt with Reorthogonalization (CGS-2). CGS-2 only requires three
 synchronizations per iteration, but does not exhibit the same stability as
-Modified Gram-Schmidt. Classical Gram-Schmidt with Delayed Reorthogolonization
+Modified Gram--Schmidt. Classical Gram--Schmidt with Delayed Reorthogolonization
 has the same stability as CGS-2, but it reduces the number of synchronizations
 per iteration to two.
 

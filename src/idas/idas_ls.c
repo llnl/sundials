@@ -29,6 +29,7 @@
 
 #include "idas_impl.h"
 #include "idas_ls_impl.h"
+#include "sundials_sparse_dq.h"
 
 /* constants */
 #define MAX_ITERS 3 /* max. number of attempts to recover in DQ J*v */
@@ -210,6 +211,10 @@ int IDASetLinearSolver(void* ida_mem, SUNLinearSolver LS, SUNMatrix A)
 
   /* set SUNLinearSolver pointer */
   idals_mem->LS = LS;
+
+  /* Sparse DQ Jacobian workspace is allocated on first use */
+  idals_mem->sparseDQgroupptr  = NULL;
+  idals_mem->sparseDQgroupcols = NULL;
 
   /* Linear solver type information */
   idals_mem->iterative   = iterative;
@@ -636,46 +641,6 @@ int IDAGetJacNumSteps(void* ida_mem, long int* nst_J)
   return IDALS_SUCCESS;
 }
 
-/* IDAGetLinWorkSpace returns the length of workspace allocated
-   for the IDALS linear solver interface */
-int IDAGetLinWorkSpace(void* ida_mem, long int* lenrwLS, long int* leniwLS)
-{
-  IDAMem IDA_mem;
-  IDALsMem idals_mem;
-  sunindextype lrw1, liw1;
-  long int lrw, liw;
-  int retval;
-
-  /* access IDALsMem structure */
-  retval = idaLs_AccessLMem(ida_mem, __func__, &IDA_mem, &idals_mem);
-  if (retval != IDALS_SUCCESS) { return (retval); }
-
-  /* start with fixed sizes plus vector/matrix pointers */
-  *lenrwLS = 3;
-  *leniwLS = 34;
-
-  /* add N_Vector sizes */
-  if (IDA_mem->ida_tempv1->ops->nvspace)
-  {
-    N_VSpace(IDA_mem->ida_tempv1, &lrw1, &liw1);
-    *lenrwLS += 3 * lrw1;
-    *leniwLS += 3 * liw1;
-  }
-
-  /* add LS sizes */
-  if (idals_mem->LS->ops->space)
-  {
-    retval = SUNLinSolSpace(idals_mem->LS, &lrw, &liw);
-    if (retval == 0)
-    {
-      *lenrwLS += lrw;
-      *leniwLS += liw;
-    }
-  }
-
-  return (IDALS_SUCCESS);
-}
-
 /* IDAGetNumJacEvals returns the number of Jacobian evaluations */
 int IDAGetNumJacEvals(void* ida_mem, long int* njevals)
 {
@@ -926,7 +891,7 @@ int idaLsPSolve(void* ida_mem, N_Vector r, N_Vector z, sunrealtype tol,
 /*---------------------------------------------------------------
   idaLsDQJac:
 
-  This routine is a wrapper for the Dense and Band
+  This routine is a wrapper for the Dense, Band, and Sparse
   implementations of the difference quotient Jacobian
   approximation routines.
 ---------------------------------------------------------------*/
@@ -975,6 +940,10 @@ int idaLsDQJac(sunrealtype t, sunrealtype c_j, N_Vector y, N_Vector yp,
   else if (SUNMatGetID(Jac) == SUNMATRIX_BAND)
   {
     retval = idaLsBandDQJac(t, c_j, y, yp, r, Jac, IDA_mem, tmp1, tmp2, tmp3);
+  }
+  else if (SUNMatGetID(Jac) == SUNMATRIX_SPARSE)
+  {
+    retval = idaLsSparseDQJac(t, c_j, y, yp, r, Jac, IDA_mem, tmp1, tmp2, tmp3);
   }
   else
   {
@@ -1233,6 +1202,256 @@ int idaLsBandDQJac(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
 }
 
 /*---------------------------------------------------------------
+  idaLsSparseDQJac
+
+  This routine generates a sparse difference quotient approximation to
+  the DAE system Jacobian F_y + c_j*F_y', retaining the input CSC
+  SUNMatrix sparsity pattern.
+
+  Rather than perturbing one solution component at a time (as the dense
+  routine does, at a cost of N residual evaluations), the columns of the
+  Jacobian are partitioned into "structurally orthogonal" groups by a
+  greedy Curtis-Powell-Reid coloring: no two columns in a group have a
+  nonzero in the same row. Every column in a group may then be perturbed
+  at once, since each row of the resulting difference receives a
+  contribution from at most one perturbed column. The cost is therefore
+  one residual evaluation per group, which for a banded or otherwise
+  locally-coupled system is far fewer than N.
+
+  IMPORTANT: the sparsity pattern of the template matrix must be a
+  superset of the true Jacobian's nonzero structure. This is a
+  correctness requirement, not merely an accuracy one. If an entry that
+  is truly nonzero is absent from the pattern, then two columns that the
+  coloring believes are orthogonal may in fact both perturb the same row;
+  their contributions are summed into that row's difference, and the
+  values stored for entries that ARE in the pattern come out wrong. By
+  contrast, extra entries in the pattern do not affect accuracy -- they are
+  simply computed as (approximately) zero -- but they may increase cost,
+  since they can force additional column groups and hence additional
+  function evaluations.
+
+  Structurally empty columns are never perturbed and are not assigned to
+  any group, so they neither cost an evaluation nor constrain the
+  coloring.
+
+  On return every entry of data[0 .. colptrs[N]-1] has been assigned; the
+  sparsity pattern itself is left untouched.
+  ---------------------------------------------------------------*/
+int idaLsSparseDQJac(sunrealtype tt, sunrealtype c_j, N_Vector yy, N_Vector yp,
+                     N_Vector rr, SUNMatrix Jac, IDAMem IDA_mem, N_Vector tmp1,
+                     N_Vector tmp2, N_Vector tmp3)
+{
+  N_Vector rtemp, ytemp, yptemp;
+  sunrealtype inc, inc_inv, yj, ypj, srur, conj, ewtj;
+  sunrealtype *data, *ewt_data, *r_data, *rtemp_data, *y_data, *yp_data;
+  sunrealtype *ytemp_data, *yptemp_data, *cns_data;
+  sunindextype *colptrs, *rowvals, *groupptr, *groupcols;
+  sunindextype group, j, k, p, N, M, nnz, ngroups;
+  SUNErrCode err;
+  IDALsMem idals_mem;
+  int retval = 0;
+
+  /* Sparse DQ currently operates on CSC matrices only */
+  if (SUNSparseMatrix_SparseType(Jac) != SUN_CSC_MAT)
+  {
+    IDAProcessError(IDA_mem, IDALS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "idaLsSparseDQJac requires a CSC SUNMatrix");
+    return (IDALS_ILL_INPUT);
+  }
+
+  /* Access LsMem interface structure */
+  idals_mem = (IDALsMem)IDA_mem->ida_lmem;
+
+  /* Access matrix data */
+  M       = SUNSparseMatrix_Rows(Jac);
+  N       = SUNSparseMatrix_Columns(Jac);
+  nnz     = SUNSparseMatrix_NNZ(Jac);
+  colptrs = SUNSparseMatrix_IndexPointers(Jac);
+  rowvals = SUNSparseMatrix_IndexValues(Jac);
+  data    = SUNSparseMatrix_Data(Jac);
+
+  if (colptrs == NULL || rowvals == NULL || data == NULL)
+  {
+    IDAProcessError(IDA_mem, IDALS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "Sparse SUNMatrix has NULL data or index arrays");
+    return (IDALS_ILL_INPUT);
+  }
+
+  if (sunSparseCheckCSCPattern(M, N, nnz, colptrs, rowvals) != SUN_SUCCESS)
+  {
+    IDAProcessError(IDA_mem, IDALS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "Sparse SUNMatrix has an invalid sparsity pattern");
+    return (IDALS_ILL_INPUT);
+  }
+
+  if (tmp3 == NULL)
+  {
+    IDAProcessError(IDA_mem, IDALS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "idaLsSparseDQJac requires three work vectors");
+    return (IDALS_ILL_INPUT);
+  }
+
+  /* Rename work vectors for use as temporary values of r, y and yp */
+  rtemp  = tmp1;
+  ytemp  = tmp2;
+  yptemp = tmp3;
+
+  /* Obtain pointers to the vector data */
+  ewt_data    = N_VGetArrayPointer(IDA_mem->ida_ewt);
+  r_data      = N_VGetArrayPointer(rr);
+  rtemp_data  = N_VGetArrayPointer(rtemp);
+  y_data      = N_VGetArrayPointer(yy);
+  yp_data     = N_VGetArrayPointer(yp);
+  ytemp_data  = N_VGetArrayPointer(ytemp);
+  yptemp_data = N_VGetArrayPointer(yptemp);
+  cns_data    = (IDA_mem->ida_constraints)
+                  ? N_VGetArrayPointer(IDA_mem->ida_constraints)
+                  : NULL;
+
+  /* Build the column partition on the first call and reuse it thereafter:
+     it depends only on the sparsity pattern, which is held fixed for the
+     internal DQ Jacobian, so recomputing it at every Jacobian evaluation
+     would be wasted work. Any grouping cached from a previous pattern is
+     discarded in the Initialize routine, and the cached (M, N, nnz) triple
+     is a further guard against the matrix being resized underneath us. */
+  if ((idals_mem->sparseDQgroupptr == NULL) || (idals_mem->sparseDQM != M) ||
+      (idals_mem->sparseDQN != N) || (idals_mem->sparseDQnnz != colptrs[N]))
+  {
+    sunSparseDQFreeColumnGroups(&idals_mem->sparseDQgroupptr,
+                                &idals_mem->sparseDQgroupcols);
+    idals_mem->sparseDQngroups = 0;
+    idals_mem->sparseDQM       = 0;
+    idals_mem->sparseDQN       = 0;
+    idals_mem->sparseDQnnz     = 0;
+
+    /* Partition the columns into structurally orthogonal groups. The pattern
+       was validated above, so any failure other than an allocation failure
+       indicates corrupted input. */
+    err = sunSparseDQColumnGroups(M, N, colptrs, rowvals, &ngroups, &groupptr,
+                                  &groupcols);
+    if (err == SUN_ERR_MALLOC_FAIL)
+    {
+      IDAProcessError(IDA_mem, IDALS_MEM_FAIL, __LINE__, __func__, __FILE__,
+                      MSG_LS_MEM_FAIL);
+      return (IDALS_MEM_FAIL);
+    }
+    if (err != SUN_SUCCESS)
+    {
+      IDAProcessError(IDA_mem, IDALS_ILL_INPUT, __LINE__, __func__, __FILE__,
+                      "Sparse SUNMatrix has an invalid sparsity pattern");
+      return (IDALS_ILL_INPUT);
+    }
+
+    idals_mem->sparseDQgroupptr  = groupptr;
+    idals_mem->sparseDQgroupcols = groupcols;
+    idals_mem->sparseDQngroups   = ngroups;
+    idals_mem->sparseDQM         = M;
+    idals_mem->sparseDQN         = N;
+    idals_mem->sparseDQnnz       = colptrs[N];
+  }
+  else
+  {
+    groupptr  = idals_mem->sparseDQgroupptr;
+    groupcols = idals_mem->sparseDQgroupcols;
+    ngroups   = idals_mem->sparseDQngroups;
+  }
+
+  /* Initialize ytemp and yptemp. */
+  N_VScale(ONE, yy, ytemp);
+  N_VScale(ONE, yp, yptemp);
+
+  /* Compute miscellaneous values for the Jacobian computation. */
+  srur = SUNRsqrt(IDA_mem->ida_uround);
+
+  /* Loop over the column groups, performing one evaluation per group */
+  for (group = 0; group < ngroups; group++)
+  {
+    /* Increment all yy[j] and yp[j] for j in this group. */
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
+    {
+      j = groupcols[p];
+
+      yj   = y_data[j];
+      ypj  = yp_data[j];
+      ewtj = ewt_data[j];
+
+      /* Set increment using the same formula as the dense/band DQ routines.
+         This computation is duplicated in the restore loop below -- the two
+         must be kept in sync. */
+      inc = SUNMAX(srur * SUNMAX(SUNRabs(yj), SUNRabs(IDA_mem->ida_hh * ypj)),
+                   ONE / ewtj);
+      if (IDA_mem->ida_hh * ypj < ZERO) { inc = -inc; }
+      inc = (yj + inc) - yj;
+
+      /* Adjust sign(inc) again if yj has an inequality constraint. */
+      if (IDA_mem->ida_constraints)
+      {
+        conj = cns_data[j];
+        if (SUNRabs(conj) == ONE)
+        {
+          if ((yj + inc) * conj < ZERO) { inc = -inc; }
+        }
+        else if (SUNRabs(conj) == TWO)
+        {
+          if ((yj + inc) * conj <= ZERO) { inc = -inc; }
+        }
+      }
+
+      ytemp_data[j] += inc;
+      yptemp_data[j] += c_j * inc;
+    }
+
+    /* Call res routine with incremented arguments. */
+    retval = IDA_mem->ida_res(tt, ytemp, yptemp, rtemp, IDA_mem->ida_user_data);
+    idals_mem->nreDQ++;
+    if (retval != 0) { break; }
+
+    /* Restore ytemp/yptemp, then form and load difference quotients. Within
+       this group every row touched by column j was claimed by column j
+       alone, so rtemp_data[row] - r_data[row] isolates column j's
+       contribution. */
+    for (p = groupptr[group]; p < groupptr[group + 1]; p++)
+    {
+      j = groupcols[p];
+
+      yj = ytemp_data[j] = y_data[j];
+      ypj = yptemp_data[j] = yp_data[j];
+      ewtj                 = ewt_data[j];
+
+      /* Recompute inc exactly as in the perturbation loop above. It depends
+         only on yj, ypj and ewtj, all of which have just been restored to
+         their original values, so this reproduces the increment that was
+         actually applied. The increment is recomputed rather than cached
+         because tmp3 is already in use as yptemp. */
+      inc = SUNMAX(srur * SUNMAX(SUNRabs(yj), SUNRabs(IDA_mem->ida_hh * ypj)),
+                   ONE / ewtj);
+      if (IDA_mem->ida_hh * ypj < ZERO) { inc = -inc; }
+      inc = (yj + inc) - yj;
+      if (IDA_mem->ida_constraints)
+      {
+        conj = cns_data[j];
+        if (SUNRabs(conj) == ONE)
+        {
+          if ((yj + inc) * conj < ZERO) { inc = -inc; }
+        }
+        else if (SUNRabs(conj) == TWO)
+        {
+          if ((yj + inc) * conj <= ZERO) { inc = -inc; }
+        }
+      }
+
+      inc_inv = ONE / inc;
+      for (k = colptrs[j]; k < colptrs[j + 1]; k++)
+      {
+        data[k] = inc_inv * (rtemp_data[rowvals[k]] - r_data[rowvals[k]]);
+      }
+    }
+  }
+
+  return (retval);
+}
+
+/*---------------------------------------------------------------
   idaLsDQJtimes
 
   This routine generates a difference quotient approximation to
@@ -1315,6 +1534,18 @@ int idaLsInitialize(IDAMem IDA_mem)
   }
   idals_mem = (IDALsMem)IDA_mem->ida_lmem;
 
+  /* Discard any cached sparse DQ column grouping. A grouping is valid only
+     for the sparsity pattern it was built from, and a reinitialization may
+     supply a template matrix with a different pattern; comparing dimensions
+     and nonzero counts cannot reliably detect that. The grouping is dropped
+     here and rebuilt lazily on the next sparse DQ Jacobian evaluation. */
+  sunSparseDQFreeColumnGroups(&idals_mem->sparseDQgroupptr,
+                              &idals_mem->sparseDQgroupcols);
+  idals_mem->sparseDQngroups = 0;
+  idals_mem->sparseDQM       = 0;
+  idals_mem->sparseDQN       = 0;
+  idals_mem->sparseDQnnz     = 0;
+
   /* Test for valid combinations of matrix & Jacobian routines: */
   if (idals_mem->J == NULL)
   {
@@ -1326,13 +1557,15 @@ int idaLsInitialize(IDAMem IDA_mem)
   else if (idals_mem->jacDQ)
   {
     /* If J is non-NULL, and 'jac' is not user-supplied:
-       - if J is dense or band, ensure that our DQ approx. is used
+       - if J is dense, band, or CSC sparse, ensure that our DQ approx. is used
        - otherwise => error */
     retval = 0;
     if (idals_mem->J->ops->getid)
     {
       if ((SUNMatGetID(idals_mem->J) == SUNMATRIX_DENSE) ||
-          (SUNMatGetID(idals_mem->J) == SUNMATRIX_BAND))
+          (SUNMatGetID(idals_mem->J) == SUNMATRIX_BAND) ||
+          ((SUNMatGetID(idals_mem->J) == SUNMATRIX_SPARSE) &&
+           (SUNSparseMatrix_SparseType(idals_mem->J) == SUN_CSC_MAT)))
       {
         idals_mem->jac    = idaLsDQJac;
         idals_mem->J_data = IDA_mem;
@@ -1433,7 +1666,20 @@ int idaLsSetup(IDAMem IDA_mem, N_Vector y, N_Vector yp, N_Vector r,
     /* Clear the linear system matrix if necessary */
     if (SUNLinSolGetType(idals_mem->LS) == SUNLINEARSOLVER_DIRECT)
     {
-      retval = SUNMatZero(idals_mem->J);
+      /* The internal sparse DQ Jacobian is skipped here: SUNMatZero_Sparse
+         erases indexvals/indexptrs along with the data, destroying the
+         sparsity pattern that idaLsSparseDQJac fills into. Zeroing is
+         unnecessary in any case, since that routine overwrites every stored
+         value. Unlike CVODE and ARKODE, IDAS needs no savedJ copy to recover
+         the pattern, because J is assembled directly by the Jacobian function
+         and nothing here mutates its structure.
+
+         A user-supplied sparse Jacobian function is expected to build the
+         pattern itself, so the zeroing path is kept for that case. */
+      retval = (idals_mem->jacDQ &&
+                (SUNMatGetID(idals_mem->J) == SUNMATRIX_SPARSE))
+                 ? SUN_SUCCESS
+                 : SUNMatZero(idals_mem->J);
       if (retval != 0)
       {
         IDAProcessError(IDA_mem, IDALS_SUNMAT_FAIL, __LINE__, __func__,
@@ -1750,21 +1996,16 @@ int idaLsFree(IDAMem IDA_mem)
   idals_mem = (IDALsMem)IDA_mem->ida_lmem;
 
   /* Free N_Vector memory */
-  if (idals_mem->ytemp)
-  {
-    N_VDestroy(idals_mem->ytemp);
-    idals_mem->ytemp = NULL;
-  }
-  if (idals_mem->yptemp)
-  {
-    N_VDestroy(idals_mem->yptemp);
-    idals_mem->yptemp = NULL;
-  }
-  if (idals_mem->x)
-  {
-    N_VDestroy(idals_mem->x);
-    idals_mem->x = NULL;
-  }
+  N_VDestroy(idals_mem->ytemp);
+  idals_mem->ytemp = NULL;
+  N_VDestroy(idals_mem->yptemp);
+  idals_mem->yptemp = NULL;
+  N_VDestroy(idals_mem->x);
+  idals_mem->x = NULL;
+
+  /* Free sparse DQ Jacobian workspace */
+  sunSparseDQFreeColumnGroups(&idals_mem->sparseDQgroupptr,
+                              &idals_mem->sparseDQgroupcols);
 
   /* Nullify other N_Vector pointers */
   idals_mem->ycur  = NULL;
@@ -1779,6 +2020,7 @@ int idaLsFree(IDAMem IDA_mem)
 
   /* free IDALs interface structure */
   free(IDA_mem->ida_lmem);
+  IDA_mem->ida_lmem = NULL;
 
   return (IDALS_SUCCESS);
 }
@@ -1915,7 +2157,7 @@ int IDASetLinearSolverB(void* ida_mem, int which, SUNLinearSolver LS, SUNMatrix 
   retval   = IDASetLinearSolver(ida_memB, LS, A);
   if (retval != IDALS_SUCCESS)
   {
-    free(idalsB_mem);
+    idaLsFreeB(IDAB_mem);
     idalsB_mem = NULL;
   }
 
@@ -2635,6 +2877,7 @@ int idaLsFreeB(IDABMem IDAB_mem)
 
   /* free IDALsMemB interface structure */
   free(idalsB_mem);
+  IDAB_mem->ida_lmem = NULL;
 
   return (IDALS_SUCCESS);
 }
@@ -2644,51 +2887,29 @@ int idaLsFreeB(IDABMem IDAB_mem)
    If any are missing it returns IDALS_MEM_NULL, IDALS_NO_ADJ,
    IDAS_ILL_INPUT, or IDALS_LMEMB_NULL. */
 int idaLs_AccessLMemB(void* ida_mem, int which, const char* fname,
-                      IDAMem* IDA_mem, IDAadjMem* IDAADJ_mem, IDABMem* IDAB_mem,
-                      IDALsMemB* idalsB_mem)
+                      IDAMem* IDA_mem_out, IDAadjMem* IDAADJ_mem_out,
+                      IDABMem* IDAB_mem_out, IDALsMemB* idalsB_mem_out)
 {
-  /* access IDAMem structure */
-  if (ida_mem == NULL)
+  /* access integrator memory structures */
+  void* ida_memB_out = NULL;
+  int flag           = idaaGetMem(ida_mem, which, IDA_mem_out, IDAADJ_mem_out,
+                                  IDAB_mem_out, &ida_memB_out);
+  if (flag != IDA_SUCCESS)
   {
-    IDAProcessError(NULL, IDALS_MEM_NULL, __LINE__, fname, __FILE__,
-                    MSG_LS_IDAMEM_NULL);
-    return (IDALS_MEM_NULL);
-  }
-  *IDA_mem = (IDAMem)ida_mem;
-
-  /* access IDAadjMem structure */
-  if ((*IDA_mem)->ida_adjMallocDone == SUNFALSE)
-  {
-    IDAProcessError(*IDA_mem, IDALS_NO_ADJ, __LINE__, fname, __FILE__,
-                    MSG_LS_NO_ADJ);
-    return (IDALS_NO_ADJ);
-  }
-  *IDAADJ_mem = (*IDA_mem)->ida_adj_mem;
-
-  /* Check the value of which */
-  if (which >= (*IDAADJ_mem)->ia_nbckpbs)
-  {
-    IDAProcessError(*IDA_mem, IDALS_ILL_INPUT, __LINE__, fname, __FILE__,
-                    MSG_LS_BAD_WHICH);
-    return (IDALS_ILL_INPUT);
+    IDAProcessError(NULL, IDA_MEM_NULL, __LINE__, fname, __FILE__,
+                    MSGAM_NULL_IDAMEM);
+    return flag;
   }
 
-  /* Find the IDABMem entry in the linked list corresponding to which */
-  *IDAB_mem = (*IDAADJ_mem)->IDAB_mem;
-  while ((*IDAB_mem) != NULL)
+  /* access linear solver memory structure */
+  *idalsB_mem_out = NULL;
+  if ((*IDAB_mem_out)->ida_lmem == NULL)
   {
-    if (which == (*IDAB_mem)->ida_index) { break; }
-    *IDAB_mem = (*IDAB_mem)->ida_next;
-  }
-
-  /* access IDALsMemB structure */
-  if ((*IDAB_mem)->ida_lmem == NULL)
-  {
-    IDAProcessError(*IDA_mem, IDALS_LMEMB_NULL, __LINE__, __func__, __FILE__,
-                    MSG_LS_LMEMB_NULL);
+    IDAProcessError(*IDA_mem_out, IDALS_LMEMB_NULL, __LINE__, __func__,
+                    __FILE__, MSG_LS_LMEMB_NULL);
     return (IDALS_LMEMB_NULL);
   }
-  *idalsB_mem = (IDALsMemB)((*IDAB_mem)->ida_lmem);
+  *idalsB_mem_out = (IDALsMemB)((*IDAB_mem_out)->ida_lmem);
 
   return (IDALS_SUCCESS);
 }

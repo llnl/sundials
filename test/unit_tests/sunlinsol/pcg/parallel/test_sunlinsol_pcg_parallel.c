@@ -65,7 +65,7 @@ static int check_flag(void* flagvalue, const char* funcname, int opt);
 static sunrealtype urand(void);
 
 /* global copy of Nloc (for check_vector routine) */
-sunindextype local_problem_size;
+static sunindextype local_problem_size;
 
 /* ----------------------------------------------------------------------
  * SUNOCG Linear Solver Testing Routine
@@ -205,7 +205,6 @@ int main(int argc, char* argv[])
   fails += Test_SUNLinSolSetScalingVectors(LS, ProbData.s, NULL, ProbData.myid);
   fails += Test_SUNLinSolSetZeroGuess(LS, ProbData.myid);
   fails += Test_SUNLinSolInitialize(LS, ProbData.myid);
-  fails += Test_SUNLinSolSpace(LS, ProbData.myid);
   if (fails)
   {
     printf("FAIL: SUNLinSol_PCG module failed %i initialization tests\n\n",

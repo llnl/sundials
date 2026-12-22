@@ -28,7 +28,7 @@ for its use.
    :align: center
 
    Overall structure diagram of the IDA package. Components specific to IDA
-   begin with “IDA” (IDALS, IDANLS, and IDABBDPRE), all other items correspond
+   begin with "IDA" (IDALS, IDANLS, and IDABBDPRE), all other items correspond
    to generic SUNDIALS vector, matrix, and solver interfaces.
 
 The overall organization of the IDA package is shown in
@@ -48,12 +48,13 @@ be matrix-free. Since IDA can operate on any valid ``SUNLinearSolver``, the set
 of linear solver modules available to IDA will expand as new ``SUNLinearSolver``
 implementations are developed.
 
-For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
-:ref:`SUNMATRIX_BAND <SUNMatrix.Band>` Jacobian matrices, IDA includes algorithms
-for their approximation through difference quotients, although the user also has
-the option of supplying a routine to compute the Jacobian (or an approximation
-to it) directly. This user-supplied routine is required when using sparse or
-user-supplied Jacobian matrices.
+For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` Jacobian matrices in ``SUN_CSC_MAT`` format, IDA includes
+algorithms for their approximation through difference quotients, although the
+user also has the option of supplying a routine to compute the Jacobian (or an
+approximation to it) directly. This user-supplied routine is required when
+using a SUNMatrix other than the aforementioned SUNDIALS native Dense, Band, or
+CSC Sparse implementations.
 
 For users employing matrix-free iterative linear solvers, IDA includes an
 algorithm for the approximation by difference quotients of the product
@@ -68,7 +69,7 @@ direct case, the references :cite:p:`BrHi:89,Byr:92`, together with the example
 and demonstration programs included with IDA, offer considerable assistance in
 building preconditioners.
 
-IDA’s linear solver interface consists of four primary phases, devoted to (1)
+IDA's linear solver interface consists of four primary phases, devoted to (1)
 memory allocation and initialization, (2) setup of the matrix data involved, (3)
 solution of the system, and (4) freeing of memory. The setup and solution phases
 are separate because the evaluation of Jacobians and preconditioners is done

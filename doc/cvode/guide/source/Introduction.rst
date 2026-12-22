@@ -70,7 +70,7 @@ with GMRES. Bi-CGStab and TFQMR have an advantage in storage
 requirements, in that the number of workspace vectors they require is
 fixed, while that number for GMRES depends on the desired Krylov
 subspace size. FGMRES has an advantage in that it is designed to support
-preconditioners that vary between iterations (e.g. iterative methods).
+preconditioners that vary between iterations (e.g. iterative methods).
 PCG exhibits rapid convergence and minimal workspace vectors, but only
 works for symmetric linear systems.
 
@@ -96,9 +96,9 @@ writing the SUNDIALS solvers in a manner independent of the actual
 ``N_Vector`` implementation (which can be user-supplied), as well as
 allowing more than one ``N_Vector`` module linked into an executable
 file. SUNDIALS (and thus CVODE) is supplied with a wide range of different
-``N_Vector`` implementations, including: serial, MPI-parallel, both OpenMP and
-Pthreads thread-parallel ``N_Vector`` implementations, a Hypre parallel
-implementation, a PETSc implementation, and various GPU-enabled
+``N_Vector`` implementations, including: serial, MPI-parallel, an OpenMP
+thread-parallel implementation, a Hypre parallel implementation, a PETSc
+implementation, and various GPU-enabled
 implementations.
 
 .. There are several motivations for choosing the C language for

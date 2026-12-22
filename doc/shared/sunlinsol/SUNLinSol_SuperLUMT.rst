@@ -24,11 +24,10 @@ The SUNLinSol_SuperLUMT implementation of the ``SUNLinearSolver`` class
 interfaces with the SuperLU_MT library.  This is designed to be used
 with the corresponding SUNMATRIX_SPARSE matrix type, and one of the
 serial or shared-memory ``N_Vector`` implementations (NVECTOR_SERIAL,
-NVECTOR_OPENMP, or NVECTOR_PTHREADS).  While these are compatible, it
+NVECTOR_OPENMP).  While these are compatible, it
 is not recommended to use a threaded vector module with
 SUNLinSol_SuperLUMT unless it is the NVECTOR_OPENMP module and the
 SuperLU_MT library has also been compiled with OpenMP.
-
 
 .. _SUNLinSol.SuperLUMT.Usage:
 
@@ -67,14 +66,13 @@ The module SUNLinSol_SuperLUMT provides the following user-callable routines:
       called with consistent ``N_Vector`` and ``SUNMatrix``
       implementations.  These are currently limited to the
       SUNMATRIX_SPARSE matrix type (using either CSR or CSC storage
-      formats) and the NVECTOR_SERIAL, NVECTOR_OPENMP, and
-      NVECTOR_PTHREADS vector types.  As additional compatible matrix and
+      formats) and the NVECTOR_SERIAL and NVECTOR_OPENMP vector types.  As
+      additional compatible matrix and
       vector implementations are added to SUNDIALS, these will be
       included within this compatibility check.
 
       The ``num_threads`` argument is not checked
       and is passed directly to SuperLU_MT routines.
-
 
 .. c:function:: SUNErrCode SUNLinSol_SuperLUMTSetOrdering(SUNLinearSolver S, int ordering_choice)
 
@@ -103,7 +101,6 @@ The module SUNLinSol_SuperLUMT provides the following user-callable routines:
       This routine will be called by :c:func:`SUNLinSolSetOptions`
       when using the key "LSid.ordering".
 
-
 .. _SUNLinSol.SuperLUMT.Description:
 
 SUNLinSol_SuperLUMT Description
@@ -114,7 +111,7 @@ The SUNLinSol_SuperLUMT module defines the *content* field of a
 
 .. code-block:: c
 
-   struct _SUNLinearSolverContent_SuperLUMT {
+   struct SUNLinearSolverContent_SuperLUMT_ {
      int          last_flag;
      int          first_factorize;
      SuperMatrix  *A, *AC, *L, *U, *B;
@@ -198,30 +195,6 @@ following operations:
   native data arrays for the right-hand side and solution vectors,
   without requiring costly data copies.
 
-
 The SUNLinSol_SuperLUMT module defines implementations of all
 "direct" linear solver operations listed in
-:numref:`SUNLinSol.API`:
-
-
-* ``SUNLinSolGetType_SuperLUMT``
-
-* ``SUNLinSolInitialize_SuperLUMT`` -- this sets the
-  ``first_factorize`` flag to 1 and resets the internal SuperLU_MT
-  statistics variables.
-
-* ``SUNLinSolSetup_SuperLUMT`` -- this performs either a :math:`LU`
-  factorization or refactorization of the input matrix.
-
-* ``SUNLinSolSolve_SuperLUMT`` -- this calls the appropriate
-  SuperLU_MT solve routine to utilize the :math:`LU` factors to solve the
-  linear system.
-
-* ``SUNLinSolLastFlag_SuperLUMT``
-
-* ``SUNLinSolSpace_SuperLUMT`` -- this only returns information for
-  the storage within the solver *interface*, i.e. storage for the
-  integers ``last_flag`` and ``first_factorize``.  For additional
-  space requirements, see the SuperLU_MT documentation.
-
-* ``SUNLinSolFree_SuperLUMT``
+:numref:`SUNLinSol.API`.

@@ -322,8 +322,6 @@ auto pyEnumSUNLinearSolver_ID =
     .value("SUNLINEARSOLVER_SPTFQMR", SUNLINEARSOLVER_SPTFQMR, "")
     .value("SUNLINEARSOLVER_SUPERLUDIST", SUNLINEARSOLVER_SUPERLUDIST, "")
     .value("SUNLINEARSOLVER_SUPERLUMT", SUNLINEARSOLVER_SUPERLUMT, "")
-    .value("SUNLINEARSOLVER_CUSOLVERSP_BATCHQR",
-           SUNLINEARSOLVER_CUSOLVERSP_BATCHQR, "")
     .value("SUNLINEARSOLVER_MAGMADENSE", SUNLINEARSOLVER_MAGMADENSE, "")
     .value("SUNLINEARSOLVER_ONEMKLDENSE", SUNLINEARSOLVER_ONEMKLDENSE, "")
     .value("SUNLINEARSOLVER_GINKGO", SUNLINEARSOLVER_GINKGO, "")
@@ -336,15 +334,15 @@ auto pyEnumSUNLinearSolver_ID =
 // #endif
 //
 
-auto pyClass_generic_SUNLinearSolver_Ops =
-  nb::class_<_generic_SUNLinearSolver_Ops>(m,
-                                           "_generic_SUNLinearSolver_Ops", "Structure containing function pointers to linear solver operations")
+auto pyClassSUNLinearSolver_Ops_ =
+  nb::class_<SUNLinearSolver_Ops_>(m,
+                                   "SUNLinearSolver_Ops_", "Structure containing function pointers to linear solver operations")
     .def(nb::init<>()) // implicit default constructor
   ;
 
-auto pyClass_generic_SUNLinearSolver =
-  nb::class_<_generic_SUNLinearSolver>(m,
-                                       "_generic_SUNLinearSolver", " A linear solver is a structure with an implementation-dependent\n   'content' field, and a pointer to a structure of linear solver\n   operations corresponding to that implementation.")
+auto pyClassSUNLinearSolver_ =
+  nb::class_<SUNLinearSolver_>(m,
+                               "SUNLinearSolver_", " A linear solver is a structure with an implementation-dependent\n   'content' field, and a pointer to a structure of linear solver\n   operations corresponding to that implementation.")
     .def(nb::init<>()) // implicit default constructor
   ;
 

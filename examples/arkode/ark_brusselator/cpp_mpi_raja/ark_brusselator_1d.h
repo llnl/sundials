@@ -33,10 +33,6 @@
 
 #if defined(USE_RAJA_NVEC)
 #include "nvector/nvector_raja.h" /* RAJA N_Vector             */
-#elif defined(USE_OMPDEV_NVEC)
-#include <omp.h>
-
-#include "nvector/nvector_openmpdev.h" /* OpenMPDEV N_Vector        */
 #elif defined(USE_HIP_NVEC)
 #include "nvector/nvector_hip.h" /* HIP N_Vector              */
 #elif defined(USE_CUDA_NVEC) || defined(USE_CUDAUVM_NVEC)
@@ -48,8 +44,6 @@
 #if defined(USE_CUDA_NVEC) || defined(USE_CUDAUVM_NVEC) || \
   defined(USE_RAJA_NVEC)
 #define USE_CUDA
-#define USE_GPU
-#elif defined(USE_OMPDEV_NVEC)
 #define USE_GPU
 #elif defined(USE_HIP_NVEC)
 #define USE_HIP
@@ -76,7 +70,7 @@
 #define IDX(n, i, c) ((n) * (i) + (c))
 
 /* function to sync the host and device */
-static void sync_device();
+static void sync_device(void);
 
 /*
  * Simple timer class.

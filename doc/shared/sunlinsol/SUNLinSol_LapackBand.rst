@@ -23,7 +23,7 @@ The SUNLinSol_LapackBand Module
 The SUNLinSol_LapackBand implementation of the ``SUNLinearSolver`` class
 is designed to be used with the corresponding SUNMATRIX_BAND matrix type,
 and one of the serial or shared-memory ``N_Vector`` implementations
-(NVECTOR_SERIAL, NVECTOR_OPENMP, or NVECTOR_PTHREADS).  The
+(NVECTOR_SERIAL or NVECTOR_OPENMP).
 
 .. _SUNLinSol_LapackBand.Usage:
 
@@ -39,7 +39,6 @@ where *.lib* is typically ``.so`` for shared libraries and
 
 The module SUNLinSol_LapackBand provides the following
 user-callable routine:
-
 
 .. c:function:: SUNLinearSolver SUNLinSol_LapackBand(N_Vector y, SUNMatrix A, SUNContext sunctx)
 
@@ -59,7 +58,7 @@ user-callable routine:
       This routine will perform consistency checks to ensure that it is
       called with consistent ``N_Vector`` and ``SUNMatrix`` implementations.
       These are currently limited to the SUNMATRIX_BAND matrix type and
-      the NVECTOR_SERIAL, NVECTOR_OPENMP, and NVECTOR_PTHREADS vector
+      the NVECTOR_SERIAL and NVECTOR_OPENMP vector
       types.  As additional compatible matrix and vector implementations
       are added to SUNDIALS, these will be included within this
       compatibility check.
@@ -68,19 +67,17 @@ user-callable routine:
       is allocated with appropriate upper bandwidth storage for the
       :math:`LU` factorization.
 
-
 .. _SUNLinSol_LapackBand.Description:
 
 SUNLinSol_LapackBand Description
 -----------------------------------
-
 
 SUNLinSol_LapackBand module defines the
 *content* field of a ``SUNLinearSolver`` to be the following structure:
 
 .. code-block:: c
 
-   struct _SUNLinearSolverContent_Band {
+   struct SUNLinearSolverContent_Band_ {
      sunindextype N;
      sunindextype *pivots;
      sunindextype last_flag;
@@ -96,7 +93,6 @@ information:
 
 * ``last_flag`` - last error return flag from internal function
   evaluations.
-
 
 The SUNLinSol_LapackBand module is a ``SUNLinearSolver`` wrapper for
 the LAPACK band matrix factorization and solve routines, ``*GBTRF``
@@ -139,24 +135,4 @@ This solver is constructed to perform the following operations:
 
 The SUNLinSol_LapackBand module defines band implementations of all
 "direct" linear solver operations listed in
-:numref:`SUNLinSol.API`:
-
-* ``SUNLinSolGetType_LapackBand``
-
-* ``SUNLinSolInitialize_LapackBand`` -- this does nothing, since all
-  consistency checks are performed at solver creation.
-
-* ``SUNLinSolSetup_LapackBand`` -- this calls either
-  ``DGBTRF`` or ``SGBTRF`` to perform the :math:`LU` factorization.
-
-* ``SUNLinSolSolve_LapackBand`` -- this calls either
-  ``DGBTRS`` or ``SGBTRS`` to use the :math:`LU` factors and
-  ``pivots`` array to perform the solve.
-
-* ``SUNLinSolLastFlag_LapackBand``
-
-* ``SUNLinSolSpace_LapackBand`` -- this only returns information for
-  the storage *within* the solver object, i.e. storage for ``N``,
-  ``last_flag``, and ``pivots``.
-
-* ``SUNLinSolFree_LapackBand``
+:numref:`SUNLinSol.API`.

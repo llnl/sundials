@@ -35,7 +35,7 @@ system.
    :align: center
 
    Overall structure diagram of the CVODES package. Modules
-   specific to CVODES begin with “CV” (CVLS, CVNLS, CVDIAG,
+   specific to CVODES begin with "CV" (CVLS, CVNLS, CVDIAG,
    CVBBDPRE, and CVBANDPRE), all other items correspond to generic
    SUNDIALS vector, matrix, and solver modules.
 
@@ -85,12 +85,13 @@ to CVODES will expand as new ``SUNLinearSolver`` modules are developed.
 Additionally, CVODES includes the *diagonal* linear solver interface, CVDIAG,
 that creates an internally generated diagonal approximation to the Jacobian.
 
-For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
-:ref:`SUNMATRIX_BAND <SUNMatrix.Band>` Jacobian matrices, CVODES includes
+For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` Jacobian matrices in ``SUN_CSC_MAT`` format, CVODES includes
 algorithms for their approximation through difference quotients, although the
 user also has the option of supplying a routine to compute the Jacobian (or an
-approximation to it) directly. This user-supplied routine is required when using
-sparse or user-supplied Jacobian matrices.
+approximation to it) directly. This user-supplied routine is required when
+using a SUNMatrix other than the aforementioned SUNDIALS native Dense, Band, or
+CSC Sparse implementations.
 
 For users employing matrix-free iterative linear solvers, CVODES includes an
 algorithm for the approximation by difference quotients of the product
@@ -105,7 +106,7 @@ direct case, the references :cite:p:`BrHi:89,Byr:92`, together with the example
 and demonstration programs included with CVODES, offer considerable assistance
 in building preconditioners.
 
-CVODES’ linear solver interface consists of four primary phases, devoted to (1)
+CVODES' linear solver interface consists of four primary phases, devoted to (1)
 memory allocation and initialization, (2) setup of the matrix data involved, (3)
 solution of the system, and (4) freeing of memory. The setup and solution phases
 are separate because the evaluation of Jacobians and preconditioners is done
@@ -114,7 +115,7 @@ convergence.
 
 CVODES also provides two preconditioner modules, for use with any of the Krylov
 iterative linear solvers. The first one, CVBANDPRE, is intended to be used with
-``NVECTOR_SERIAL``, ``NVECTOR_OPENMP`` or ``NVECTOR_PTHREADS`` and provides a
+``NVECTOR_SERIAL`` or ``NVECTOR_OPENMP`` and provides a
 banded difference-quotient Jacobian-based preconditioner, with corresponding
 setup and solve routines. The second preconditioner module, CVBBDPRE, works in
 conjunction with ``NVECTOR_PARALLEL`` and generates a preconditioner that is a

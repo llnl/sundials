@@ -24,8 +24,7 @@ The SUNLinSol_Band implementation of the ``SUNLinearSolver`` class
 is designed to be used with the corresponding
 :ref:`SUNMATRIX_BAND <SUNMatrix.Band>` matrix type, and one of the
 serial or shared-memory ``N_Vector`` implementations
-(NVECTOR_SERIAL, NVECTOR_OPENMP or NVECTOR_PTHREADS).
-
+(NVECTOR_SERIAL or NVECTOR_OPENMP).
 
 .. _SUNLinSol_Band.Usage:
 
@@ -56,7 +55,7 @@ The SUNLinSol_Band module provides the following user-callable constructor routi
       This routine will perform consistency checks to ensure that it is
       called with consistent ``N_Vector`` and ``SUNMatrix`` implementations.
       These are currently limited to the SUNMATRIX_BAND matrix type and
-      the NVECTOR_SERIAL, NVECTOR_OPENMP, and NVECTOR_PTHREADS vector types.  As
+      the NVECTOR_SERIAL and NVECTOR_OPENMP vector types.  As
       additional compatible matrix and vector implementations are added to
       SUNDIALS, these will be included within this compatibility check.
 
@@ -64,19 +63,17 @@ The SUNLinSol_Band module provides the following user-callable constructor routi
       is allocated with appropriate upper bandwidth storage for the :math:`LU`
       factorization.
 
-
 .. _SUNLinSol_Band.Description:
 
 SUNLinSol_Band Description
 ---------------------------
-
 
 The SUNLinSol_Band module defines the *content*
 field of a ``SUNLinearSolver`` to be the following structure:
 
 .. code-block:: c
 
-   struct _SUNLinearSolverContent_Band {
+   struct SUNLinearSolverContent_Band_ {
      sunindextype N;
      sunindextype *pivots;
      sunindextype last_flag;
@@ -90,7 +87,6 @@ information:
 * ``pivots`` - index array for partial pivoting in LU factorization,
 
 * ``last_flag`` - last error return flag from internal function evaluations.
-
 
 This solver is constructed to perform the following operations:
 
@@ -112,25 +108,6 @@ This solver is constructed to perform the following operations:
   bandwidth as big as ``smu = MIN(N-1,mu+ml)``. The lower triangular
   factor :math:`L` has lower bandwidth ``ml``.
 
-
 The SUNLinSol_Band module defines band implementations of all
 "direct" linear solver operations listed in
-:numref:`SUNLinSol.API`:
-
-* ``SUNLinSolGetType_Band``
-
-* ``SUNLinSolInitialize_Band`` -- this does nothing, since all
-  consistency checks are performed at solver creation.
-
-* ``SUNLinSolSetup_Band`` -- this performs the :math:`LU` factorization.
-
-* ``SUNLinSolSolve_Band`` -- this uses the :math:`LU` factors
-  and ``pivots`` array to perform the solve.
-
-* ``SUNLinSolLastFlag_Band``
-
-* ``SUNLinSolSpace_Band`` -- this only returns information for
-  the storage *within* the solver object, i.e. storage
-  for ``N``, ``last_flag``, and ``pivots``.
-
-* ``SUNLinSolFree_Band``
+:numref:`SUNLinSol.API`.

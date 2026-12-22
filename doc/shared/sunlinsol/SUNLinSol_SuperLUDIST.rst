@@ -23,9 +23,8 @@ The SUNLinSol_SuperLUDIST Module
 The SUNLinsol_SuperLUDIST implementation of the ``SUNLinearSolver`` class interfaces
 with the SuperLU_DIST library.  This is designed to be used with the
 SUNMatrix_SLUNRloc :c:type:`SUNMatrix`, and one of the serial, threaded or parallel
-N_Vector implementations (NVECTOR_SERIAL, NVECTOR_OPENMP, NVECTOR_PTHREADS,
+N_Vector implementations (NVECTOR_SERIAL, NVECTOR_OPENMP,
 NVECTOR_PARALLEL, NVECTOR_PARHYP).
-
 
 .. _SUNLinSol.SuperLUDIST.Usage:
 
@@ -50,7 +49,6 @@ The module SUNLinSol_SuperLUDIST provides the following user-callable routines:
   ``xLUstruct_t`` expands to ``dLUstruct_t`` or ``LUstruct_t`` based on the
   SuperLU_DIST version.
 
-
 .. c:function:: SUNLinearSolver SUNLinSol_SuperLUDIST(N_Vector y, SuperMatrix *A, gridinfo_t *grid, xLUstruct_t *lu, xScalePermstruct_t *scaleperm, xSOLVEstruct_t *solve, SuperLUStat_t *stat, superlu_dist_options_t *options, SUNContext sunctx)
 
    This constructor function creates and allocates memory for a SUNLinSol_SuperLUDIST
@@ -72,7 +70,7 @@ The module SUNLinSol_SuperLUDIST provides the following user-callable routines:
       This routine will perform consistency checks to ensure that it is called with
       consistent N_Vector and SUNMatrix implementations. These are currently limited
       to the SUNMatrix_SLUNRloc matrix type and the NVECTOR_SERIAL, NVECTOR_OPENMP,
-      NVECTOR_PTHREADS, NVECTOR_PARALLEL, and NVECTOR_PARHYP vector types. As
+      NVECTOR_PARALLEL, and NVECTOR_PARHYP vector types. As
       additional compatible matrix and vector implementations are added to SUNDIALS,
       these will be included within this compatibility check.
 
@@ -83,13 +81,11 @@ The module SUNLinSol_SuperLUDIST provides the following user-callable routines:
       the SUNLinSol_SuperLUDIST solver. Specifically, the member ``Fact``
       is modified in the setup and solve routines.
 
-
 .. c:function:: sunrealtype SUNLinSol_SuperLUDIST_GetBerr(SUNLinearSolver LS)
 
    This function returns the componentwise relative backward error of the
    computed solution.   It takes one argument, the ``SUNLinearSolver`` object.
    The return type is ``sunrealtype``.
-
 
 .. c:function:: gridinfo_t* SUNLinSol_SuperLUDIST_GetGridinfo(SUNLinearSolver LS)
 
@@ -97,13 +93,11 @@ The module SUNLinSol_SuperLUDIST provides the following user-callable routines:
    contains the 2D process grid. It takes one argument, the ``SUNLinearSolver``
    object.
 
-
 .. c:function:: xLUstruct_t* SUNLinSol_SuperLUDIST_GetLUstruct(SUNLinearSolver LS)
 
    This function returns a pointer to the SuperLU_DIST structure that contains
    the distributed ``L`` and ``U`` structures. It takes one argument, the
    ``SUNLinearSolver`` object.
-
 
 .. c:function:: superlu_dist_options_t* SUNLinSol_SuperLUDIST_GetSuperLUOptions(SUNLinearSolver LS)
 
@@ -111,13 +105,11 @@ The module SUNLinSol_SuperLUDIST provides the following user-callable routines:
    options which control how the linear system is factorized and solved. It takes
    one argument, the ``SUNLinearSolver`` object.
 
-
 .. c:function:: xScalePermstruct_t* SUNLinSol_SuperLUDIST_GetScalePermstruct(SUNLinearSolver LS)
 
    This function returns a pointer to the SuperLU_DIST structure that contains
    the vectors that describe the transformations done to the matrix ``A``. It
    takes one argument, the ``SUNLinearSolver`` object.
-
 
 .. c:function:: xSOLVEstruct_t* SUNLinSol_SuperLUDIST_GetSOLVEstruct(SUNLinearSolver LS)
 
@@ -131,8 +123,6 @@ The module SUNLinSol_SuperLUDIST provides the following user-callable routines:
    information about runtime and flop count. It takes one argument, the
    ``SUNLinearSolver`` object.
 
-
-
 .. _SUNLinSol.SuperLUDIST.Description:
 
 SUNLinSol_SuperLUDIST Description
@@ -143,7 +133,7 @@ The SUNLinSol_SuperLUDIST module defines the *content* field of a
 
 .. code-block:: c
 
-   struct _SUNLinearSolverContent_SuperLUDIST {
+   struct SUNLinearSolverContent_SuperLUDIST_ {
      sunbooleantype          first_factorize;
      int                     last_flag;
      sunrealtype             berr;
@@ -184,7 +174,6 @@ information:
   and flop count,
 
 * ``N`` -- the number of equations in the system.
-
 
 The SUNLinSol_SuperLUDIST module is a SUNLinearSolver adapter for the
 SuperLU_DIST sparse matrix factorization and solver library written by
@@ -235,32 +224,6 @@ constructed to perform the following operations:
   note that in this solve SuperLU_DIST operates on the native data arrays
   for the right-hand side and solution vectors, without requiring costly data copies.
 
-
 The SUNLinSol_SuperLUDIST module defines implementations of all
 "direct" linear solver operations listed in
-:numref:`SUNLinSol.API`:
-
-* ``SUNLinSolGetType_SuperLUDIST``
-
-* ``SUNLinSolInitialize_SuperLUDIST`` -- this sets the
-  ``first_factorize`` flag to 1 and resets the internal SuperLU_DIST
-  statistics variables.
-
-* ``SUNLinSolSetup_SuperLUDIST`` -- this sets the appropriate
-  SuperLU_DIST options so that a subsequent solve will perform a
-  symbolic and numerical factorization before proceeding with the
-  triangular solves
-
-* ``SUNLinSolSolve_SuperLUDIST`` -- this calls the SuperLU_DIST
-  solve routine to perform factorization (if the setup routine
-  was called prior) and then use the $LU$ factors to solve the
-  linear system.
-
-* ``SUNLinSolLastFlag_SuperLUDIST``
-
-* ``SUNLinSolSpace_SuperLUDIST`` -- this only returns information for
-  the storage within the solver *interface*, i.e. storage for the
-  integers ``last_flag`` and ``first_factorize``.  For additional
-  space requirements, see the SuperLU_DIST documentation.
-
-* ``SUNLinSolFree_SuperLUDIST``
+:numref:`SUNLinSol.API`.

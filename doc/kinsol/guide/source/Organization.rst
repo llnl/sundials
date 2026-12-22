@@ -28,7 +28,7 @@ for its use.
    :align: center
 
    Overall structure diagram of the KINSOL package. Components specific to KINSOL
-   begin with “KINSOL” (KINLS and KINSOLBBDPRE), all other items correspond
+   begin with "KINSOL" (KINLS and KINSOLBBDPRE), all other items correspond
    to generic SUNDIALS vector, matrix, and solver interfaces.
 
 The overall organization of the KINSOL package is shown in
@@ -47,12 +47,13 @@ be matrix-free. Since KINSOL can operate on any valid ``SUNLinearSolver``, the s
 of linear solver modules available to KINSOL will expand as new ``SUNLinearSolver``
 implementations are developed.
 
-For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
-:ref:`SUNMATRIX_BAND <SUNMatrix.Band>` Jacobian matrices, KINSOL includes algorithms
-for their approximation through difference quotients, although the user also has
-the option of supplying a routine to compute the Jacobian (or an approximation
-to it) directly. This user-supplied routine is required when using sparse or
-user-supplied Jacobian matrices.
+For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` Jacobian matrices in ``SUN_CSC_MAT`` format, KINSOL includes
+algorithms for their approximation through difference quotients, although the
+user also has the option of supplying a routine to compute the Jacobian (or an
+approximation to it) directly. This user-supplied routine is required when
+using a SUNMatrix other than the aforementioned SUNDIALS native Dense, Band, or
+CSC Sparse implementations.
 
 For users employing matrix-free iterative linear solvers, KINSOL includes an
 algorithm for the approximation by difference quotients of the product
@@ -67,7 +68,7 @@ direct case, the references :cite:p:`BrHi:89,Byr:92`, together with the example
 and demonstration programs included with KINSOL, offer considerable assistance in
 building preconditioners.
 
-KINSOL’s linear solver interface consists of four primary phases, devoted to (1)
+KINSOL's linear solver interface consists of four primary phases, devoted to (1)
 memory allocation and initialization, (2) setup of the matrix data involved, (3)
 solution of the system, and (4) freeing of memory. The setup and solution phases
 are separate because the evaluation of Jacobians and preconditioners is done
