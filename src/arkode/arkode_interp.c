@@ -1174,13 +1174,13 @@ int arkInterpEvaluate_Lagrange(ARKodeMem ark_mem, ARKInterp I, sunrealtype tau,
   {
     if (deriv == 0)
     {
-      a[0] = LBasis(I, 0, tval);
-      a[1] = LBasis(I, 1, tval);
+      a[0] = LBasis(I, q + 1, 0, tval);
+      a[1] = LBasis(I, q + 1, 1, tval);
     }
     else
     { /* deriv == 1 */
-      a[0] = LBasisD(I, 0, tval);
-      a[1] = LBasisD(I, 1, tval);
+      a[0] = LBasisD(I, q + 1, 0, tval);
+      a[1] = LBasisD(I, q + 1, 1, tval);
     }
     N_VLinearSum(a[0], yhist[0], a[1], yhist[1], yout);
     return (ARK_SUCCESS);
@@ -1198,19 +1198,19 @@ int arkInterpEvaluate_Lagrange(ARKodeMem ark_mem, ARKInterp I, sunrealtype tau,
   switch (deriv)
   {
   case (0): /* p(t) */
-    for (j = 0; j < q + 1; j++) { a[j] = LBasis(I, j, tval); }
+    for (j = 0; j < q + 1; j++) { a[j] = LBasis(I, q + 1, j, tval); }
     break;
 
   case (1): /* p'(t) */
-    for (j = 0; j < q + 1; j++) { a[j] = LBasisD(I, j, tval); }
+    for (j = 0; j < q + 1; j++) { a[j] = LBasisD(I, q + 1, j, tval); }
     break;
 
   case (2): /* p''(t) */
-    for (j = 0; j < q + 1; j++) { a[j] = LBasisD2(I, j, tval); }
+    for (j = 0; j < q + 1; j++) { a[j] = LBasisD2(I, q + 1, j, tval); }
     break;
 
   case (3): /* p'''(t) */
-    for (j = 0; j < q + 1; j++) { a[j] = LBasisD3(I, j, tval); }
+    for (j = 0; j < q + 1; j++) { a[j] = LBasisD3(I, q + 1, j, tval); }
     break;
   }
 
@@ -1221,12 +1221,14 @@ int arkInterpEvaluate_Lagrange(ARKodeMem ark_mem, ARKInterp I, sunrealtype tau,
   return (ARK_SUCCESS);
 }
 
-/* Lagrange utility routines (basis functions and their derivatives) */
-sunrealtype LBasis(ARKInterp I, int j, sunrealtype t)
+/* Lagrange utility routines (basis functions and their derivatives). These
+   use the n most recent history entries, i.e., they define the degree n-1
+   Lagrange polynomial through (t_0,y_0), ..., (t_{n-1},y_{n-1}). */
+sunrealtype LBasis(ARKInterp I, int n, int j, sunrealtype t)
 {
   int k;
   sunrealtype p = ONE;
-  for (k = 0; k < LINT_NHIST(I); k++)
+  for (k = 0; k < n; k++)
   {
     if (k == j) { continue; }
     p *= (t - LINT_TJ(I, k)) / (LINT_TJ(I, j) - LINT_TJ(I, k));
@@ -1234,16 +1236,16 @@ sunrealtype LBasis(ARKInterp I, int j, sunrealtype t)
   return (p);
 }
 
-sunrealtype LBasisD(ARKInterp I, int j, sunrealtype t)
+sunrealtype LBasisD(ARKInterp I, int n, int j, sunrealtype t)
 {
   int i, k;
   sunrealtype p, q;
   p = ZERO;
-  for (i = 0; i < LINT_NHIST(I); i++)
+  for (i = 0; i < n; i++)
   {
     if (i == j) { continue; }
     q = ONE;
-    for (k = 0; k < LINT_NHIST(I); k++)
+    for (k = 0; k < n; k++)
     {
       if (k == j) { continue; }
       if (k == i) { continue; }
@@ -1255,21 +1257,21 @@ sunrealtype LBasisD(ARKInterp I, int j, sunrealtype t)
   return (p);
 }
 
-sunrealtype LBasisD2(ARKInterp I, int j, sunrealtype t)
+sunrealtype LBasisD2(ARKInterp I, int n, int j, sunrealtype t)
 {
   int i, k, l;
   sunrealtype p, q, r;
   p = ZERO;
-  for (l = 0; l < LINT_NHIST(I); l++)
+  for (l = 0; l < n; l++)
   {
     if (l == j) { continue; }
     q = ZERO;
-    for (i = 0; i < LINT_NHIST(I); i++)
+    for (i = 0; i < n; i++)
     {
       if (i == j) { continue; }
       if (i == l) { continue; }
       r = ONE;
-      for (k = 0; k < LINT_NHIST(I); k++)
+      for (k = 0; k < n; k++)
       {
         if (k == j) { continue; }
         if (k == i) { continue; }
@@ -1284,27 +1286,27 @@ sunrealtype LBasisD2(ARKInterp I, int j, sunrealtype t)
   return (p);
 }
 
-sunrealtype LBasisD3(ARKInterp I, int j, sunrealtype t)
+sunrealtype LBasisD3(ARKInterp I, int n, int j, sunrealtype t)
 {
   int i, k, l, m;
   sunrealtype p, q, r, s;
   p = ZERO;
-  for (m = 0; m < LINT_NHIST(I); m++)
+  for (m = 0; m < n; m++)
   {
     if (m == j) { continue; }
     q = ZERO;
-    for (l = 0; l < LINT_NHIST(I); l++)
+    for (l = 0; l < n; l++)
     {
       if (l == j) { continue; }
       if (l == m) { continue; }
       r = ZERO;
-      for (i = 0; i < LINT_NHIST(I); i++)
+      for (i = 0; i < n; i++)
       {
         if (i == j) { continue; }
         if (i == m) { continue; }
         if (i == l) { continue; }
         s = ONE;
-        for (k = 0; k < LINT_NHIST(I); k++)
+        for (k = 0; k < n; k++)
         {
           if (k == j) { continue; }
           if (k == m) { continue; }
