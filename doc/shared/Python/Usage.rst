@@ -78,7 +78,7 @@ backends for CUDA N_Vectors:
 The required array framework must be installed separately. CPU-only builds
 continue to support NumPy and the CPU modes of PyTorch and JAX.
 
-KLU support
+TPL support
 ^^^^^^^^^^^
 
 To build sundials4py with KLU support enabled, pass CMake options for KLU (see :numref:`Installation.Options.KLU`) through ``CMAKE_ARGS`` when building from
@@ -88,6 +88,28 @@ source:
 
    export CMAKE_ARGS="-DSUNDIALS_ENABLE_KLU=ON -DKLU_ROOT=/path/to/suitesparse/installation"
    pip install sundials4py --no-binary=sundials4py
+
+To build sundials4py with SuperLU_MT support enabled, first install a compatible
+SuperLU_MT library built with the selected threading backend. Pass its include
+and library directories through ``CMAKE_ARGS`` when building from source. If
+SuperLU_MT was built against an external BLAS, pass that BLAS library (and any
+other required link dependencies) in ``SUPERLUMT_LIBRARIES``. The SUNDIALS
+``FindSUPERLUMT.cmake`` module links these additional libraries with
+SuperLU_MT. For example:
+
+.. code-block:: bash
+
+   export CMAKE_ARGS="-DSUNDIALS_ENABLE_SUPERLUMT=ON -DSUNDIALS_ENABLE_SUNLINSOL_SUPERLUMT=ON -DSUPERLUMT_INCLUDE_DIR=/path/to/superlumt/include -DSUPERLUMT_LIBRARY_DIR=/path/to/superlumt/lib -DSUPERLUMT_THREAD_TYPE=PTHREAD -DSUPERLUMT_LIBRARIES=/path/to/blas/libblas.so"
+   pip install sundials4py --no-binary=sundials4py
+
+``SUPERLUMT_LIBRARIES`` is a semicolon-separated CMake list, so multiple
+dependencies can be supplied as
+``-DSUPERLUMT_LIBRARIES="/path/to/libblas.so;/path/to/another/library.so"``.
+Omit the BLAS entry if the SuperLU_MT library already resolves its BLAS
+dependency without additional link libraries. The selected
+``SUPERLUMT_THREAD_TYPE`` (``PTHREAD`` or ``OPENMP``) must match how SuperLU_MT
+was built.
+
 
 .. _Python.Usage.Modules:
 
