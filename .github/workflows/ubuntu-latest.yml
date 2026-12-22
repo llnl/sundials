@@ -131,8 +131,17 @@ jobs:
           with summary_path.open("a", encoding="utf-8") as f:
               f.write(proc.stdout)
               f.write("\n")
+          md_out = workspace / "answers_diff.md"
+          md_out.write_text(proc.stdout + "\n", encoding="utf-8")
           print(proc.stdout)
           PY
+      - name: Archive oracle diff summary from failed build
+        uses: actions/upload-artifact@v7
+        if: failure() && matrix.precision != 'extended'
+        with:
+          name: answers_diff_md_${{ matrix.indexsize }}_${{ matrix.precision }}_${{ matrix.buildtype }}_${{ matrix.tpls }}
+          path: ${{ github.workspace }}/answers_diff.md
+          if-no-files-found: ignore
       - name: Archive oracle diff patch from failed build
         uses: actions/upload-artifact@v7
         if: failure() && matrix.precision != 'extended'
