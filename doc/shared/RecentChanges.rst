@@ -58,6 +58,16 @@ Jacobians (CSC format only) for all SUNDIALS packages.
 
 **Bug Fixes**
 
+Fixed :c:func:`N_VMin` and :c:func:`N_VMinLocal` for the serial ``N_Vector``
+reading from a NULL data array (segmentation fault) when the vector has length
+zero. These now return ``SUN_BIG_REAL``, matching the parallel ``N_Vector`` for
+an empty local partition.
+
+Fixed the serial ManyVector :c:func:`N_VWrmsNorm`, :c:func:`N_VWrmsNormMask`,
+:c:func:`N_VWL2Norm`, :c:func:`N_VWSqrSumLocal`, :c:func:`N_VWSqrSumMaskLocal`,
+and WRMS norm vector array operations returning ``NaN`` when a subvector has
+length zero.
+
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.

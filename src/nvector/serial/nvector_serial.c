@@ -759,6 +759,10 @@ sunrealtype nvMin_Serial(N_Vector x)
   N  = NV_LENGTH_S(x);
   xd = NV_DATA_S(x);
 
+  /* a zero-length vector has no data array; return the identity for min (as
+     the parallel vector does for an empty local partition) */
+  if (N == 0) { return (SUN_BIG_REAL); }
+
   min = xd[0];
 
   for (i = 1; i < N; i++)

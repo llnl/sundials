@@ -57,10 +57,11 @@ int main(int argc, char* argv[])
     Test_Abort(1);
   }
 
+  /* subvector 2 may be empty to test ManyVectors with zero-length subvectors */
   len2 = (sunindextype)atol(argv[2]);
-  if (len2 <= 0)
+  if (len2 < 0)
   {
-    printf("ERROR: length of subvector 2 must be a positive integer \n");
+    printf("ERROR: length of subvector 2 must be a non-negative integer \n");
     Test_Abort(1);
   }
 

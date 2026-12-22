@@ -969,10 +969,12 @@ sunrealtype MVAPPEND(nvWSqrSumLocal)(N_Vector x, N_Vector w)
 
 #else
 
-    /* accumulate subvector contribution to overall sum */
-    contrib = N_VWrmsNorm(MANYVECTOR_SUBVEC(x, i), MANYVECTOR_SUBVEC(w, i));
-    SUNCheckLastErrNoRet();
+    /* accumulate subvector contribution to overall sum (an empty subvector
+       contributes nothing, and its WRMS norm is undefined) */
     N = N_VGetLength(MANYVECTOR_SUBVEC(x, i));
+    SUNCheckLastErrNoRet();
+    if (N == 0) { continue; }
+    contrib = N_VWrmsNorm(MANYVECTOR_SUBVEC(x, i), MANYVECTOR_SUBVEC(w, i));
     SUNCheckLastErrNoRet();
     sum += (contrib * contrib * N);
 
@@ -1062,11 +1064,13 @@ sunrealtype MVAPPEND(nvWSqrSumMaskLocal)(N_Vector x, N_Vector w, N_Vector id)
 
 #else
 
-    /* accumulate subvector contribution to overall sum */
+    /* accumulate subvector contribution to overall sum (an empty subvector
+       contributes nothing, and its WRMS norm is undefined) */
+    N = N_VGetLength(MANYVECTOR_SUBVEC(x, i));
+    SUNCheckLastErrNoRet();
+    if (N == 0) { continue; }
     contrib = N_VWrmsNormMask(MANYVECTOR_SUBVEC(x, i), MANYVECTOR_SUBVEC(w, i),
                               MANYVECTOR_SUBVEC(id, i));
-    SUNCheckLastErrNoRet();
-    N = N_VGetLength(MANYVECTOR_SUBVEC(x, i));
     SUNCheckLastErrNoRet();
     sum += (contrib * contrib * N);
 
