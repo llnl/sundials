@@ -95,11 +95,6 @@ find_library(SUNDIALS_CUSPARSEMAT_LIB
   sundials_sunmatrixcusparse ${SUNDIALS_LIBRARY_DIR}
   DOC "SUNMATRIX_CUSPARSE library")
 
-find_library(SUNDIALS_CUSOLVERSP_LIB
-  sundials_sunlinsolcusolversp
-  ${SUNDIALS_LIBRARY_DIR}
-  DOC "SUNLINSOL_CUSOLVERSP linear solver library")
-
 # For SUNDIALS module examples the solver library is not needed
 if(NOT SUNDIALS_SOLVER_LIB)
   set(SUNDIALS_SOLVER_LIB "")
@@ -108,11 +103,6 @@ endif()
 # For some examples the SUNDIALS_CUSPARSEMAT_LIB library is not needed
 if(NOT SUNDIALS_CUSPARSEMAT_LIB)
   set(SUNDIALS_CUSPARSEMAT_LIB "")
-endif()
-
-# For some examples the SUNLINSOL_CUSOLVERSP library is not needed
-if(NOT SUNDIALS_CUSOLVERSP_LIB)
-  set(SUNDIALS_CUSOLVERSP_LIB "")
 endif()
 
 # Set additional libraries
@@ -170,7 +160,6 @@ set(SUNDIALS_LIBRARIES
   ${SUNDIALS_SOLVER_LIB}
   ${SUNDIALS_NVEC_LIB}
   ${SUNDIALS_CUSPARSEMAT_LIB}
-  ${SUNDIALS_CUSOLVERSP_LIB}
   ${SUNDIALS_CORE_LIB}
   ${SUNDIALS_EXTRA_LIBS})
 

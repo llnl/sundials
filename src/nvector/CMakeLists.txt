@@ -40,14 +40,6 @@ if(SUNDIALS_ENABLE_NVECTOR_OPENMP)
   add_subdirectory(openmp)
 endif()
 
-if(SUNDIALS_ENABLE_NVECTOR_OPENMPDEV)
-  add_subdirectory(openmpdev)
-endif()
-
-if(SUNDIALS_ENABLE_NVECTOR_PTHREADS)
-  add_subdirectory(pthreads)
-endif()
-
 if(SUNDIALS_ENABLE_NVECTOR_PETSC)
   add_subdirectory(petsc)
 endif()
