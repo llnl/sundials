@@ -23,39 +23,39 @@ CalcIC called to correct initial concentrations
 1.00e-02   4.9119e-01   1.5832e+00   |  17  2   2.0480e-03
            1.0170e+00   5.9082e+00   |
 
-1.00e-01   4.2223e-01   3.0684e+00   |  31  4   7.4353e-03
-           1.1419e+00   4.3097e+00   |
+1.00e-01   4.2223e-01   3.0681e+00   |  29  4   1.1907e-02
+           1.1419e+00   4.3100e+00   |
 
-4.00e-01   3.0652e-01   5.4104e+00   |  72  5   7.4353e-03
-           1.4714e+00   6.1133e-01   |
+4.00e-01   3.0652e-01   5.4105e+00   |  74  5   6.3279e-03
+           1.4714e+00   6.1132e-01   |
 
-7.00e-01   2.7048e-01   4.1053e+00   | 112  5   7.4353e-03
-           1.7403e+00   7.8907e-01   |
+7.00e-01   2.7048e-01   4.1054e+00   | 121  5   6.3279e-03
+           1.7403e+00   7.8906e-01   |
 
-1.00e+00   2.6100e-01   3.1024e+00   | 152  5   7.4353e-03
+1.00e+00   2.6100e-01   3.1025e+00   | 169  5   6.3279e-03
            1.9881e+00   1.0113e+00   |
 
 -----------------------------------------------------------
 
 Final statistics: 
 
-Number of steps                    = 152
-Number of residual evaluations     = 972
-Number of nonlinear iterations     = 164
+Number of steps                    = 169
+Number of residual evaluations     = 1058
+Number of nonlinear iterations     = 186
 Number of error test failures      = 1
 Number of nonlinear conv. failures = 0
 
-Number of linear iterations        = 806
+Number of linear iterations        = 870
 Number of linear conv. failures    = 0
 
-Number of preconditioner setups    = 15
-Number of preconditioner solves    = 1304
-Number of local residual evals.    = 2490
+Number of preconditioner setups    = 16
+Number of preconditioner solves    = 1434
+Number of local residual evals.    = 2656
 
 
 The average of u on the domain:
 g = 1.62453
 
 Sensitivities of g:
-w.r.t. eps0 =  16.1571227152
-w.r.t. eps1 =  -3.7188364999
+w.r.t. eps0 =  16.1570938409
+w.r.t. eps1 =  -3.7188422179
