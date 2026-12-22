@@ -2281,6 +2281,8 @@ int arkInitialSetup(ARKodeMem ark_mem, sunrealtype tout)
   /* Check for zeros of root function g at and near t0. */
   if (ark_mem->root_mem != NULL)
   {
+    /* The root data are initialized here, so no restart is needed */
+    ark_mem->root_mem->restart = SUNFALSE;
     if (ark_mem->root_mem->nrtfn > 0)
     {
       retval = arkRootCheck1((void*)ark_mem);
