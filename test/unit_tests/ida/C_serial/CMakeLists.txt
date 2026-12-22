@@ -18,8 +18,8 @@
 # ---------------------------------------------------------------
 
 # List of test tuples of the form "name\;args"
-set(unit_tests "ida_test_getuserdata\;" "ida_test_sparse_dq_jac\;"
-               "ida_test_tstop\;")
+set(unit_tests "ida_test_getuserdata\;" "ida_test_rootinit\;"
+               "ida_test_sparse_dq_jac\;" "ida_test_tstop\;")
 
 # Add the build and install targets for each test
 foreach(test_tuple ${unit_tests})

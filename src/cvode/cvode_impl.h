@@ -425,6 +425,8 @@ typedef struct CVodeMemRec
   long int cv_nge;       /* counter for g evaluations                       */
   sunbooleantype* cv_gactive; /* array with active/inactive event functions      */
   int cv_mxgnull; /* number of warning messages about possible g==0  */
+  sunbooleantype cv_root_restart; /* SUNTRUE if CVodeRootInit was called after
+                                    the first step, so glo must be reset    */
 
   /*---------------------------
     Inequality Constraints Data

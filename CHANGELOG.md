@@ -141,6 +141,13 @@ ARKODE now returns `ARK_CONTROLLER_ERR` when a `SUNAdaptController` returns
 `NaN` for the new step size or otherwise fails during a step. Previously these
 failures were reported as `ARK_ERR_FAILURE` or `ARK_UNRECOGNIZED_ERROR`.
 
+Fixed a bug in ARKODE, CVODE, CVODES, IDA, and IDAS where calling
+`ARKodeRootInit`, `CVodeRootInit`, or `IDARootInit` before a continuation call
+to the integrator could report a root that does not exist, or miss a root,
+because the root search compared values of the new root functions with saved
+values of the old ones. The root search now restarts at the last return time
+using the new root functions.
+
 ### Deprecation Notices
 
 Public declarations of `SUNAdaptController`, `N_Vector`, `SUNLinearSolver`,

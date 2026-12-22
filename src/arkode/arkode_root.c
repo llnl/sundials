@@ -97,6 +97,12 @@ int ARKodeRootInit(void* arkode_mem, int nrtfn, ARKRootFn g)
     ark_mem->root_mem->root_data = ark_mem->user_data;
   }
 
+  /* The saved values of g are no longer valid. If this call is made
+     before a continuation call to ARKodeEvolve, the root data are
+     re-initialized there (see arkRootCheckRestart); otherwise
+     arkRootCheck1 initializes them. */
+  ark_mem->root_mem->restart = SUNTRUE;
+
   /* If rerunning ARKodeRootInit() with a different number of root
      functions (changing number of gfun components), then free
      currently held memory resources */
@@ -476,6 +482,97 @@ int arkRootCheck1(void* arkode_mem)
       rootmem->glo[i]     = rootmem->ghi[i];
     }
   }
+  return (ARK_SUCCESS);
+}
+
+/*---------------------------------------------------------------
+  arkRootCheckRestart
+
+  This routine re-initializes the rootfinding memory information
+  when ARKodeRootInit was called before a continuation call to
+  ARKodeEvolve. The search restarts at tlo = tretlast, the last
+  value of tret returned by ARKodeEvolve, so that roots in
+  (tretlast, tn] are not missed, and glo = g(tlo, y(tlo)) is
+  evaluated with the current root functions. As in arkRootCheck1,
+  a g_i that is zero at tlo is made inactive unless it is nonzero
+  at tlo+(small increment). If such a g_i exists and tlo+smallh is
+  past tn, the full RHS ark_mem->fn must be current at tn.
+
+  This routine returns an int equal to:
+    ARK_RTFUNC_FAIL < 0  if the g function failed, or
+    ARK_SUCCESS     = 0  otherwise.
+  ---------------------------------------------------------------*/
+int arkRootCheckRestart(void* arkode_mem)
+{
+  int i, retval;
+  sunrealtype smallh, tplus;
+  sunbooleantype zroot;
+  ARKodeMem ark_mem;
+  ARKodeRootMem rootmem;
+  if (arkode_mem == NULL)
+  {
+    arkProcessError(NULL, ARK_MEM_NULL, __LINE__, __func__, __FILE__,
+                    MSG_ARK_NO_MEM);
+    return (ARK_MEM_NULL);
+  }
+  ark_mem = (ARKodeMem)arkode_mem;
+  rootmem = ark_mem->root_mem;
+
+  for (i = 0; i < rootmem->nrtfn; i++)
+  {
+    rootmem->iroots[i]  = 0;
+    rootmem->gactive[i] = SUNTRUE;
+  }
+  rootmem->tlo  = ark_mem->tretlast;
+  rootmem->ttol = (SUNRabs(ark_mem->tcur) + SUNRabs(ark_mem->h)) *
+                  ark_mem->uround * HUND;
+
+  /* Evaluate g at tlo and check for zero values. */
+  (void)ARKodeGetDky(ark_mem, rootmem->tlo, 0, ark_mem->tempv4);
+  retval = rootmem->gfun(rootmem->tlo, ark_mem->tempv4, rootmem->glo,
+                         rootmem->root_data);
+  rootmem->nge++;
+  if (retval != 0) { return (ARK_RTFUNC_FAIL); }
+
+  zroot = SUNFALSE;
+  for (i = 0; i < rootmem->nrtfn; i++)
+  {
+    if (SUNRabs(rootmem->glo[i]) == ZERO)
+    {
+      zroot               = SUNTRUE;
+      rootmem->gactive[i] = SUNFALSE;
+    }
+  }
+
+  if (zroot)
+  {
+    /* Some g_i is zero at tlo; look at g at tlo+(small increment). */
+    smallh = (ark_mem->h > ZERO) ? rootmem->ttol : -rootmem->ttol;
+    tplus  = rootmem->tlo + smallh;
+    if ((tplus - ark_mem->tcur) * ark_mem->h >= ZERO)
+    {
+      /* small explicit Euler step (tplus is past tn) */
+      N_VLinearSum(ONE, ark_mem->tempv4, smallh, ark_mem->fn, ark_mem->ycur);
+    }
+    else { (void)ARKodeGetDky(ark_mem, tplus, 0, ark_mem->ycur); }
+    retval = rootmem->gfun(tplus, ark_mem->ycur, rootmem->ghi,
+                           rootmem->root_data);
+    rootmem->nge++;
+    if (retval != 0) { return (ARK_RTFUNC_FAIL); }
+
+    /* Activate the components of g that were zero at tlo but are not
+       zero at tlo+smallh. */
+    for (i = 0; i < rootmem->nrtfn; i++)
+    {
+      if (!rootmem->gactive[i] && SUNRabs(rootmem->ghi[i]) != ZERO)
+      {
+        rootmem->gactive[i] = SUNTRUE;
+        rootmem->glo[i]     = rootmem->ghi[i];
+      }
+    }
+  }
+
+  rootmem->restart = SUNFALSE;
   return (ARK_SUCCESS);
 }
 

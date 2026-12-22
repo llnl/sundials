@@ -64,6 +64,8 @@ typedef struct ARKodeRootMemRec
   sunbooleantype* gactive; /* array with active/inactive event functions   */
   int mxgnull;             /* num. warning messages about possible g==0    */
   void* root_data;         /* pointer to user_data                         */
+  sunbooleantype restart;  /* SUNTRUE if ARKodeRootInit was called after the
+                              first step, so glo must be reset           */
 
 }* ARKodeRootMem;
 
@@ -74,6 +76,7 @@ typedef struct ARKodeRootMemRec
 int arkRootFree(void* arkode_mem);
 int arkPrintRootMem(void* arkode_mem, FILE* outfile);
 int arkRootCheck1(void* arkode_mem);
+int arkRootCheckRestart(void* arkode_mem);
 int arkRootCheck2(void* arkode_mem);
 int arkRootCheck3(void* arkode_mem, sunrealtype tout, int itask);
 int arkRootfind(void* arkode_mem);

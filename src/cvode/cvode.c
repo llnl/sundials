@@ -210,6 +210,7 @@ static int cvSLdet(CVodeMem cv_mem);
 /* Functions for rootfinding */
 
 static int cvRcheck1(CVodeMem cv_mem);
+static int cvRcheckRestart(CVodeMem cv_mem);
 static int cvRcheck2(CVodeMem cv_mem);
 static int cvRcheck3(CVodeMem cv_mem, sunrealtype tout, int itask);
 static int cvRootfind(CVodeMem cv_mem);
@@ -328,6 +329,8 @@ void* CVodeCreate(int lmm, SUNContext sunctx)
   cv_mem->cv_nrtfn   = 0;
   cv_mem->cv_gactive = NULL;
   cv_mem->cv_mxgnull = 1;
+
+  cv_mem->cv_root_restart = SUNFALSE;
 
   /* Initialize projection variables */
   cv_mem->proj_mem     = NULL;
@@ -824,6 +827,11 @@ int CVodeRootInit(void* cvode_mem, int nrtfn, CVRootFn g)
 
   nrt = (nrtfn < 0) ? 0 : nrtfn;
 
+  /* The saved values of g are no longer valid. If this call is made
+     before a continuation call to CVode, the root data are re-initialized
+     there (see cvRcheckRestart); otherwise cvRcheck1 initializes them. */
+  cv_mem->cv_root_restart = SUNTRUE;
+
   /* If rerunning CVodeRootInit() with a different number of root
      functions (changing number of gfun components), then free
      currently held memory resources */
@@ -1198,6 +1206,7 @@ int CVode(void* cvode_mem, sunrealtype tout, N_Vector yout, sunrealtype* tret,
 
     /* Check for zeros of root function g at and near t0. */
 
+    cv_mem->cv_root_restart = SUNFALSE;
     if (cv_mem->cv_nrtfn > 0)
     {
       retval = cvRcheck1(cv_mem);
@@ -1278,7 +1287,11 @@ int CVode(void* cvode_mem, sunrealtype tout, N_Vector yout, sunrealtype* tret,
     {
       irfndp = cv_mem->cv_irfnd;
 
-      retval = cvRcheck2(cv_mem);
+      /* If CVodeRootInit was called since the last return, the saved
+         values of g belong to the old root functions: re-initialize them
+         at tretlast. Otherwise check the last root found, if any. */
+      if (cv_mem->cv_root_restart) { retval = cvRcheckRestart(cv_mem); }
+      else { retval = cvRcheck2(cv_mem); }
 
       if (retval == CLOSERT)
       {
@@ -4370,6 +4383,86 @@ static int cvRcheck1(CVodeMem cv_mem)
       cv_mem->cv_glo[i]     = cv_mem->cv_ghi[i];
     }
   }
+  return (CV_SUCCESS);
+}
+
+/*
+ * cvRcheckRestart
+ *
+ * This routine re-initializes the rootfinding memory information when
+ * CVodeRootInit was called before a continuation call to CVode. The
+ * search restarts at tlo = tretlast, the last value of tret returned
+ * by CVode, so that roots in (tretlast, tn] are not missed, and
+ * glo = g(tlo, y(tlo)) is evaluated with the current root functions.
+ * As in cvRcheck1, a g_i that is zero at tlo is made inactive unless it
+ * is nonzero at tlo+(small increment).
+ *
+ * This routine returns an int equal to:
+ *  CV_RTFUNC_FAIL < 0 if the g function failed, or
+ *  CV_SUCCESS     = 0 otherwise.
+ */
+
+static int cvRcheckRestart(CVodeMem cv_mem)
+{
+  int i, retval;
+  sunrealtype smallh, hratio, tplus;
+  sunbooleantype zroot;
+
+  for (i = 0; i < cv_mem->cv_nrtfn; i++)
+  {
+    cv_mem->cv_iroots[i]  = 0;
+    cv_mem->cv_gactive[i] = SUNTRUE;
+  }
+  cv_mem->cv_tlo  = cv_mem->cv_tretlast;
+  cv_mem->cv_ttol = (SUNRabs(cv_mem->cv_tn) + SUNRabs(cv_mem->cv_h)) *
+                    cv_mem->cv_uround * HUNDRED;
+
+  /* Evaluate g at tlo and check for zero values. */
+  (void)CVodeGetDky(cv_mem, cv_mem->cv_tlo, 0, cv_mem->cv_y);
+  retval = cv_mem->cv_gfun(cv_mem->cv_tlo, cv_mem->cv_y, cv_mem->cv_glo,
+                           cv_mem->cv_user_data);
+  cv_mem->cv_nge++;
+  if (retval != 0) { return (CV_RTFUNC_FAIL); }
+
+  zroot = SUNFALSE;
+  for (i = 0; i < cv_mem->cv_nrtfn; i++)
+  {
+    if (SUNRabs(cv_mem->cv_glo[i]) == ZERO)
+    {
+      zroot                 = SUNTRUE;
+      cv_mem->cv_gactive[i] = SUNFALSE;
+    }
+  }
+
+  if (zroot)
+  {
+    /* Some g_i is zero at tlo; look at g at tlo+(small increment). */
+    smallh = (cv_mem->cv_h > ZERO) ? cv_mem->cv_ttol : -cv_mem->cv_ttol;
+    tplus  = cv_mem->cv_tlo + smallh;
+    if ((tplus - cv_mem->cv_tn) * cv_mem->cv_h >= ZERO)
+    {
+      hratio = smallh / cv_mem->cv_h;
+      N_VLinearSum(ONE, cv_mem->cv_y, hratio, cv_mem->cv_zn[1], cv_mem->cv_y);
+    }
+    else { (void)CVodeGetDky(cv_mem, tplus, 0, cv_mem->cv_y); }
+    retval = cv_mem->cv_gfun(tplus, cv_mem->cv_y, cv_mem->cv_ghi,
+                             cv_mem->cv_user_data);
+    cv_mem->cv_nge++;
+    if (retval != 0) { return (CV_RTFUNC_FAIL); }
+
+    /* Activate the components of g that were zero at tlo but are not
+       zero at tlo+smallh. */
+    for (i = 0; i < cv_mem->cv_nrtfn; i++)
+    {
+      if (!cv_mem->cv_gactive[i] && SUNRabs(cv_mem->cv_ghi[i]) != ZERO)
+      {
+        cv_mem->cv_gactive[i] = SUNTRUE;
+        cv_mem->cv_glo[i]     = cv_mem->cv_ghi[i];
+      }
+    }
+  }
+
+  cv_mem->cv_root_restart = SUNFALSE;
   return (CV_SUCCESS);
 }
 

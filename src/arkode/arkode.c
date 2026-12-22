@@ -2281,6 +2281,8 @@ int arkInitialSetup(ARKodeMem ark_mem, sunrealtype tout)
   /* Check for zeros of root function g at and near t0. */
   if (ark_mem->root_mem != NULL)
   {
+    /* The root data are initialized here, so no restart is needed */
+    ark_mem->root_mem->restart = SUNFALSE;
     if (ark_mem->root_mem->nrtfn > 0)
     {
       retval = arkRootCheck1((void*)ark_mem);
@@ -2325,9 +2327,10 @@ int arkStopTests(ARKodeMem ark_mem, sunrealtype tout, N_Vector yout,
       irfndp = ark_mem->root_mem->irfnd;
 
       /* If the full RHS was not computed in the last call to arkCompleteStep
-         and roots were found in the previous step, then compute the full rhs
-         for possible use in arkRootCheck2 (not always necessary) */
-      if (!(ark_mem->fn_is_current) && irfndp != 0)
+         and roots were found in the previous step (or the root functions
+         were changed), then compute the full rhs for possible use in
+         arkRootCheck2 or arkRootCheckRestart (not always necessary) */
+      if (!(ark_mem->fn_is_current) && (irfndp != 0 || ark_mem->root_mem->restart))
       {
         retval = ark_mem->step_fullrhs(ark_mem, ark_mem->tn, ark_mem->yn,
                                        ark_mem->fn, ARK_FULLRHS_END);
@@ -2341,7 +2344,14 @@ int arkStopTests(ARKodeMem ark_mem, sunrealtype tout, N_Vector yout,
         ark_mem->fn_is_current = SUNTRUE;
       }
 
-      retval = arkRootCheck2((void*)ark_mem);
+      /* If ARKodeRootInit was called since the last return, the saved
+         values of g belong to the old root functions: re-initialize them
+         at tretlast. Otherwise check the last root found, if any. */
+      if (ark_mem->root_mem->restart)
+      {
+        retval = arkRootCheckRestart((void*)ark_mem);
+      }
+      else { retval = arkRootCheck2((void*)ark_mem); }
 
       if (retval == CLOSERT)
       {
