@@ -1,0 +1,120 @@
+name: Diff Oracle Answers
+
+on:
+  pull_request:
+    paths:
+      - 'test/answers.manifest.json'
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Base git ref'
+        type: string
+        default: 'origin/develop'
+      head:
+        description: 'Head git ref'
+        type: string
+        default: 'HEAD'
+      mode:
+        description: 'Diff mode (numeric, unified, both)'
+        type: choice
+        options:
+          - both
+          - numeric
+          - unified
+        default: 'both'
+
+permissions:
+  contents: read
+  packages: read
+  pull-requests: write
+
+jobs:
+  diff-answers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install oras
+        uses: oras-project/setup-oras@v1
+
+      - name: Login to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Restore oracle bundle cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/sundials-answers
+          key: sundials-answers-${{ hashFiles('test/answers.manifest.json') }}
+          restore-keys: |
+            sundials-answers-
+
+      - name: Compute oracle diff
+        id: diff
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+            MODE="both"
+          else
+            BASE="${{ inputs.base }}"
+            HEAD="${{ inputs.head }}"
+            MODE="${{ inputs.mode }}"
+          fi
+
+          python3 scripts/diffAnswers.py \
+            --base "$BASE" \
+            --head "$HEAD" \
+            --mode "$MODE" \
+            --format markdown \
+            --max-inline-bytes 40000 \
+            --full-diff-out answers_diff.patch > answers_diff.md
+
+          cat answers_diff.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload full unified diff artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: answers_diff.patch
+          path: answers_diff.patch
+          if-no-files-found: ignore
+
+      - name: Post or update PR diff comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('answers_diff.md', 'utf8');
+            const marker = '<!-- sundials-answers-diff -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }

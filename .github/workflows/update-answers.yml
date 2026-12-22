@@ -1,0 +1,301 @@
+name: Update Oracle Answers
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to update answers for'
+        type: string
+        required: true
+      run_id:
+        description: 'Optional CI workflow run ID (defaults to latest run for PR head SHA)'
+        type: string
+        required: false
+        default: ''
+      mode:
+        description: 'Diff mode for summary comment'
+        type: choice
+        options:
+          - both
+          - numeric
+          - unified
+        default: 'both'
+
+permissions:
+  actions: read
+  contents: write
+  packages: write
+  pull-requests: write
+
+jobs:
+  update-answers:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.issue.pull_request != null &&
+        startsWith(github.event.comment.body, '/update-answers')
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify maintainer permission and resolve PR
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const prNumber = context.eventName === 'workflow_dispatch'
+              ? parseInt('${{ inputs.pr_number }}', 10)
+              : context.payload.issue.number;
+
+            if (context.eventName === 'issue_comment') {
+              const actor = context.payload.comment.user.login;
+              const { data: perm } = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner,
+                repo,
+                username: actor,
+              });
+              if (!['admin', 'maintain', 'write'].includes(perm.permission)) {
+                core.setFailed(`User ${actor} does not have write permission (got ${perm.permission}).`);
+                return;
+              }
+            }
+
+            const { data: pr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: prNumber,
+            });
+
+            core.setOutput('number', String(prNumber));
+            core.setOutput('head_ref', pr.head.ref);
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('base_ref', pr.base.ref);
+            core.setOutput('is_fork', String(pr.head.repo.full_name !== `${owner}/${repo}`));
+
+      - name: Checkout PR branch (same-repo only)
+        if: steps.pr.outputs.is_fork == 'false'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.pr.outputs.head_ref }}
+          fetch-depth: 0
+
+      - name: Checkout base branch (fork PRs)
+        if: steps.pr.outputs.is_fork == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.pr.outputs.base_ref }}
+          fetch-depth: 0
+
+      - name: Install oras
+        uses: oras-project/setup-oras@v1
+
+      - name: Login to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Find CI run and download output_files artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          EXPLICIT_RUN_ID: ${{ inputs.run_id || '' }}
+        run: |
+          mkdir -p /tmp/ci_artifacts
+          RUN_ID="$EXPLICIT_RUN_ID"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list \
+              --repo "${{ github.repository }}" \
+              --workflow ci.yml \
+              --commit "$HEAD_SHA" \
+              --limit 1 \
+              --json databaseId \
+              --jq '.[0].databaseId // empty')
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "ERROR: Could not find a ci.yml run for commit $HEAD_SHA" >&2
+            exit 1
+          fi
+          echo "Downloading output_files_* artifacts from run $RUN_ID..."
+          gh run download "$RUN_ID" \
+            --repo "${{ github.repository }}" \
+            --pattern 'output_files_*' \
+            --dir /tmp/ci_artifacts || true
+
+          ls -la /tmp/ci_artifacts
+
+      - name: Apply updates, pack, and push bundles to ghcr.io
+        id: apply
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import shutil
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          artifacts_root = Path("/tmp/ci_artifacts")
+          manifest_path = Path("test/answers.manifest.json")
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          cache_dir = Path.home() / ".cache" / "sundials-answers"
+
+          # Map ubuntu gcc artifact names: output_files_<index>_<precision>_<buildtype>_<tpls>
+          pattern = re.compile(r"^output_files_(32|64)_(single|double|extended)_([^_]+)_([^_]+)$")
+          by_target: dict[str, list[Path]] = {}
+
+          for entry in sorted(artifacts_root.iterdir()):
+              if not entry.is_dir():
+                  continue
+              m = pattern.match(entry.name)
+              if not m:
+                  print(f"Skipping non-ubuntu-gcc artifact: {entry.name}")
+                  continue
+              precision = m.group(2)
+              target = f"linux-ubuntu20.04-x86_64/gcc-9.4.0/{precision}"
+              by_target.setdefault(target, []).append(entry)
+
+          if not by_target:
+              print("No matching ubuntu-gcc output_files_* artifacts found.")
+              sys.exit(0)
+
+          updated_targets = []
+          for target, artifact_dirs in sorted(by_target.items()):
+              print(f"=== Processing target: {target} ===")
+              with tempfile.TemporaryDirectory() as tmp:
+                  work_dir = Path(tmp) / "answers"
+                  if target in manifest.get("targets", {}):
+                      subprocess.run(
+                          [
+                              sys.executable,
+                              "scripts/answersStore.py",
+                              "pull",
+                              "--manifest",
+                              str(manifest_path),
+                              "--target",
+                              target,
+                              "--dest",
+                              str(work_dir),
+                              "--cache-dir",
+                              str(cache_dir),
+                          ],
+                          check=True,
+                      )
+                  else:
+                      work_dir.mkdir(parents=True, exist_ok=True)
+
+                  # Track per-file contents across matrix jobs to catch conflicts
+                  seen_updates: dict[str, tuple[bytes, str]] = {}
+                  for art_dir in artifact_dirs:
+                      build_dirs = list(art_dir.glob("test/build_*")) + list(art_dir.glob("build_*"))
+                      for bdir in build_dirs:
+                          if not (bdir / "Testing" / "Temporary" / "LastTestsFailed.log").is_file():
+                              continue
+                          before = {
+                              p.relative_to(work_dir).as_posix(): p.read_bytes()
+                              for p in work_dir.rglob("*.out")
+                          }
+                          subprocess.run(
+                              [
+                                  sys.executable,
+                                  "scripts/updateOutFiles.py",
+                                  str(bdir),
+                                  str(work_dir),
+                                  "--copy",
+                                  "-v",
+                              ],
+                              check=True,
+                          )
+                          for p in work_dir.rglob("*.out"):
+                              rel = p.relative_to(work_dir).as_posix()
+                              data = p.read_bytes()
+                              if before.get(rel) != data:
+                                  if rel in seen_updates and seen_updates[rel][0] != data:
+                                      print(
+                                          f"CONFLICT: {rel} differs between "
+                                          f"{seen_updates[rel][1]} and {art_dir.name}",
+                                          file=sys.stderr,
+                                      )
+                                      sys.exit(1)
+                                  seen_updates[rel] = (data, art_dir.name)
+
+                  if not seen_updates:
+                      print(f"No .out updates detected for {target}.")
+                      continue
+
+                  subprocess.run(
+                      [
+                          sys.executable,
+                          "scripts/answersStore.py",
+                          "pack",
+                          str(work_dir),
+                          "--target",
+                          target,
+                          "--manifest",
+                          str(manifest_path),
+                          "--push",
+                          "--cache",
+                          "--cache-dir",
+                          str(cache_dir),
+                      ],
+                      check=True,
+                  )
+                  updated_targets.append(target)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"updated={'true' if updated_targets else 'false'}\n")
+              f.write(f"targets={', '.join(updated_targets)}\n")
+          PY
+
+      - name: Commit and push updated manifest (same-repo PRs)
+        if: steps.apply.outputs.updated == 'true' && steps.pr.outputs.is_fork == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add test/answers.manifest.json
+          git commit -s -m "Test: update oracle answers manifest for PR #${{ steps.pr.outputs.number }}"
+          git push origin "HEAD:${{ steps.pr.outputs.head_ref }}"
+
+      - name: Upload manifest artifact for fork PRs
+        if: steps.apply.outputs.updated == 'true' && steps.pr.outputs.is_fork == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: answers-manifest-pr-${{ steps.pr.outputs.number }}
+          path: test/answers.manifest.json
+
+      - name: Compute oracle diff summary
+        if: steps.apply.outputs.updated == 'true'
+        run: |
+          MODE="${{ inputs.mode || 'both' }}"
+          BASE_REF="origin/${{ steps.pr.outputs.base_ref }}"
+          python3 scripts/diffAnswers.py \
+            --base "$BASE_REF" \
+            --head HEAD \
+            --mode "$MODE" \
+            --format markdown \
+            --max-inline-bytes 40000 \
+            --full-diff-out answers_diff.patch > answers_diff.md
+
+      - name: Post update comment on PR
+        if: steps.apply.outputs.updated == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const isFork = '${{ steps.pr.outputs.is_fork }}' === 'true';
+            const targets = '${{ steps.apply.outputs.targets }}';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const header = isFork
+              ? `Pushed updated oracle bundles to \`ghcr.io\` for: \`${targets}\`.\n\nBecause this PR is from a fork, download \`answers-manifest-pr-${{ steps.pr.outputs.number }}\` from [this workflow run](${runUrl}) and commit \`test/answers.manifest.json\` to your branch.\n\n`
+              : `Updated \`test/answers.manifest.json\` and pushed new oracle bundles to \`ghcr.io\` for: \`${targets}\`.\n\n`;
+            const body = header + fs.readFileSync('answers_diff.md', 'utf8');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: parseInt('${{ steps.pr.outputs.number }}', 10),
+              body,
+            });

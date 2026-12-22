@@ -29,6 +29,7 @@ compile_commands.json
 # directories and files created by testing scripts
 /test/answers*
 !/test/answers
+!/test/answers.manifest.json
 /test/build_*
 /test/install_*
 /test/tarballs
