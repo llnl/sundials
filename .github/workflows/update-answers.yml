@@ -14,6 +14,11 @@ on:
         type: string
         required: false
         default: ''
+      container_tag:
+        description: 'CI container tag for target key and env metadata'
+        type: string
+        required: false
+        default: 'spack-v1.2.2'
       mode:
         description: 'Diff mode for summary comment'
         type: choice
@@ -128,6 +133,8 @@ jobs:
 
       - name: Apply updates, pack, and push bundles to ghcr.io
         id: apply
+        env:
+          CONTAINER_TAG: ${{ inputs.container_tag || 'spack-v1.2.2' }}
         run: |
           python3 - <<'PY'
           import json
@@ -143,10 +150,11 @@ jobs:
           manifest_path = Path("test/answers.manifest.json")
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
           cache_dir = Path.home() / ".cache" / "sundials-answers"
+          container_tag = os.environ.get("CONTAINER_TAG", "spack-v1.2.2")
 
           # Map ubuntu gcc artifact names: output_files_<index>_<precision>_<buildtype>_<tpls>
           pattern = re.compile(r"^output_files_(32|64)_(single|double|extended)_([^_]+)_([^_]+)$")
-          by_target: dict[str, list[Path]] = {}
+          by_target: dict[str, tuple[str, list[Path]]] = {}
 
           for entry in sorted(artifacts_root.iterdir()):
               if not entry.is_dir():
@@ -156,15 +164,15 @@ jobs:
                   print(f"Skipping non-ubuntu-gcc artifact: {entry.name}")
                   continue
               precision = m.group(2)
-              target = f"linux-ubuntu20.04-x86_64/gcc-9.4.0/{precision}"
-              by_target.setdefault(target, []).append(entry)
+              target = f"linux-ubuntu24.04-x86_64/gcc/{container_tag}/{precision}"
+              by_target.setdefault(target, (precision, []))[1].append(entry)
 
           if not by_target:
               print("No matching ubuntu-gcc output_files_* artifacts found.")
               sys.exit(0)
 
           updated_targets = []
-          for target, artifact_dirs in sorted(by_target.items()):
+          for target, (precision, artifact_dirs) in sorted(by_target.items()):
               print(f"=== Processing target: {target} ===")
               with tempfile.TemporaryDirectory() as tmp:
                   work_dir = Path(tmp) / "answers"
@@ -237,6 +245,18 @@ jobs:
                           target,
                           "--manifest",
                           str(manifest_path),
+                          "--meta",
+                          "os=ubuntu-24.04",
+                          "--meta",
+                          "arch=x86_64",
+                          "--meta",
+                          "compiler=gcc",
+                          "--meta",
+                          f"deps={container_tag}",
+                          "--meta",
+                          f"container=ghcr.io/llnl/sundials-ci-int32-{precision}:{container_tag}",
+                          "--meta",
+                          f"precision={precision}",
                           "--push",
                           "--cache",
                           "--cache-dir",

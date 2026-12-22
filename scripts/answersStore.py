@@ -129,6 +129,8 @@ def save_manifest(path: Path, data: dict) -> None:
     ordered_targets = {}
     for target in sorted(data.get("targets", {})):
         entry = dict(data["targets"][target])
+        if "env" in entry and isinstance(entry["env"], dict):
+            entry["env"] = dict(sorted(entry["env"].items()))
         if "files" in entry and isinstance(entry["files"], dict):
             entry["files"] = dict(sorted(entry["files"].items()))
         ordered_targets[target] = entry
@@ -297,11 +299,27 @@ def cmd_pack(args: argparse.Namespace) -> int:
                 shutil.rmtree(extracted_dir)
             safe_extract_tarball(cache_root / "answers.tar.gz", extracted_dir)
 
+    existing_env = manifest["targets"].get(args.target, {}).get("env", {})
+    env_meta: dict[str, str] = dict(existing_env) if isinstance(existing_env, dict) else {}
+    if args.env_json:
+        with Path(args.env_json).open("r", encoding="utf-8") as f:
+            loaded = json.load(f)
+        if not isinstance(loaded, dict):
+            raise ValueError(f"--env-json must contain a JSON object: {args.env_json}")
+        env_meta.update({str(k): str(v) for k, v in loaded.items()})
+    for item in args.meta:
+        if "=" not in item:
+            raise ValueError(f"Invalid --meta value '{item}'; expected KEY=VALUE")
+        key, val = item.split("=", 1)
+        env_meta[key.strip()] = val.strip()
+
     entry: dict = {
         "bundle_sha256": bundle_sha,
         "ref": f"{registry}@{digest}" if digest else f"{registry}:{tag}",
-        "files": file_hashes,
     }
+    if env_meta:
+        entry["env"] = dict(sorted(env_meta.items()))
+    entry["files"] = file_hashes
     if digest:
         entry["digest"] = digest
 
@@ -355,7 +373,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument(
         "--target",
         required=True,
-        help="Target key, e.g. linux-ubuntu20.04-x86_64/gcc-9.4.0/double",
+        help="Target key, e.g. linux-ubuntu24.04-x86_64/gcc/spack-v1.2.2/double",
+    )
+    p_pack.add_argument(
+        "--meta",
+        action="append",
+        default=[],
+        help="Environment metadata KEY=VALUE to store under target 'env' (repeatable)",
+    )
+    p_pack.add_argument(
+        "--env-json",
+        help="Path to a JSON object with environment metadata to merge into target 'env'",
     )
     p_pack.add_argument(
         "--manifest",
