@@ -63,7 +63,7 @@ version. Releases are tagged on `develop`. To use the latest release, check out
 the most recent release tag:
 
 ```
-git checkout $(git describe --tags --abbrev=0)
+git checkout latest
 ```
 
 or, to use a specific release, check out its tag (`vX.Y.Z`):
@@ -72,7 +72,6 @@ or, to use a specific release, check out its tag (`vX.Y.Z`):
 git checkout vX.Y.Z
 ```
 
-If you want the latest development version, do not check out a tag.
 [Released tarballs](https://github.com/LLNL/sundials/releases) are available for
 download as well.
 
