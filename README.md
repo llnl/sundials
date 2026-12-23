@@ -57,7 +57,8 @@ We recommend cloning SUNDIALS:
 git clone https://github.com/llnl/sundials.git
 ```
 
-but [released tarballs](https://github.com/LLNL/sundials/releases) are available for download as well.
+which checks out the `develop` branch by default (releases are tagged on
+`develop`), but [released tarballs](https://github.com/LLNL/sundials/releases) are available for download as well.
 
 For complete installation directions, see the [getting started](https://sundials.readthedocs.io/en/latest/sundials/index.html#getting-started) section in the online documentation.
 In the [released tarballs](https://github.com/LLNL/sundials/releases),
