@@ -116,11 +116,25 @@ Release Procedure
       git tag -a vX.Y.Z -m 'SUNDIALS Release vX.Y.Z'
       git push origin vX.Y.Z
 
+#. Move the ``latest`` tag to the new release. The ``latest`` tag always points
+   to the newest release, so it must be force-updated (and force-pushed) each
+   time:
+
+   .. code-block:: shell
+
+      git tag -f -a latest -m 'SUNDIALS Release vX.Y.Z' vX.Y.Z^{}
+      git push --force origin latest
+
    .. note::
 
-      Pushing the tag may require temporarily changing the GitHub repository
+      Pushing the tags may require temporarily changing the GitHub repository
       settings to allow whoever is doing the push an exception in the tag
       protection rules.
+
+   .. danger::
+
+      Remember to remove this exception to the tag protection rules after
+      pushing the tags.
 
 #. Once readthedocs finishes building the `"latest" release documentation
    <https://app.readthedocs.org/projects/sundials/>`__, create the release

@@ -40,6 +40,8 @@ This is a list of tasks that need to be done before a SUNDIALS release.
 
 - [ ] Tag the release on develop
 
+- [ ] Move the `latest` tag to the new release
+
 - [ ] Update internal web pages for SUNDIALS:
    https://computing-staging.llnl.gov/user
 
