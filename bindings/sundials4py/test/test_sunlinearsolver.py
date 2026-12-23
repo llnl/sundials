@@ -15,8 +15,11 @@
 # SUNDIALS Copyright End
 # -----------------------------------------------------------------
 
-import pytest
+import os
 import sys
+
+import numpy as np
+import pytest
 from fixtures import *
 from sundials4py.core import *
 
@@ -87,6 +90,72 @@ def test_create_klu_if_available(sunctx, nvec):
     assert SUNLinSolSetup(LS, A) == SUN_SUCCESS
     assert SUNLinSol_KLUReInit(LS, A, n, SUNKLU_REINIT_FULL) == SUN_SUCCESS
     assert SUNSparseMatrix_NNZ(A) == n
+
+
+def test_create_superlumt_if_available(sunctx, nvec):
+    if not hasattr(sys.modules[__name__], "SUNLinSol_SuperLUMT"):
+        pytest.skip("SUNLinSol_SuperLUMT is not enabled in this build")
+
+    n = N_VGetLength(nvec)
+    A = SUNSparseMatrix(n, n, n, SUN_CSR_MAT, sunctx)
+    data = SUNSparseMatrix_Data(A)
+    colinds = SUNSparseMatrix_IndexValues(A)
+    rowptrs = SUNSparseMatrix_IndexPointers(A)
+    data[:] = [1.0] * n
+    colinds[:] = list(range(n))
+    rowptrs[:] = list(range(n + 1))
+
+    LS = SUNLinSol_SuperLUMT(nvec, A, 1, sunctx)
+    assert LS is not None
+    assert SUNLinSolGetType(LS) == SUNLINEARSOLVER_DIRECT
+    assert SUNLinSolGetID(LS) == SUNLINEARSOLVER_SUPERLUMT
+    assert SUNLinSol_SuperLUMTSetOrdering(LS, SUNSLUMT_ORDERING_DEFAULT) == SUN_SUCCESS
+    assert SUNLinSolInitialize(LS) == SUN_SUCCESS
+    assert SUNLinSolSetup(LS, A) == SUN_SUCCESS
+
+
+@pytest.mark.parametrize("sparse_type", [SUN_CSR_MAT, SUN_CSC_MAT], ids=["CSR", "CSC"])
+@pytest.mark.parametrize("num_threads", [1, 2], ids=["single-thread", "two-threads"])
+def test_superlumt_solve_if_available(sunctx, sparse_type, num_threads):
+    if not hasattr(sys.modules[__name__], "SUNLinSol_SuperLUMT"):
+        message = "SUNLinSol_SuperLUMT is unavailable in this build"
+        if os.environ.get("SUNDIALS_REQUIRE_SUPERLUMT") == "1":
+            pytest.fail(message)
+        pytest.skip(message)
+
+    matrix = np.array([[4.0, 1.0, 0.0], [2.0, 5.0, 1.0], [0.0, 3.0, 6.0]])
+    expected = np.array([1.0, 2.0, 3.0])
+    rhs_data = matrix @ expected
+    y = N_VNew_Serial(3, sunctx)
+    rhs = N_VNew_Serial(3, sunctx)
+    solution = N_VNew_Serial(3, sunctx)
+    N_VGetArrayPointer(rhs)[:] = rhs_data
+
+    A = SUNSparseMatrix(3, 3, 7, sparse_type, sunctx)
+    data = SUNSparseMatrix_Data(A)
+    indices = SUNSparseMatrix_IndexValues(A)
+    pointers = SUNSparseMatrix_IndexPointers(A)
+    if sparse_type == SUN_CSR_MAT:
+        data[:] = [4.0, 1.0, 2.0, 5.0, 1.0, 3.0, 6.0]
+        indices[:] = [0, 1, 0, 1, 2, 1, 2]
+    else:
+        data[:] = [4.0, 2.0, 1.0, 5.0, 3.0, 1.0, 6.0]
+        indices[:] = [0, 1, 0, 1, 2, 1, 2]
+    pointers[:] = [0, 2, 5, 7]
+
+    LS = SUNLinSol_SuperLUMT(y, A, num_threads, sunctx)
+    assert LS is not None
+    assert SUNLinSolGetType(LS) == SUNLINEARSOLVER_DIRECT
+    assert SUNLinSolGetID(LS) == SUNLINEARSOLVER_SUPERLUMT
+    assert SUNLinSol_SuperLUMTSetOrdering(LS, SUNSLUMT_ORDERING_DEFAULT) == SUN_SUCCESS
+    assert SUNLinSolInitialize(LS) == SUN_SUCCESS
+    assert SUNLinSolSetup(LS, A) == SUN_SUCCESS
+    assert SUNLinSolSolve(LS, A, solution, rhs, 0.0) == SUN_SUCCESS
+
+    computed = N_VGetArrayPointer(solution)
+    tolerance = 10 * np.finfo(sunrealtype).eps
+    np.testing.assert_allclose(computed, expected, rtol=tolerance, atol=tolerance)
+    np.testing.assert_allclose(matrix @ computed, rhs_data, rtol=tolerance, atol=tolerance)
 
 
 def test_get_type_and_id(sunctx, nvec):

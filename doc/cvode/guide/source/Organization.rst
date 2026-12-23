@@ -64,13 +64,13 @@ Additionally, CVODE includes the *diagonal* linear solver interface,
 CVDIAG, that creates an internally generated diagonal approximation
 to the Jacobian.
 
-For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>` or
-:ref:`SUNMATRIX_BAND <SUNMatrix.Band>` Jacobian matrices, CVODE
-includes algorithms for their approximation through difference
-quotients, although the user also has the option of supplying a routine
-to compute the Jacobian (or an approximation to it) directly. This
-user-supplied routine is required when using sparse or user-supplied
-Jacobian matrices.
+For users employing :ref:`SUNMATRIX_DENSE <SUNMatrix.Dense>`,
+:ref:`SUNMATRIX_BAND <SUNMatrix.Band>`, or :ref:`SUNMATRIX_SPARSE <SUNMatrix.Sparse>` Jacobian matrices in ``SUN_CSC_MAT`` format, CVODE includes
+algorithms for their approximation through difference quotients, although the
+user also has the option of supplying a routine to compute the Jacobian (or an
+approximation to it) directly. This user-supplied routine is required when
+using a SUNMatrix other than the aforementioned SUNDIALS native Dense, Band, or
+CSC Sparse implementations.
 
 For users employing matrix-free iterative linear solvers, CVODE
 includes an algorithm for the approximation by difference quotients of
@@ -95,7 +95,7 @@ during the integration, and only as required to achieve convergence.
 
 CVODE also provides two preconditioner modules, for use with any of
 the Krylov iterative linear solvers. The first one, CVBANDPRE, is
-intended to be used with ``NVECTOR_SERIAL``, ``NVECTOR_OPENMP`` or ``NVECTOR_PTHREADS``
+intended to be used with ``NVECTOR_SERIAL`` or ``NVECTOR_OPENMP``
 and provides a banded difference-quotient Jacobian-based preconditioner,
 with corresponding setup and solve routines. The second preconditioner
 module, CVBBDPRE, works in conjunction with ``NVECTOR_PARALLEL`` and generates a
