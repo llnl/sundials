@@ -38,9 +38,9 @@ This is a list of tasks that need to be done before a SUNDIALS release.
 
 ## After Merging
 
-- [ ] Tag the release on main
+- [ ] Tag the release on develop
 
-- [ ] Sync develop with main
+- [ ] Move the `latest` tag to the new release
 
 - [ ] Update internal web pages for SUNDIALS:
    https://computing-staging.llnl.gov/user

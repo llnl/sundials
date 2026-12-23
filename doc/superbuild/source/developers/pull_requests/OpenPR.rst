@@ -20,8 +20,8 @@
 Opening a Pull Request
 ======================
 
-When a branch is ready to be reviewed for integration into the ``main`` or
-``develop`` branches follow the steps below to open a pull request:
+When a branch is ready to be reviewed for integration into the
+``develop`` branch follow the steps below to open a pull request:
 
 #. Browse to `https://github.com/LLNL/sundials <https://github.com/LLNL/sundials>`_
 
@@ -57,6 +57,5 @@ merged, delete the local copy the branch:
 
 .. warning::
 
-   Almost all pull requests should be issued against the ``develop`` branch.
-   Generally, the only branches we merge to ``main`` are special PRs to synchronize
-   ``develop`` and ``main``.
+   Pull requests should be issued against the ``develop`` branch, which is the
+   default branch of the repository.

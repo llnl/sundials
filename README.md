@@ -55,9 +55,25 @@ We recommend cloning SUNDIALS:
 
 ```
 git clone https://github.com/llnl/sundials.git
+cd sundials
 ```
 
-but [released tarballs](https://github.com/LLNL/sundials/releases) are available for download as well.
+Cloning checks out the `develop` branch, which contains the latest development
+version. Releases are tagged on `develop`. To use the latest release, check out
+the most recent release tag:
+
+```
+git checkout latest
+```
+
+or, to use a specific release, check out its tag (`vX.Y.Z`):
+
+```
+git checkout vX.Y.Z
+```
+
+[Released tarballs](https://github.com/LLNL/sundials/releases) are available for
+download as well.
 
 For complete installation directions, see the [getting started](https://sundials.readthedocs.io/en/latest/sundials/index.html#getting-started) section in the online documentation.
 In the [released tarballs](https://github.com/LLNL/sundials/releases),

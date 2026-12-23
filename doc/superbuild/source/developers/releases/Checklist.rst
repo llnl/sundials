@@ -106,30 +106,35 @@ Release Procedure
    it. Like all merges to ``develop``, this should be done with the "Squash and
    merge" option.
 
-#. Sync the main branch with develop. This merge is done locally rather than
-   through a GitHub PR (so that the merge is a fast-forward). The steps are as
-   follows:
+#. Tag the release on ``develop``. Releases are tagged directly on the merge
+   commit of the release PR. The steps are as follows:
 
    .. code-block:: shell
 
       git checkout develop
       git pull # develop should be up to date with origin/develop now
-      git checkout main
-      git pull # main should be up to date with origin/main now
-      git merge --ff-only develop # we want to do a fast-forward merge (no merge commit)
       git tag -a vX.Y.Z -m 'SUNDIALS Release vX.Y.Z'
-      git push --tags origin main
+      git push origin vX.Y.Z
+
+#. Move the ``latest`` tag to the new release. The ``latest`` tag always points
+   to the newest release, so it must be force-updated (and force-pushed) each
+   time:
+
+   .. code-block:: shell
+
+      git tag -f -a latest -m 'SUNDIALS Release vX.Y.Z' vX.Y.Z^{}
+      git push --force origin latest
 
    .. note::
 
-      The final step (pushing to main) requires temporarily changing the GitHub
-      repository settings to allow whoever is doing the push an exception in the
-      ``main`` branch protection rules.
+      Pushing the tags may require temporarily changing the GitHub repository
+      settings to allow whoever is doing the push an exception in the tag
+      protection rules.
 
    .. danger::
 
-      Remember to remove this exception to the branch protection rules after
-      making the push to update ``main``.
+      Remember to remove this exception to the tag protection rules after
+      pushing the tags.
 
 #. Once readthedocs finishes building the `"latest" release documentation
    <https://app.readthedocs.org/projects/sundials/>`__, create the release

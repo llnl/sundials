@@ -198,9 +198,9 @@ To clone a copy of the SUNDIALS repository use one of the following commands:
 
       $ git clone --recurse-submodules https://github.com/LLNL/sundials.git
 
-After cloning the repository you will be on the ``main`` branch by default
-however, the ``develop`` and ``main`` branches are protected branches and can
-not be updated directly. In order to make changes to either of these branch you
-must create a new branch from ``develop``, make the desired modifications, and
-issue a pull request to have the changes merged into the parent branch. See the
+After cloning the repository you will be on the ``develop`` branch by default.
+The ``develop`` branch is a protected branch and can not be updated directly. In
+order to make changes you must create a new branch from ``develop``, make the
+desired modifications, and issue a pull request to have the changes merged into
+``develop``. See the
 :ref:`Workflow` section for more information.
