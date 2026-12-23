@@ -59,6 +59,10 @@ Jacobians (CSC format only) for all SUNDIALS packages.
 
 ### Bug Fixes
 
+Fixed IDAS simultaneous sensitivity error control to include sensitivity
+errors in the local error test and order-decrease estimates. Previously,
+sensitivity tolerances could be ignored when the state errors were small.
+
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.
