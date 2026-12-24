@@ -37,7 +37,7 @@ NVCC        = @CMAKE_CUDA_COMPILER@
 NVCCFLAGS   = -ccbin=${CXX} -std=c++11 @CMAKE_CUDA_FLAGS@
 LD          = ${NVCC}
 LDFLAGS     = @LDFLAGS@ ${NVCCFLAGS} -Xcompiler \"-Wl,-rpath,${libdir}\"
-LIBS        = @LIBS@ -lcusolver -lcusparse
+LIBS        = @LIBS@ -lcusparse
 
 TMP_INCS = ${includedir}
 INCLUDES = $(addprefix -I, ${TMP_INCS})
@@ -49,7 +49,7 @@ TMP_SUNDIALSLIBS = @SOLVER_LIB@ @NVECTOR_LIB@ @SUNMAT_LIB@ @SUNLS_LIB@ sundials_
 SUNDIALSLIBS     = $(addprefix -l, ${TMP_SUNDIALSLIBS})
 LIBRARIES = ${SUNDIALSLIBS} ${LIBS}
 
-EXAMPLES = @EXAMPLES@ @EXAMPLES_CUSOLVER@
+EXAMPLES = @EXAMPLES@
 EXAMPLES_DEPENDENCIES = @EXAMPLES_DEPENDENCIES@
 
 OBJECTS = ${EXAMPLES:=.o}

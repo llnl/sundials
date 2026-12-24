@@ -61,10 +61,6 @@ set(CMAKE_CUDA_HOST_COMPILER
 # Specify project name and languages
 project(@SOLVER@_cuda_examples C CXX CUDA)
 
-# Need this as long as CUDA libraries like cuSOLVER are not
-# available through some other way.
-find_package(CUDA REQUIRED)
-
 # Enable testing
 include(CTest)
 
@@ -95,11 +91,6 @@ find_library(SUNDIALS_CUSPARSEMAT_LIB
   sundials_sunmatrixcusparse ${SUNDIALS_LIBRARY_DIR}
   DOC "SUNMATRIX_CUSPARSE library")
 
-find_library(SUNDIALS_CUSOLVERSP_LIB
-  sundials_sunlinsolcusolversp
-  ${SUNDIALS_LIBRARY_DIR}
-  DOC "SUNLINSOL_CUSOLVERSP linear solver library")
-
 # For SUNDIALS module examples the solver library is not needed
 if(NOT SUNDIALS_SOLVER_LIB)
   set(SUNDIALS_SOLVER_LIB "")
@@ -108,11 +99,6 @@ endif()
 # For some examples the SUNDIALS_CUSPARSEMAT_LIB library is not needed
 if(NOT SUNDIALS_CUSPARSEMAT_LIB)
   set(SUNDIALS_CUSPARSEMAT_LIB "")
-endif()
-
-# For some examples the SUNLINSOL_CUSOLVERSP library is not needed
-if(NOT SUNDIALS_CUSOLVERSP_LIB)
-  set(SUNDIALS_CUSOLVERSP_LIB "")
 endif()
 
 # Set additional libraries
@@ -150,46 +136,6 @@ foreach(example ${examples})
 
   # libraries to link against
   target_link_libraries(${example} ${SUNDIALS_LIBRARIES})
-
-  # add the example to ctest
-  add_test(NAME ${example} COMMAND ${example})
-
-endforeach()
-
-# ------------------------------------------------------------------------------
-
-# Set the names of the examples to be built and their dependencies
-set(examples_cusolver @EXAMPLES_CUSOLVER@)
-if(examples_cusolver)
-  list(REMOVE_DUPLICATES examples_cusolver)
-endif()
-
-# List of SUNDIALS libraries
-set(SUNDIALS_LIBRARIES
-  -L${SUNDIALS_LIBRARY_DIR}
-  ${SUNDIALS_SOLVER_LIB}
-  ${SUNDIALS_NVEC_LIB}
-  ${SUNDIALS_CUSPARSEMAT_LIB}
-  ${SUNDIALS_CUSOLVERSP_LIB}
-  ${SUNDIALS_CORE_LIB}
-  ${SUNDIALS_EXTRA_LIBS})
-
-# Create targets for each example
-foreach(example ${examples_cusolver})
-
-  # example source files
-  add_executable(${example} ${example}.cu ${examples_dependencies})
-
-  # set c++11
-  target_compile_features(${example} PRIVATE cxx_std_14)
-
-  # directories to include
-  target_include_directories(${example} PRIVATE ${SUNDIALS_INCLUDE_DIR})
-
-  # libraries to link against
-  target_link_libraries(${example} ${SUNDIALS_LIBRARIES})
-  target_link_libraries(${example} ${CUDA_cusolver_LIBRARY})
-  target_link_libraries(${example} ${CUDA_cusparse_LIBRARY})
 
   # add the example to ctest
   add_test(NAME ${example} COMMAND ${example})
