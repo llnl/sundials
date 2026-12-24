@@ -40,8 +40,8 @@ sparse ``SUNMatrix`` types, or with the corresponding dense, banded, or sparse
 ``SUNLinearSolver`` modules. Please check :numref:`SUNMatrix` and
 :numref:`SUNLinSol` to verify compatibility between these modules. In addition
 to that documentation, we note that the CVBANDPRE preconditioning module is only
-compatible with the ``NVECTOR_SERIAL``, ``NVECTOR_OPENMP``, and
-``NVECTOR_PTHREADS`` vector implementations, and the preconditioner module
+compatible with the ``NVECTOR_SERIAL`` and ``NVECTOR_OPENMP`` vector
+implementations, and the preconditioner module
 CVBBDPRE can only be used with ``NVECTOR_PARALLEL``. It is not recommended to
 use a threaded vector module with SuperLU_MT unless it is the ``NVECTOR_OPENMP``
 module, and SuperLU_MT is also compiled with OpenMP.

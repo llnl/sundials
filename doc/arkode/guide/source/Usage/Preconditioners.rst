@@ -36,7 +36,7 @@ A serial banded preconditioner module
 This preconditioner provides a band matrix preconditioner for use with
 iterative SUNLINSOL modules in a serial or threaded setting. It requires
 that the problem be set up using either the
-NVECTOR_SERIAL, NVECTOR_OPENMP or NVECTOR_PTHREADS module, due to data
+NVECTOR_SERIAL or NVECTOR_OPENMP module, due to data
 access patterns.  It also currently requires that the problem involve
 an identity mass matrix, i.e., :math:`M = I`.
 

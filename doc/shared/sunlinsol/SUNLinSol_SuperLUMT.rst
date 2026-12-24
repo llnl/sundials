@@ -24,7 +24,7 @@ The SUNLinSol_SuperLUMT implementation of the ``SUNLinearSolver`` class
 interfaces with the SuperLU_MT library.  This is designed to be used
 with the corresponding SUNMATRIX_SPARSE matrix type, and one of the
 serial or shared-memory ``N_Vector`` implementations (NVECTOR_SERIAL,
-NVECTOR_OPENMP, or NVECTOR_PTHREADS).  While these are compatible, it
+NVECTOR_OPENMP).  While these are compatible, it
 is not recommended to use a threaded vector module with
 SUNLinSol_SuperLUMT unless it is the NVECTOR_OPENMP module and the
 SuperLU_MT library has also been compiled with OpenMP.
@@ -66,8 +66,8 @@ The module SUNLinSol_SuperLUMT provides the following user-callable routines:
       called with consistent ``N_Vector`` and ``SUNMatrix``
       implementations.  These are currently limited to the
       SUNMATRIX_SPARSE matrix type (using either CSR or CSC storage
-      formats) and the NVECTOR_SERIAL, NVECTOR_OPENMP, and
-      NVECTOR_PTHREADS vector types.  As additional compatible matrix and
+      formats) and the NVECTOR_SERIAL and NVECTOR_OPENMP vector types.  As
+      additional compatible matrix and
       vector implementations are added to SUNDIALS, these will be
       included within this compatibility check.
 
