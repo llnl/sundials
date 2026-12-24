@@ -57,6 +57,9 @@ in prior releases have been removed and along with corresponding
 
 Deprecated Runge--Kutta table constants in ARKODE have been removed.
 
+The NVECTOR_OPENMPDEV, NVECTOR_PTHREADS, and SUNLINEARSOLVER_CUSOLVERSP_BATCHQR
+modules have been removed.
+
 Include guards in all SUNDIALS header files have been updated to use the naming
 convention ``SUNDIALS_[FILENAME]``. Any codes relying on these macros will need
 to update the names accordingly.
@@ -119,6 +122,7 @@ instead of reading vector content structs.
 
 Added ``N_VGetNumThreads_OpenMP`` and ``N_VGetNumThreads_Pthreads`` to query
 vector thread counts without accessing content macros or structs.
+Added SuperLU_MT linear solver support in sundials4py.
 
 Renamed the unreleased scalar-typed dot-product APIs to ``N_VDotProdScalar``
 and ``N_VDotProdLocalScalar``, including their N_Vector operation slots.
@@ -326,12 +330,12 @@ operations and their new headers is provided below.
 +------------------------+----------------------------------------------+-----------------------------------------------------------------------------------------------------+
 | ``N_Vector``           | 628 ``N_V*_<implementation>`` operations     | ``nvector_cuda_deprecated.h``, ``nvector_hip_deprecated.h``, ``nvector_manyvector_deprecated.h``,   |
 |                        |                                              | ``nvector_mpimanyvector_deprecated.h``, ``nvector_mpiplusx_deprecated.h``,                          |
-|                        |                                              | ``nvector_openmp_deprecated.h``, ``nvector_openmpdev_deprecated.h``,                                |
+|                        |                                              | ``nvector_openmp_deprecated.h``,                                                                    |
 |                        |                                              | ``nvector_parallel_deprecated.h``, ``nvector_parhyp_deprecated.h``, ``nvector_petsc_deprecated.h``, |
-|                        |                                              | ``nvector_pthreads_deprecated.h``, ``nvector_raja_deprecated.h``, ``nvector_serial_deprecated.h``,  |
+|                        |                                              | ``nvector_raja_deprecated.h``, ``nvector_serial_deprecated.h``,                                     |
 |                        |                                              | ``nvector_sycl_deprecated.h``, ``nvector_trilinos_deprecated.h``                                    |
 +------------------------+----------------------------------------------+-----------------------------------------------------------------------------------------------------+
-| ``SUNLinearSolver``    | 140 ``SUNLinSol*_<implementation>``          | ``sunlinsol_band_deprecated.h``, ``sunlinsol_cusolversp_batchqr_deprecated.h``,                     |
+| ``SUNLinearSolver``    | 140 ``SUNLinSol*_<implementation>``          | ``sunlinsol_band_deprecated.h``,                                                                    |
 |                        | operations                                   | ``sunlinsol_dense_deprecated.h``, ``sunlinsol_klu_deprecated.h``,                                   |
 |                        |                                              | ``sunlinsol_lapackband_deprecated.h``, ``sunlinsol_lapackdense_deprecated.h``,                      |
 |                        |                                              | ``sunlinsol_magmadense_deprecated.h``, ``sunlinsol_onemkldense_deprecated.h``,                      |

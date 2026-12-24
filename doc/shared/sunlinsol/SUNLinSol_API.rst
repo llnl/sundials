@@ -716,8 +716,7 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`Dense <SUNMatrix.Dense>` or user-supplied
 
   * ``N_Vector``: :ref:`Serial <NVectors.NVSerial>`,
-    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Pthreads <NVectors.Pthreads>`,
-    or user-supplied
+    :ref:`OpenMP <NVectors.OpenMP>`, or user-supplied
 
   * :c:type:`sunscalartype`: all real-valued scalars in single, double,
     or extended precision.
@@ -727,8 +726,7 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`Dense <SUNMatrix.Dense>` or user-supplied
 
   * ``N_Vector``: :ref:`Serial <NVectors.NVSerial>`,
-    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Pthreads <NVectors.Pthreads>`,
-    or user-supplied
+    :ref:`OpenMP <NVectors.OpenMP>`, or user-supplied
 
   * :c:type:`sunscalartype`: all real-valued scalars in single or double
     precision.
@@ -738,8 +736,7 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`Band <SUNMatrix.Band>` or user-supplied
 
   * ``N_Vector``: :ref:`Serial <NVectors.NVSerial>`,
-    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Pthreads <NVectors.Pthreads>`,
-    or user-supplied
+    :ref:`OpenMP <NVectors.OpenMP>`, or user-supplied
 
   * :c:type:`sunscalartype`: all real-valued scalars in single, double,
     or extended precision.
@@ -749,8 +746,7 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`Band <SUNMatrix.Band>` or user-supplied
 
   * ``N_Vector``: :ref:`Serial <NVectors.NVSerial>`,
-    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Pthreads <NVectors.Pthreads>`,
-    or user-supplied
+    :ref:`OpenMP <NVectors.OpenMP>`, or user-supplied
 
   * :c:type:`sunscalartype`: all real-valued scalars in single or double
     precision.
@@ -760,8 +756,7 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`Sparse <SUNMatrix.Sparse>` or user-supplied
 
   * ``N_Vector``: :ref:`Serial <NVectors.NVSerial>`,
-    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Pthreads <NVectors.Pthreads>`,
-    or user-supplied
+    :ref:`OpenMP <NVectors.OpenMP>`, or user-supplied
 
   * :c:type:`sunscalartype`: all real-valued scalars in a precision
     that is supported by the externally-linked SuiteSparse library.
@@ -771,8 +766,7 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`Sparse <SUNMatrix.Sparse>` or user-supplied
 
   * ``N_Vector``: :ref:`Serial <NVectors.NVSerial>`,
-    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Pthreads <NVectors.Pthreads>`,
-    or user-supplied
+    :ref:`OpenMP <NVectors.OpenMP>`, or user-supplied
 
   * :c:type:`sunscalartype`: all real-valued scalars in a precision
     that is supported by the externally-linked SuiteSparse library.
@@ -782,8 +776,8 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`SLUNRLOC <SUNMatrix.SLUNRloc>` or user-supplied
 
   * ``N_Vector``: :ref:`Serial <NVectors.NVSerial>`,
-    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Pthreads <NVectors.Pthreads>`,
-    :ref:`Parallel <NVectors.NVParallel>`, :ref:`*hypre* <NVectors.ParHyp>`,
+    :ref:`OpenMP <NVectors.OpenMP>`, :ref:`Parallel <NVectors.NVParallel>`,
+    :ref:`*hypre* <NVectors.ParHyp>`,
     :ref:`PETSc <NVectors.NVPETSc>`, or user-supplied
 
   * :c:type:`sunscalartype`: all real-valued scalars in a precision
@@ -803,15 +797,6 @@ each individual SUNLinSol module in the sections that follow.
   * ``SUNMatrix``: :ref:`One MKL Dense <SUNMatrix.OneMklDense>` or user-supplied
 
   * ``N_Vector``: :ref:`SYCL <NVectors.SYCL>`, :ref:`RAJA <NVectors.RAJA>`, or user-supplied
-
-  * :c:type:`sunscalartype`: all real-valued scalars in a precision
-    that is supported by the externally-linked SuiteSparse library.
-
-* :ref:`cuSolverSp batchQR <SUNLinSol.cuSolverSp>`
-
-  * ``SUNMatrix``: :ref:`cuSparse <SUNMatrix.cuSparse>` or user-supplied
-
-  * ``N_Vector``: :ref:`CUDA <NVectors.CUDA>`, :ref:`RAJA <NVectors.RAJA>`, or user-supplied
 
 .. _SUNLinSol.API.Custom:
 
@@ -913,10 +898,12 @@ Additionally, a ``SUNLinearSolver`` implementation *may* do the following:
    SUNLINEARSOLVER_SPTFQMR             Scaled-preconditioned TFQMR iterative solver         9
    SUNLINEARSOLVER_SUPERLUDIST         Parallel sparse direct linear solver (SuperLU_Dist)  10
    SUNLINEARSOLVER_SUPERLUMT           Threaded sparse direct linear solver (SuperLU_MT)    11
-   SUNLINEARSOLVER_CUSOLVERSP_BATCHQR  Sparse direct linear solver (CUDA)                   12
-   SUNLINEARSOLVER_MAGMADENSE          Dense or block-dense direct linear solver (MAGMA)    13
-   SUNLINEARSOLVER_ONEMKLDENSE         Dense or block-dense direct linear solver (OneMKL)   14
-   SUNLINEARSOLVER_CUSTOM              User-provided custom linear solver                   15
+   SUNLINEARSOLVER_MAGMADENSE          Dense or block-dense direct linear solver (MAGMA)    12
+   SUNLINEARSOLVER_ONEMKLDENSE         Dense or block-dense direct linear solver (OneMKL)   13
+   SUNLINEARSOLVER_GINKGO              Ginkgo linear solver                                 14
+   SUNLINEARSOLVER_GINKGOBATCH         Ginkgo batched linear solver                         15
+   SUNLINEARSOLVER_KOKKOSDENSE         Kokkos dense linear solver                           16
+   SUNLINEARSOLVER_CUSTOM              User-provided custom linear solver                   17
    ==================================  ===================================================  ========
 
 .. _SUNLinSol.Intended:
