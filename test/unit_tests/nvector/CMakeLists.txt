@@ -62,16 +62,8 @@ if(SUNDIALS_ENABLE_NVECTOR_PARHYP)
   add_subdirectory(parhyp)
 endif()
 
-if(SUNDIALS_ENABLE_NVECTOR_PTHREADS)
-  add_subdirectory(pthreads)
-endif()
-
 if(SUNDIALS_ENABLE_NVECTOR_OPENMP)
   add_subdirectory(C_openmp)
-endif()
-
-if(SUNDIALS_ENABLE_NVECTOR_OPENMPDEV)
-  add_subdirectory(openmpdev)
 endif()
 
 if(SUNDIALS_ENABLE_NVECTOR_PETSC)

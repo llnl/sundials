@@ -58,7 +58,6 @@ set(SUNDIALS_SWIG_INTERFACE_SPECS
     "nvector/fnvector_serial_mod.i|src/nvector/serial|fnvector_serial_mod"
     "nvector/fnvector_parallel_mod.i|src/nvector/parallel|fnvector_parallel_mod"
     "nvector/fnvector_openmp_mod.i|src/nvector/openmp|fnvector_openmp_mod"
-    "nvector/fnvector_pthreads_mod.i|src/nvector/pthreads|fnvector_pthreads_mod"
     "nvector/fnvector_manyvector_mod.i|src/nvector/manyvector|fnvector_manyvector_mod"
     "nvector/fnvector_mpimanyvector_mod.i|src/nvector/manyvector|fnvector_mpimanyvector_mod"
     "nvector/fnvector_mpiplusx_mod.i|src/nvector/mpiplusx|fnvector_mpiplusx_mod"

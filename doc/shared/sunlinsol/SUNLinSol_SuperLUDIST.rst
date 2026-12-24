@@ -23,7 +23,7 @@ The SUNLinSol_SuperLUDIST Module
 The SUNLinsol_SuperLUDIST implementation of the ``SUNLinearSolver`` class interfaces
 with the SuperLU_DIST library.  This is designed to be used with the
 SUNMatrix_SLUNRloc :c:type:`SUNMatrix`, and one of the serial, threaded or parallel
-N_Vector implementations (NVECTOR_SERIAL, NVECTOR_OPENMP, NVECTOR_PTHREADS,
+N_Vector implementations (NVECTOR_SERIAL, NVECTOR_OPENMP,
 NVECTOR_PARALLEL, NVECTOR_PARHYP).
 
 .. _SUNLinSol.SuperLUDIST.Usage:
@@ -70,7 +70,7 @@ The module SUNLinSol_SuperLUDIST provides the following user-callable routines:
       This routine will perform consistency checks to ensure that it is called with
       consistent N_Vector and SUNMatrix implementations. These are currently limited
       to the SUNMatrix_SLUNRloc matrix type and the NVECTOR_SERIAL, NVECTOR_OPENMP,
-      NVECTOR_PTHREADS, NVECTOR_PARALLEL, and NVECTOR_PARHYP vector types. As
+      NVECTOR_PARALLEL, and NVECTOR_PARHYP vector types. As
       additional compatible matrix and vector implementations are added to SUNDIALS,
       these will be included within this compatibility check.
 
