@@ -432,6 +432,6 @@ following additional user-callable routines:
 * Within the ``SUNMatMatvec_Band`` routine, internal consistency
   checks are performed to ensure that the matrix is called with
   consistent ``N_Vector`` implementations.  These are currently
-  limited to: NVECTOR_SERIAL, NVECTOR_OPENMP, and NVECTOR_PTHREADS.
+  limited to: NVECTOR_SERIAL and NVECTOR_OPENMP.
   As additional compatible vector implementations are added to
   SUNDIALS, these will be included within this compatibility check.

@@ -37,7 +37,6 @@ nitpick_ignore = [
     ("cpp:identifier", "cudaStream_t"),
     ("c:identifier", "cusparseHandle_t"),
     ("c:identifier", "cusparseMatDescr_t"),
-    ("c:identifier", "cusolverHandle_t"),
     # Ginkgo
     ("cpp:identifier", "gko"),
     ("cpp:identifier", "gko::dim<2>"),

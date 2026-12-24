@@ -1196,10 +1196,9 @@ SUNMatrix SUNMatrix_cuSparse_NewEmpty(SUNContext sunctx)
 #if CUDART_VERSION >= 11000
 cusparseStatus_t CreateSpMatDescr(SUNMatrix A, cusparseSpMatDescr_t* spmat_descr)
 {
-  /* CUDA 11 introduced the "Generic API" and removed the cusparseXcsrmv that
-    works on the old cusparseMatDescr_t and raw data arrays. However,
-    cuSolverSp stuff requires the cusparseMatDescr_t still. So, we have to
-    create this cusparseSpMatDescr_t *and* the cusparseMatDescr_t. */
+  /* CUDA 11 introduced the "Generic API" and removed cusparseXcsrmv, which
+     works on the old cusparseMatDescr_t and raw data arrays. Keep supporting
+     both descriptor APIs for compatibility with the SUNMatrix interface. */
   return (cusparseCreateCsr(spmat_descr, SMCU_ROWS(A), SMCU_COLUMNS(A),
                             SMCU_NNZ(A), SMCU_INDEXPTRSp(A), SMCU_INDEXVALSp(A),
                             SMCU_DATAp(A), CUSPARSE_INDEX_32I, CUSPARSE_INDEX_32I,
