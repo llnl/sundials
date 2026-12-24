@@ -104,8 +104,10 @@ SUNErrCode SUNLinSolSetOptions_PCG(SUNLinearSolver S, const char* LSid,
 SUNLinearSolver SUNLinSol_PCG(N_Vector y, int pretype, int maxl, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
-                   "PCG template requires a compatible scalar domain", NULL);
+  SUNRequireFormat(N_VSupportsScalar(y) && N_VSupportsDotProd(y),
+                   "PCG template requires a compatible scalar domain and "
+                   "a dot product",
+                   NULL);
   SUNLinearSolver S;
   SUNLinearSolverContent_PCG content;
 
@@ -116,6 +118,9 @@ SUNLinearSolver SUNLinSol_PCG(N_Vector y, int pretype, int maxl, SUNContext sunc
     pretype = SUN_PREC_NONE;
   }
   if (maxl <= 0) { maxl = SUNPCG_MAXL_DEFAULT; }
+
+  /* check that the supplied N_Vector supports the dot product */
+  SUNAssertNull(N_VSupportsDotProd(y), SUN_ERR_ARG_INCOMPATIBLE);
 
   /* Create linear solver */
   S = NULL;
@@ -354,7 +359,7 @@ SUNErrCode sunLinSolSetScalingVectors_PCG(SUNLinearSolver S, N_Vector s,
                                           SUNDIALS_MAYBE_UNUSED N_Vector nul)
 {
   SUNFunctionBegin(S->sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(s),
+  SUNRequireFormat(N_VSupportsScalar(s),
                    "Incompatible scaling vector scalar domain",
                    SUN_ERR_ARG_INCOMPATIBLE);
 
@@ -404,7 +409,7 @@ int sunLinSolSolve_PCG(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix nul,
                        N_Vector x, N_Vector b, sunrealtype delta)
 {
   SUNFunctionBegin(S->sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(x) && sunVectorSupportsScalar(b),
+  SUNRequireFormat(N_VSupportsScalar(x) && N_VSupportsScalar(b),
                    "Incompatible solve vector scalar domain",
                    SUN_ERR_ARG_INCOMPATIBLE);
 

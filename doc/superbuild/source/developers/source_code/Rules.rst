@@ -246,6 +246,16 @@ not adhere to all of these rules.
       typedef enum ARKRelaxSolver ARKRelaxSolver;
       #endif
 
+#. Packages work in the working format. Every vector a package clones (a
+   template), or stores and later combines with its working vectors (tolerance
+   vectors, constraints, id vectors, user output vectors), must use working
+   storage. Check such vectors with ``sunCheckWorkingVector`` from
+   ``src/sundials/sundials_precision_impl.h`` when they are passed in. It
+   returns ``SUN_ERR_ARG_CORRUPT`` for ``NULL`` and ``SUN_ERR_ARG_INCOMPATIBLE``
+   for a non-working format; map the code to the package's own error message,
+   which names the argument. Do not copy ``N_VGetPrecision`` comparisons into
+   packages.
+
 #. Use the print functions, format macros, and output guidelines detailed in
    :ref:`Style.Output`.
 

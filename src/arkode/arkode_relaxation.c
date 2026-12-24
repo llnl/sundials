@@ -422,11 +422,11 @@ int ARKodeSetRelaxFn(void* arkode_mem, ARKRelaxFn rfn, ARKRelaxJacFn rjac)
   }
   ark_mem = (ARKodeMem)arkode_mem;
 
-  /* Ensure that the current N_Vector supports N_VDotProdReal */
-  if (ark_mem->tempv1->ops->nvdotprodreal == NULL)
+  /* Ensure that the current N_Vector supports N_VDotProd */
+  if (!N_VSupportsDotProd(ark_mem->tempv1))
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
-                    "N_VDotProdReal unimplemented (required for relaxation)");
+                    "N_VDotProd unimplemented (required for relaxation)");
     return (ARK_ILL_INPUT);
   }
 

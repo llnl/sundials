@@ -90,7 +90,7 @@ int KINSetLinearSolver(void* kinmem, SUNLinearSolver LS, SUNMatrix A)
 
   /* check for required vector operations for KINLS interface */
   if ((kin_mem->kin_vtemp1->ops->nvconst == NULL) ||
-      (kin_mem->kin_vtemp1->ops->nvdotprodreal == NULL))
+      !N_VSupportsDotProd(kin_mem->kin_vtemp1))
   {
     KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,
                     MSG_LS_BAD_NVECTOR);
@@ -1115,7 +1115,7 @@ int kinLsDQJtimes(N_Vector v, N_Vector Jv, N_Vector u,
   if (retval != KIN_SUCCESS) { return (retval); }
 
   /* ensure that NVector supplies requisite routines */
-  if ((v->ops->nvprod == NULL) || (v->ops->nvdotprodreal == NULL) ||
+  if ((v->ops->nvprod == NULL) || !N_VSupportsDotProd(v) ||
       (v->ops->nvl1norm == NULL) || (v->ops->nvlinearsum == NULL))
   {
     KINProcessError(kin_mem, KINLS_ILL_INPUT, __LINE__, __func__, __FILE__,

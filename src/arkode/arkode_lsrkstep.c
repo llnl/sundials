@@ -28,6 +28,7 @@
 #include "arkode_impl.h"
 #include "arkode_interp_impl.h"
 #include "arkode_lsrkstep_impl.h"
+#include "sundials_precision_impl.h"
 
 /*===============================================================
   Exported functions
@@ -293,7 +294,7 @@ int lsrkStep_ReInit_Commons(void* arkode_mem, ARKRhsFn rhs, sunrealtype t0,
   }
 
   /* Check for legal input parameters */
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  if (sunCheckWorkingVector(y0) != SUN_SUCCESS)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);

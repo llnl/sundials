@@ -31,6 +31,7 @@
 #include "arkode_impl.h"
 #include "arkode_interp_impl.h"
 #include "arkode_user_controller.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 /*===============================================================
@@ -1649,6 +1650,14 @@ int ARKodeSetConstraints(void* arkode_mem, N_Vector constraints)
                   __FILE__, "constraints are incompatible with complex-valued sunscalartype");
   return (ARK_STEPPER_UNSUPPORTED);
 #endif
+
+  /* Check that constraints uses working precision */
+  if (sunCheckWorkingVector(constraints) != SUN_SUCCESS)
+  {
+    arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "constraints must use working precision.");
+    return (ARK_ILL_INPUT);
+  }
 
   /* Test if required vector ops. are defined */
   if (constraints->ops->nvdiv == NULL || constraints->ops->nvmaxnorm == NULL ||

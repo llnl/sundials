@@ -353,10 +353,19 @@ operations below.
    Implementations provide this explicit-real operation through ``nvdotprodreal``.
    Backend-suffixed functions (for example, ``N_VDotProdReal_Serial(x, y)``)
    and this slot still return :c:type:`sunrealtype` directly. The generic wrapper
-   returns ``SUN_SUCCESS`` after storing the backend result in *result*.
-   If the slot is NULL, the generic wrapper has no fallback and returns
-   ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*, regardless of whether
-   error checks are enabled. Check the returned status before using *result*.
+   returns ``SUN_SUCCESS`` after storing the backend result in *result*. A
+   failure that a composite vector reports through the :c:type:`SUNContext`
+   during the slot call is returned as the status. If a user error handler
+   calls :c:func:`SUNContext_GetLastError`, which clears the last error, such
+   a subvector failure can no longer be detected; on a failure, any earlier
+   pending error is overwritten.
+   If ``nvdotprodreal`` is NULL, the generic wrapper falls back to the
+   ``nvdotprod`` slot and stores the real part of its result, which is the
+   exact real dot for every format. It stores *result* only on
+   ``SUN_SUCCESS`` and propagates any error from that slot. If both slots are
+   NULL, it returns ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*,
+   regardless of whether error checks are enabled. A NULL *result* returns
+   ``SUN_ERR_ARG_CORRUPT``. Check the returned status before using *result*.
 
    Usage:
 
@@ -376,12 +385,14 @@ operations below.
    a :c:type:`SUNErrCode`. The result is real or complex according to the
    configured :c:type:`sunscalartype`. Implementations provide this operation
    through ``nvdotprod`` in *y*'s operations table. If that slot is ``NULL``,
-   the generic implementation falls back to :c:func:`N_VDotProdReal` only
+   the generic implementation falls back to the ``nvdotprodreal`` slot only
    when both vectors have the same recognized real storage format. It stores
    the real result in *result* only on ``SUN_SUCCESS`` and propagates any
-   error from :c:func:`N_VDotProdReal`.
-   Without a matching real format, it returns ``SUN_ERR_NOT_IMPLEMENTED``
-   without modifying *result*, even when error checks are disabled.
+   error from that slot, including a failure that a composite vector reports
+   through the :c:type:`SUNContext`. Without a matching real format or an
+   ``nvdotprodreal`` slot, it returns ``SUN_ERR_NOT_IMPLEMENTED`` without
+   modifying *result*, even when error checks are disabled. A NULL *result*
+   returns ``SUN_ERR_ARG_CORRUPT``.
 
    .. math::
       d = \sum_{i=0}^{n-1} \overline{x}_i y_i.
@@ -400,11 +411,40 @@ operations below.
 
       This is a breaking change from the former two-argument, real-returning
       ``N_VDotProd(x, y)``. Use :c:func:`N_VDotProdReal` with a
-      :c:type:`sunrealtype` output pointer and check its status for a real result;
-      the former ``N_VDotProdScalar`` operation now uses the unsuffixed name.
+      :c:type:`sunrealtype` output pointer and check its status for a real result.
       Use :c:func:`N_VDotProdComplex` for a complex result in either scalar build.
       Norm, minimum, and maximum reductions remain real-valued and are not
       converted to scalar-typed output-pointer interfaces.
+
+
+.. c:function:: sunbooleantype N_VSupportsDotProd(N_Vector v)
+
+   Returns ``SUNTRUE`` if :c:func:`N_VDotProd` can be computed for vectors
+   with the operations and storage format of *v*: the ``nvdotprod`` slot is
+   set, or the ``nvdotprodreal`` slot is set and *v* stores a recognized real
+   format. The real fallback also requires the other operand to have the same
+   real format. Returns ``SUNFALSE`` for a NULL vector or operations table.
+   This query is not collective, and it uses the same rule as the dispatch in
+   :c:func:`N_VDotProd`. Solvers that call :c:func:`N_VDotProd` should use it
+   instead of testing the slots directly.
+
+   .. versionadded:: x.y.z
+
+
+.. c:function:: sunbooleantype N_VSupportsScalar(N_Vector v)
+
+   Returns ``SUNTRUE`` if the data of *v* fits the scalar domain of the build.
+   In COMPLEX builds it always returns ``SUNTRUE``. In REAL builds it returns
+   ``SUNFALSE`` if *v* may hold complex values: a complex storage format, an
+   unregistered format, or a composite vector with such a subvector (or
+   without the ``nvhascomplexdata`` operation). It checks the domain only, so
+   a NULL vector returns ``SUNTRUE``. This query is not collective: an
+   MPIManyVector (and MPIPlusX) agrees the answer across ranks when it is
+   constructed. Krylov and fixed-point solver constructors require
+   :c:func:`N_VSupportsScalar` and :c:func:`N_VSupportsDotProd` for their
+   template vector.
+
+   .. versionadded:: x.y.z
 
 
 .. c:function:: sunrealtype N_VMaxNorm(N_Vector x)
@@ -957,10 +997,16 @@ operations below.
    Implementations provide this explicit-real operation through ``nvdotprodlocalreal``.
    Backend-suffixed functions (for example, ``N_VDotProdLocalReal_Parallel(x, y)``)
    and this slot still return :c:type:`sunrealtype` directly. The generic wrapper
-   returns ``SUN_SUCCESS`` after storing the backend result in *result*.
-   If the slot is NULL, the generic wrapper has no fallback and returns
-   ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*, regardless of whether
-   error checks are enabled. Check the returned status before using *result*.
+   returns ``SUN_SUCCESS`` after storing the backend result in *result*. A
+   failure that a composite vector reports through the :c:type:`SUNContext`
+   during the slot call is returned as the status.
+   If ``nvdotprodlocalreal`` is NULL, the generic wrapper falls back to the
+   ``nvdotprodlocal`` slot and stores the real part of its result, which is
+   the exact real local dot for every format. It stores *result* only on
+   ``SUN_SUCCESS`` and propagates any error from that slot. If both slots are
+   NULL, it returns ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*,
+   regardless of whether error checks are enabled. A NULL *result* returns
+   ``SUN_ERR_ARG_CORRUPT``. Check the returned status before using *result*.
 
    Usage:
 
@@ -977,18 +1023,21 @@ operations below.
 .. c:function:: SUNErrCode N_VDotProdLocal(N_Vector x, N_Vector y, sunscalartype* result)
 
    Stores the scalar-typed MPI task-local Hermitian inner product in *result*
-   and returns a :c:type:`SUNErrCode`. The implementation must provide
-   ``nvdotprodlocal`` in *y*'s operations table; if absent, the wrapper returns
-   ``SUN_ERR_NOT_IMPLEMENTED`` without modifying *result*. There is no generic
-   fallback. The result is real or complex according to the configured
-   :c:type:`sunscalartype`.
+   and returns a :c:type:`SUNErrCode`. The result is real or complex according
+   to the configured :c:type:`sunscalartype`. Implementations provide this
+   operation through ``nvdotprodlocal`` in *y*'s operations table. If that
+   slot is ``NULL``, the generic implementation falls back to the
+   ``nvdotprodlocalreal`` slot only when both vectors have the same recognized
+   real storage format, as in :c:func:`N_VDotProd`. It stores the real result
+   in *result* only on ``SUN_SUCCESS`` and propagates any error from that
+   slot. Otherwise it returns ``SUN_ERR_NOT_IMPLEMENTED`` without modifying
+   *result*. A NULL *result* returns ``SUN_ERR_ARG_CORRUPT``.
 
    .. math::
       d = \sum_{i=0}^{n_{local}-1} \overline{x}_i y_i.
 
-   Conjugation is applied to *x*. Renaming the former ``N_VDotProdLocalScalar``
-   operation preserves its error propagation and output-sentinel behavior.
-   Check the returned status before using *result*.
+   Conjugation is applied to *x*. Check the returned status before using
+   *result*.
 
    Usage:
 
@@ -1000,6 +1049,19 @@ operations below.
    For a real result instead of the former two-argument, real-returning local
    interface, use :c:func:`N_VDotProdLocalReal` with a :c:type:`sunrealtype`
    output pointer and check its status.
+
+
+.. c:function:: sunbooleantype N_VSupportsDotProdLocal(N_Vector v)
+
+   Returns ``SUNTRUE`` if :c:func:`N_VDotProdLocal` can be computed for
+   vectors with the operations and storage format of *v*: the
+   ``nvdotprodlocal`` slot is set, or the ``nvdotprodlocalreal`` slot is set
+   and *v* stores a recognized real format. This is the same rule as
+   :c:func:`N_VSupportsDotProd`, applied to the local slots. Returns
+   ``SUNFALSE`` for a NULL vector or operations table. This query is not
+   collective.
+
+   .. versionadded:: x.y.z
 
 
 .. c:function:: sunrealtype N_VMaxNormLocal(N_Vector x)

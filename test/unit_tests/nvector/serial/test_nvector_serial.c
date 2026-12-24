@@ -170,6 +170,12 @@ int main(int argc, char* argv[])
       fails += N_VGetSubvector_SensWrapper(wrapper, 0) != X;
       fails += N_VSetSubvector_SensWrapper(wrapper, 2, W) !=
                SUN_ERR_ARG_OUTOFRANGE;
+      fails += N_VGetSubvector_SensWrapper(wrapper, 2) != NULL;
+      fails += N_VGetSubvector_SensWrapper(wrapper, -1) != NULL;
+      fails += SUNContext_GetLastError(sunctx) != SUN_ERR_ARG_OUTOFRANGE;
+      fails += N_VGetSubvector_SensWrapper(NULL, 0) != NULL;
+      fails += N_VGetSubvectors_SensWrapper(NULL) != NULL;
+      fails += N_VSetSubvector_SensWrapper(NULL, 0, W) != SUN_ERR_ARG_CORRUPT;
       N_VDestroy(wrapper);
       fails += N_VGetArrayPointer(X) == NULL;
     }
@@ -258,18 +264,124 @@ int main(int argc, char* argv[])
   {
     sunrealtype (*global)(N_Vector, N_Vector) = Y->ops->nvdotprodreal;
     sunrealtype (*local)(N_Vector, N_Vector) = Y->ops->nvdotprodlocalreal;
+    SUNErrCode (*scalar_global)(N_Vector, N_Vector, sunscalartype*) =
+      Y->ops->nvdotprod;
+    SUNErrCode (*scalar_local)(N_Vector, N_Vector, sunscalartype*) =
+      Y->ops->nvdotprodlocal;
     sunrealtype dot = SUN_RCONST(-1.0);
+    sunscalartype scalar_dot = -ONE;
 
-    Y->ops->nvdotprodreal = NULL;
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    /* conj(1 + i) * (2 + i) = 3 - i, so the real dot is 3 per entry */
+    N_VConst(ONE + SUN_I, X);
+    N_VConst(TWO + SUN_I, Y);
+    const sunrealtype expected = SUN_RCONST(3.0) * length;
+#else
+    N_VConst(TWO, X);
+    N_VConst(SUN_RCONST(3.0), Y);
+    const sunrealtype expected = SUN_RCONST(6.0) * length;
+#endif
+
+    /* NULL result pointers are rejected */
+    fails += N_VDotProdReal(X, Y, NULL) != SUN_ERR_ARG_CORRUPT;
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_ARG_CORRUPT;
+    fails += N_VDotProdLocalReal(X, Y, NULL) != SUN_ERR_ARG_CORRUPT;
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_ARG_CORRUPT;
+    fails += N_VDotProd(X, Y, NULL) != SUN_ERR_ARG_CORRUPT;
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_ARG_CORRUPT;
+    fails += N_VDotProdLocal(X, Y, NULL) != SUN_ERR_ARG_CORRUPT;
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_ARG_CORRUPT;
+
+    /* Only the scalar slots: the real dots use the real part, exactly */
+    Y->ops->nvdotprodreal      = NULL;
     Y->ops->nvdotprodlocalreal = NULL;
+    fails += N_VDotProdReal(X, Y, &dot) != SUN_SUCCESS;
+    fails += SUNRCompare(dot, expected);
+    dot = SUN_RCONST(-1.0);
+    fails += N_VDotProdLocalReal(X, Y, &dot) != SUN_SUCCESS;
+    fails += SUNRCompare(dot, expected);
+
+    /* No dot slots at all */
+    Y->ops->nvdotprod      = NULL;
+    Y->ops->nvdotprodlocal = NULL;
+    dot                    = SUN_RCONST(-1.0);
     fails += N_VDotProdReal(X, Y, &dot) != SUN_ERR_NOT_IMPLEMENTED;
     fails += dot != SUN_RCONST(-1.0);
     fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
     fails += N_VDotProdLocalReal(X, Y, &dot) != SUN_ERR_NOT_IMPLEMENTED;
     fails += dot != SUN_RCONST(-1.0);
     fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
-    Y->ops->nvdotprodreal = global;
+    fails += N_VDotProdLocal(X, Y, &scalar_dot) != SUN_ERR_NOT_IMPLEMENTED;
+    fails += SUNCompare(scalar_dot, -ONE);
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
+
+    /* Only the real local slot: exact for real formats, refused otherwise */
     Y->ops->nvdotprodlocalreal = local;
+    retval                     = N_VDotProdLocal(X, Y, &scalar_dot);
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    fails += retval != SUN_ERR_NOT_IMPLEMENTED;
+    fails += SUNCompare(scalar_dot, -ONE);
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_NOT_IMPLEMENTED;
+#else
+    fails += retval != SUN_SUCCESS;
+    fails += SUNCompare(scalar_dot, expected);
+#endif
+
+    Y->ops->nvdotprodreal  = global;
+    Y->ops->nvdotprodlocal = scalar_local;
+    Y->ops->nvdotprod      = scalar_global;
+  }
+
+  /* Dot capability queries: every slot combination, and the query agrees
+   * with what N_VDotProd/N_VDotProdLocal do for same-format operands. A real
+   * slot alone is enough only for a real format. */
+  {
+    sunrealtype (*global)(N_Vector, N_Vector) = Y->ops->nvdotprodreal;
+    sunrealtype (*local)(N_Vector, N_Vector) = Y->ops->nvdotprodlocalreal;
+    SUNErrCode (*scalar_global)(N_Vector, N_Vector, sunscalartype*) =
+      Y->ops->nvdotprod;
+    SUNErrCode (*scalar_local)(N_Vector, N_Vector, sunscalartype*) =
+      Y->ops->nvdotprodlocal;
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    const sunbooleantype real_slot_suffices = SUNFALSE;
+#else
+    const sunbooleantype real_slot_suffices = SUNTRUE;
+#endif
+
+    fails += N_VSupportsDotProd(NULL) != SUNFALSE;
+    fails += N_VSupportsDotProdLocal(NULL) != SUNFALSE;
+
+    for (int has_scalar = 0; has_scalar < 2; has_scalar++)
+    {
+      for (int has_real = 0; has_real < 2; has_real++)
+      {
+        sunbooleantype expected = has_scalar || (has_real && real_slot_suffices);
+        sunscalartype scalar_dot;
+        Y->ops->nvdotprod          = has_scalar ? scalar_global : NULL;
+        Y->ops->nvdotprodlocal     = has_scalar ? scalar_local : NULL;
+        Y->ops->nvdotprodreal      = has_real ? global : NULL;
+        Y->ops->nvdotprodlocalreal = has_real ? local : NULL;
+
+        if (N_VSupportsDotProd(Y) != expected ||
+            N_VSupportsDotProdLocal(Y) != expected)
+        {
+          printf(">>> FAILED test -- N_VSupportsDotProd* (scalar %d, real "
+                 "%d)\n",
+                 has_scalar, has_real);
+          fails++;
+        }
+        retval = N_VDotProd(X, Y, &scalar_dot);
+        fails += (retval == SUN_SUCCESS) != expected;
+        retval = N_VDotProdLocal(X, Y, &scalar_dot);
+        fails += (retval == SUN_SUCCESS) != expected;
+        if (!expected) { (void)SUNContext_GetLastError(sunctx); }
+      }
+    }
+
+    Y->ops->nvdotprodreal      = global;
+    Y->ops->nvdotprodlocalreal = local;
+    Y->ops->nvdotprodlocal     = scalar_local;
+    Y->ops->nvdotprod          = scalar_global;
   }
 
   /* Standard vector operation tests */

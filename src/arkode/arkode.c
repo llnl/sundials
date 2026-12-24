@@ -36,6 +36,7 @@
 #include "sundials/priv/sundials_errors_impl.h"
 #include "sundials/sundials_context.h"
 #include "sundials/sundials_logger.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 #include "sundials_macros.h"
@@ -106,7 +107,7 @@ int ARKodeResize(void* arkode_mem, N_Vector y0, sunrealtype hscale,
   }
 
   /* Check for legal input parameters */
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  if (sunCheckWorkingVector(y0) != SUN_SUCCESS)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
@@ -326,6 +327,12 @@ int ARKodeSVtolerances(void* arkode_mem, sunrealtype reltol, N_Vector abstol)
                     MSG_ARK_NULL_ABSTOL);
     return (ARK_ILL_INPUT);
   }
+  if (sunCheckWorkingVector(abstol) != SUN_SUCCESS)
+  {
+    arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "abstol must use working precision.");
+    return (ARK_ILL_INPUT);
+  }
   if (abstol->ops->nvmin == NULL)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -522,6 +529,12 @@ int ARKodeResVtolerance(void* arkode_mem, N_Vector rabstol)
                     MSG_ARK_NULL_RABSTOL);
     return (ARK_NO_MALLOC);
   }
+  if (sunCheckWorkingVector(rabstol) != SUN_SUCCESS)
+  {
+    arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "rabstol must use working precision.");
+    return (ARK_ILL_INPUT);
+  }
   if (rabstol->ops->nvmin == NULL)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -681,12 +694,22 @@ int ARKodeEvolve(void* arkode_mem, sunrealtype tout, N_Vector yout,
   }
 
   /* Check for yout != NULL */
-  if ((ark_mem->ycur = yout) == NULL)
+  if (yout == NULL)
   {
+    ark_mem->ycur = NULL;
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     MSG_ARK_YOUT_NULL);
     return (ARK_ILL_INPUT);
   }
+
+  /* Check that yout uses working precision */
+  if (sunCheckWorkingVector(yout) != SUN_SUCCESS)
+  {
+    arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "yout must use working precision.");
+    return (ARK_ILL_INPUT);
+  }
+  ark_mem->ycur = yout;
 
   /* Check for tret != NULL */
   if (tret == NULL)
@@ -1751,7 +1774,7 @@ int arkInit(ARKodeMem ark_mem, sunrealtype t0, N_Vector y0, int init_type)
   }
 
   /* Check for legal input parameters */
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  if (sunCheckWorkingVector(y0) != SUN_SUCCESS)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);

@@ -28,6 +28,7 @@
 
 #include "kinsol_impl.h"
 #include "kinsol_ls_impl.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 #define ZERO      SUN_RCONST(0.0)
@@ -879,6 +880,13 @@ int KINSetConstraints(void* kinmem, N_Vector constraints)
 #endif
 
   /* Check the constraints vector */
+
+  if (sunCheckWorkingVector(constraints) != SUN_SUCCESS)
+  {
+    KINProcessError(kin_mem, KIN_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "constraints must use working precision.");
+    return (KIN_ILL_INPUT);
+  }
 
   temptest = N_VMaxNorm(constraints);
   if (temptest > TWOPT5)

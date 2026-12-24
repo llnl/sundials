@@ -259,6 +259,30 @@ implementation specific functions:
       less than *nblocks* and *j* should be strictly less than
       :math:`N_{\text{block}}`.
 
+.. c:function:: SUNMemoryHelper SUNMatrix_MagmaDense_MemoryHelper(SUNMatrix A)
+
+   This function returns the :c:type:`SUNMemoryHelper` used by the matrix. The
+   helper is borrowed and remains owned by the matrix.
+
+   **Arguments:**
+      * *A* -- a ``SUNMatrix`` object.
+
+   **Return value:**
+      The memory helper, or ``NULL`` if *A* is ``NULL``, has no content, or is
+      not a ``SUNMATRIX_MAGMADENSE`` matrix.
+
+.. c:function:: magma_queue_t SUNMatrix_MagmaDense_Queue(SUNMatrix A)
+
+   This function returns the MAGMA queue used by the matrix. The queue is
+   borrowed and remains owned by the matrix.
+
+   **Arguments:**
+      * *A* -- a ``SUNMatrix`` object.
+
+   **Return value:**
+      The queue, or ``NULL`` if *A* is ``NULL``, has no content, or is not a
+      ``SUNMATRIX_MAGMADENSE`` matrix.
+
 .. c:function:: SUNErrCode SUNMatrix_MagmaDense_CopyToDevice(SUNMatrix A, sunrealtype* h_data)
 
    This function copies the matrix data to the GPU device from the provided host

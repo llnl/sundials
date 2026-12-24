@@ -124,14 +124,16 @@ static SUNErrCode GetUpdateNorm_FixedPoint(SUNNonlinearSolver NLS,
 SUNNonlinearSolver SUNNonlinSol_FixedPoint(N_Vector y, int m, SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
-                   "Incompatible fixed-point template scalar domain", NULL);
+  SUNRequireFormat(N_VSupportsScalar(y) && N_VSupportsDotProd(y),
+                   "Fixed-point template requires a compatible scalar domain "
+                   "and a dot product",
+                   NULL);
   SUNNonlinearSolver NLS                       = NULL;
   SUNNonlinearSolverContent_FixedPoint content = NULL;
 
   /* Check that the supplied N_Vector supports all required operations */
   SUNAssertNull(y->ops->nvclone && y->ops->nvdestroy && y->ops->nvscale &&
-                  y->ops->nvlinearsum && y->ops->nvdotprodreal,
+                  y->ops->nvlinearsum && N_VSupportsDotProd(y),
                 SUN_ERR_ARG_INCOMPATIBLE);
 
   /* Create nonlinear linear solver */
@@ -197,8 +199,10 @@ SUNNonlinearSolver SUNNonlinSol_FixedPointSens(int count, N_Vector y, int m,
   SUNNonlinearSolver NLS = NULL;
   N_Vector w             = NULL;
 
-  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
-                   "Incompatible fixed-point sensitivity template", NULL);
+  SUNRequireFormat(N_VSupportsScalar(y) && N_VSupportsDotProd(y),
+                   "Fixed-point sensitivity template requires a compatible "
+                   "scalar domain and a dot product",
+                   NULL);
 
   /* create sensitivity vector wrapper */
   w = N_VNew_SensWrapper(count, y);
@@ -263,8 +267,8 @@ int sunNonlinSolSolve_FixedPoint(SUNNonlinearSolver NLS, N_Vector y0,
                                  void* mem)
 {
   SUNFunctionBegin(NLS->sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(y0) &&
-                     sunVectorSupportsScalar(ycor) && sunVectorSupportsScalar(w),
+  SUNRequireFormat(N_VSupportsScalar(y0) && N_VSupportsScalar(ycor) &&
+                     N_VSupportsScalar(w),
                    "Incompatible solve vector scalar domain",
                    SUN_ERR_ARG_INCOMPATIBLE);
 

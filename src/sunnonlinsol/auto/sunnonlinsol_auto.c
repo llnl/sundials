@@ -140,8 +140,10 @@ SUNNonlinearSolver SUNNonlinSol_Auto(N_Vector y, int m,
   SUNNonlinearSolver NLS                 = NULL;
   SUNNonlinearSolverContent_Auto content = NULL;
 
-  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
-                   "Auto template has an incompatible scalar domain", NULL);
+  SUNRequireFormat(N_VSupportsScalar(y) && N_VSupportsDotProd(y),
+                   "Auto template requires a compatible scalar domain and a "
+                   "dot product",
+                   NULL);
 
   NLS = SUNNonlinSolNewEmpty(sunctx);
   SUNCheckLastErrNull();
@@ -266,8 +268,8 @@ int sunNonlinSolSolve_Auto(SUNNonlinearSolver NLS, N_Vector y0, N_Vector ycor,
   SUNNonlinearSolverContent_Auto C = AUTO_CONTENT(NLS);
   SUNNonlinSolAutoType solve_solver_type;
 
-  SUNRequireFormat(sunVectorSupportsScalar(y0) &&
-                     sunVectorSupportsScalar(ycor) && sunVectorSupportsScalar(w),
+  SUNRequireFormat(N_VSupportsScalar(y0) && N_VSupportsScalar(ycor) &&
+                     N_VSupportsScalar(w),
                    "Incompatible solve vector scalar domain",
                    SUN_ERR_ARG_INCOMPATIBLE);
 

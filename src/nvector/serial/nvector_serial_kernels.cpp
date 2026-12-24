@@ -55,18 +55,18 @@ namespace {
 template<typename Scalar>
 struct SerialKernels
 {
-  static sunindextype Length(N_Vector v) noexcept
+  static sunindextype Length(N_Vector v)
   {
     return NV_CONTENT_S(v)->length;
   }
 
-  static Scalar* Data(N_Vector v) noexcept
+  static Scalar* Data(N_Vector v)
   {
     return static_cast<Scalar*>(NV_CONTENT_S(v)->data);
   }
 
   static void nvLinearSum_Serial(Scalar a, N_Vector x, Scalar b, N_Vector y,
-                                 N_Vector z) noexcept
+                                 N_Vector z)
   {
     sunindextype i, N;
     Scalar c, *xd, *yd, *zd;
@@ -166,7 +166,7 @@ struct SerialKernels
     return;
   }
 
-  static void nvConst_Serial(Scalar c, N_Vector z) noexcept
+  static void nvConst_Serial(Scalar c, N_Vector z)
   {
     sunindextype i, N;
     Scalar* zd;
@@ -181,7 +181,7 @@ struct SerialKernels
     return;
   }
 
-  static void nvProd_Serial(N_Vector x, N_Vector y, N_Vector z) noexcept
+  static void nvProd_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -198,7 +198,7 @@ struct SerialKernels
     return;
   }
 
-  static void nvDiv_Serial(N_Vector x, N_Vector y, N_Vector z) noexcept
+  static void nvDiv_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -215,7 +215,7 @@ struct SerialKernels
     return;
   }
 
-  static void nvScale_Serial(Scalar c, N_Vector x, N_Vector z) noexcept
+  static void nvScale_Serial(Scalar c, N_Vector x, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -244,7 +244,7 @@ struct SerialKernels
     return;
   }
 
-  static void nvAbs_Serial(N_Vector x, N_Vector z) noexcept
+  static void nvAbs_Serial(N_Vector x, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -260,7 +260,7 @@ struct SerialKernels
     return;
   }
 
-  static void nvInv_Serial(N_Vector x, N_Vector z) noexcept
+  static void nvInv_Serial(N_Vector x, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -276,7 +276,7 @@ struct SerialKernels
     return;
   }
 
-  static void nvAddConst_Serial(N_Vector x, Scalar b, N_Vector z) noexcept
+  static void nvAddConst_Serial(N_Vector x, Scalar b, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -292,7 +292,7 @@ struct SerialKernels
     return;
   }
 
-  static sunrealtype nvDotProdReal_Serial(N_Vector x, N_Vector y) noexcept
+  static sunrealtype nvDotProdReal_Serial(N_Vector x, N_Vector y)
   {
     sunindextype i, N;
     Scalar sum, *xd, *yd;
@@ -309,7 +309,7 @@ struct SerialKernels
     return SUN_REAL(sum);
   }
 
-  static SUNErrCode nvDotProd_Serial(N_Vector x, N_Vector y, Scalar* result) noexcept
+  static SUNErrCode nvDotProd_Serial(N_Vector x, N_Vector y, Scalar* result)
   {
     sunindextype i, N;
     Scalar sum, *xd, *yd;
@@ -328,7 +328,7 @@ struct SerialKernels
     return SUN_SUCCESS;
   }
 
-  static sunrealtype nvMaxNorm_Serial(N_Vector x) noexcept
+  static sunrealtype nvMaxNorm_Serial(N_Vector x)
   {
     sunindextype i, N;
     sunrealtype max;
@@ -348,7 +348,7 @@ struct SerialKernels
     return max;
   }
 
-  static sunrealtype nvWrmsNorm_Serial(N_Vector x, N_Vector w) noexcept
+  static sunrealtype nvWrmsNorm_Serial(N_Vector x, N_Vector w)
   {
     SUNFunctionBegin(x->sunctx);
     sunrealtype norm = nvWSqrSumLocal_Serial(x, w);
@@ -357,7 +357,7 @@ struct SerialKernels
     return norm;
   }
 
-  static sunrealtype nvWSqrSumLocal_Serial(N_Vector x, N_Vector w) noexcept
+  static sunrealtype nvWSqrSumLocal_Serial(N_Vector x, N_Vector w)
   {
     sunindextype i, N;
     sunrealtype sum;
@@ -380,7 +380,7 @@ struct SerialKernels
   }
 
   static sunrealtype nvWrmsNormMask_Serial(N_Vector x, N_Vector w,
-                                           N_Vector id) noexcept
+                                           N_Vector id)
   {
     SUNFunctionBegin(x->sunctx);
     sunrealtype norm = nvWSqrSumMaskLocal_Serial(x, w, id);
@@ -390,7 +390,7 @@ struct SerialKernels
   }
 
   static sunrealtype nvWSqrSumMaskLocal_Serial(N_Vector x, N_Vector w,
-                                               N_Vector id) noexcept
+                                               N_Vector id)
   {
     sunindextype i, N;
     Scalar prodi, *xd, *wd, *idd;
@@ -416,7 +416,7 @@ struct SerialKernels
     return sum;
   }
 
-  static sunrealtype nvMin_Serial(N_Vector x) noexcept
+  static sunrealtype nvMin_Serial(N_Vector x)
   {
     sunindextype i, N;
     sunrealtype min;
@@ -437,7 +437,7 @@ struct SerialKernels
     return SUN_REAL(min);
   }
 
-  static sunrealtype nvWL2Norm_Serial(N_Vector x, N_Vector w) noexcept
+  static sunrealtype nvWL2Norm_Serial(N_Vector x, N_Vector w)
   {
     sunindextype i, N;
     Scalar prodi, *xd, *wd;
@@ -459,7 +459,7 @@ struct SerialKernels
     return SUNRsqrt(sum);
   }
 
-  static sunrealtype nvL1Norm_Serial(N_Vector x) noexcept
+  static sunrealtype nvL1Norm_Serial(N_Vector x)
   {
     sunindextype i, N;
     sunrealtype sum;
@@ -476,7 +476,7 @@ struct SerialKernels
     return sum;
   }
 
-  static void nvCompare_Serial(sunrealtype c, N_Vector x, N_Vector z) noexcept
+  static void nvCompare_Serial(sunrealtype c, N_Vector x, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -492,7 +492,7 @@ struct SerialKernels
     return;
   }
 
-  static sunbooleantype nvInvTest_Serial(N_Vector x, N_Vector z) noexcept
+  static sunbooleantype nvInvTest_Serial(N_Vector x, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -515,7 +515,7 @@ struct SerialKernels
   }
 
   static sunbooleantype nvConstrMask_Serial(N_Vector c, N_Vector x,
-                                            N_Vector m) noexcept
+                                            N_Vector m)
   {
     sunindextype i, N;
     Scalar temp;
@@ -550,7 +550,7 @@ struct SerialKernels
     return (temp == ONE) ? SUNFALSE : SUNTRUE;
   }
 
-  static sunrealtype nvMinQuotient_Serial(N_Vector num, N_Vector denom) noexcept
+  static sunrealtype nvMinQuotient_Serial(N_Vector num, N_Vector denom)
   {
     sunbooleantype notEvenOnce;
     sunindextype i, N;
@@ -590,7 +590,7 @@ struct SerialKernels
    */
 
   static SUNErrCode nvLinearCombination_Serial(int nvec, Scalar* c, N_Vector* X,
-                                               N_Vector z) noexcept
+                                               N_Vector z)
   {
     SUNFunctionBegin(X[0]->sunctx);
 
@@ -663,7 +663,7 @@ struct SerialKernels
   }
 
   static SUNErrCode nvScaleAddMulti_Serial(int nvec, Scalar* a, N_Vector x,
-                                           N_Vector* Y, N_Vector* Z) noexcept
+                                           N_Vector* Y, N_Vector* Z)
   {
     SUNFunctionBegin(x->sunctx);
     int i;
@@ -713,7 +713,7 @@ struct SerialKernels
   }
 
   static SUNErrCode nvDotProdMulti_Serial(int nvec, N_Vector x, N_Vector* Y,
-                                          Scalar* dotprods) noexcept
+                                          Scalar* dotprods)
   {
     SUNFunctionBegin(x->sunctx);
     int i;
@@ -763,7 +763,7 @@ struct SerialKernels
 
   static SUNErrCode nvLinearSumVectorArray_Serial(int nvec, Scalar a, N_Vector* X,
                                                   Scalar b, N_Vector* Y,
-                                                  N_Vector* Z) noexcept
+                                                  N_Vector* Z)
   {
     SUNFunctionBegin(X[0]->sunctx);
     int i;
@@ -886,7 +886,7 @@ struct SerialKernels
   }
 
   static SUNErrCode nvScaleVectorArray_Serial(int nvec, Scalar* c, N_Vector* X,
-                                              N_Vector* Z) noexcept
+                                              N_Vector* Z)
   {
     SUNFunctionBegin(X[0]->sunctx);
     int i;
@@ -934,7 +934,7 @@ struct SerialKernels
   }
 
   static SUNErrCode nvConstVectorArray_Serial(int nvec, Scalar c,
-                                              N_Vector* Z) noexcept
+                                              N_Vector* Z)
   {
     SUNFunctionBegin(Z[0]->sunctx);
     int i;
@@ -967,7 +967,7 @@ struct SerialKernels
 
   static SUNErrCode nvWrmsNormVectorArray_Serial(int nvec, N_Vector* X,
                                                  N_Vector* W,
-                                                 sunrealtype* nrm) noexcept
+                                                 sunrealtype* nrm)
   {
     SUNFunctionBegin(X[0]->sunctx);
     int i;
@@ -1004,7 +1004,7 @@ struct SerialKernels
 
   static SUNErrCode nvWrmsNormMaskVectorArray_Serial(int nvec, N_Vector* X,
                                                      N_Vector* W, N_Vector id,
-                                                     sunrealtype* nrm) noexcept
+                                                     sunrealtype* nrm)
   {
     SUNFunctionBegin(X[0]->sunctx);
     int i;
@@ -1050,7 +1050,7 @@ struct SerialKernels
   static SUNErrCode nvScaleAddMultiVectorArray_Serial(int nvec, int nsum,
                                                       Scalar* a, N_Vector* X,
                                                       N_Vector** Y,
-                                                      N_Vector** Z) noexcept
+                                                      N_Vector** Z)
   {
     SUNFunctionBegin(X[0]->sunctx);
     int i, j;
@@ -1141,7 +1141,7 @@ struct SerialKernels
 
   static SUNErrCode nvLinearCombinationVectorArray_Serial(int nvec, int nsum,
                                                           Scalar* c, N_Vector** X,
-                                                          N_Vector* Z) noexcept
+                                                          N_Vector* Z)
   {
     SUNFunctionBegin(X[0][0]->sunctx);
     int i;          /* vector arrays index in summation [0,nsum) */
@@ -1297,7 +1297,7 @@ private:
    * -----------------------------------------------------------------
    */
 
-  static void VCopy_Serial(N_Vector x, N_Vector z) noexcept
+  static void VCopy_Serial(N_Vector x, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -1313,7 +1313,7 @@ private:
     return;
   }
 
-  static void VSum_Serial(N_Vector x, N_Vector y, N_Vector z) noexcept
+  static void VSum_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -1330,7 +1330,7 @@ private:
     return;
   }
 
-  static void VDiff_Serial(N_Vector x, N_Vector y, N_Vector z) noexcept
+  static void VDiff_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -1347,7 +1347,7 @@ private:
     return;
   }
 
-  static void VNeg_Serial(N_Vector x, N_Vector z) noexcept
+  static void VNeg_Serial(N_Vector x, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *zd;
@@ -1363,7 +1363,7 @@ private:
     return;
   }
 
-  static void VScaleSum_Serial(Scalar c, N_Vector x, N_Vector y, N_Vector z) noexcept
+  static void VScaleSum_Serial(Scalar c, N_Vector x, N_Vector y, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -1381,7 +1381,7 @@ private:
   }
 
   static void VScaleDiff_Serial(Scalar c, N_Vector x, N_Vector y,
-                                N_Vector z) noexcept
+                                N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -1398,7 +1398,7 @@ private:
     return;
   }
 
-  static void VLin1_Serial(Scalar a, N_Vector x, N_Vector y, N_Vector z) noexcept
+  static void VLin1_Serial(Scalar a, N_Vector x, N_Vector y, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -1415,7 +1415,7 @@ private:
     return;
   }
 
-  static void VLin2_Serial(Scalar a, N_Vector x, N_Vector y, N_Vector z) noexcept
+  static void VLin2_Serial(Scalar a, N_Vector x, N_Vector y, N_Vector z)
   {
     sunindextype i, N;
     Scalar *xd, *yd, *zd;
@@ -1432,7 +1432,7 @@ private:
     return;
   }
 
-  static void Vaxpy_Serial(Scalar a, N_Vector x, N_Vector y) noexcept
+  static void Vaxpy_Serial(Scalar a, N_Vector x, N_Vector y)
   {
     sunindextype i, N;
     Scalar *xd, *yd;
@@ -1460,7 +1460,7 @@ private:
     return;
   }
 
-  static void VScaleBy_Serial(Scalar a, N_Vector x) noexcept
+  static void VScaleBy_Serial(Scalar a, N_Vector x)
   {
     sunindextype i, N;
     Scalar* xd;
@@ -1482,7 +1482,7 @@ private:
    */
 
   static void VSumVectorArray_Serial(int nvec, N_Vector* X, N_Vector* Y,
-                                     N_Vector* Z) noexcept
+                                     N_Vector* Z)
   {
     int i;
     sunindextype j, N;
@@ -1502,7 +1502,7 @@ private:
   }
 
   static void VDiffVectorArray_Serial(int nvec, N_Vector* X, N_Vector* Y,
-                                      N_Vector* Z) noexcept
+                                      N_Vector* Z)
   {
     int i;
     sunindextype j, N;
@@ -1522,7 +1522,7 @@ private:
   }
 
   static void VScaleSumVectorArray_Serial(int nvec, Scalar c, N_Vector* X,
-                                          N_Vector* Y, N_Vector* Z) noexcept
+                                          N_Vector* Y, N_Vector* Z)
   {
     int i;
     sunindextype j, N;
@@ -1542,7 +1542,7 @@ private:
   }
 
   static void VScaleDiffVectorArray_Serial(int nvec, Scalar c, N_Vector* X,
-                                           N_Vector* Y, N_Vector* Z) noexcept
+                                           N_Vector* Y, N_Vector* Z)
   {
     int i;
     sunindextype j, N;
@@ -1562,7 +1562,7 @@ private:
   }
 
   static void VLin1VectorArray_Serial(int nvec, Scalar a, N_Vector* X,
-                                      N_Vector* Y, N_Vector* Z) noexcept
+                                      N_Vector* Y, N_Vector* Z)
   {
     int i;
     sunindextype j, N;
@@ -1582,7 +1582,7 @@ private:
   }
 
   static void VLin2VectorArray_Serial(int nvec, Scalar a, N_Vector* X,
-                                      N_Vector* Y, N_Vector* Z) noexcept
+                                      N_Vector* Y, N_Vector* Z)
   {
     int i;
     sunindextype j, N;
@@ -1602,7 +1602,7 @@ private:
   }
 
   static void VaxpyVectorArray_Serial(int nvec, Scalar a, N_Vector* X,
-                                      N_Vector* Y) noexcept
+                                      N_Vector* Y)
   {
     int i;
     sunindextype j, N;
@@ -1702,7 +1702,7 @@ SUNErrCode serial::Convert(N_Vector source, N_Vector dest)
 }
 
 namespace {
-#define SERIAL_CALL(R, F, P, A)            \
+#define SERIAL_CALL(R, F, P, A, RED, NC)   \
   struct F##Call                           \
   {                                        \
     template<class K, class... Args>       \
@@ -1714,43 +1714,57 @@ namespace {
 SERIAL_KERNELS(SERIAL_CALL)
 #undef SERIAL_CALL
 
-template<class R, class F, class... Args>
-constexpr serial::Reduction ReductionFor()
+// The reduction attribute of a kernel row (see nvector_serial_impl.h).
+#define SERIAL_REDUCTION_NONE    serial::Reduction::None
+#define SERIAL_REDUCTION_REAL    serial::Reduction::Real
+#define SERIAL_REDUCTION_COMPLEX serial::Reduction::Complex
+#define SERIAL_REDUCTION_SCALAR  serial::ScalarReduction<SerialScalar>
+#define SERIAL_REDUCTION(RED)    SERIAL_REDUCTION_##RED
+
+// The I-th argument by value. Avoids std::tie: at -O0 libc++ emits its tuple
+// constructors out of line with terminate landing pads, which would pull the
+// C++ EH runtime into static C/Fortran links.
+template<std::size_t I, class T, class... Rest>
+auto Arg(T first, Rest... rest)
 {
-  if constexpr (std::is_same_v<R, sunrealtype>)
-  {
-    // Every kernel returning sunrealtype is a real reduction.
-    return serial::Reduction::Real;
-  }
-  else if constexpr (std::is_same_v<F, nvDotProd_SerialCall> ||
-                     std::is_same_v<F, nvDotProdMulti_SerialCall>)
-  {
-    using ResultPointer =
-      std::tuple_element_t<sizeof...(Args) - 1, std::tuple<Args...>>;
-    using Result = std::remove_pointer_t<ResultPointer>;
-    if constexpr (serial::is_complex_scalar_v<Result>)
-    {
-      return serial::Reduction::Complex;
-    }
-    else { return serial::Reduction::Real; }
-  }
-  else if constexpr (std::is_same_v<F, nvWrmsNormVectorArray_SerialCall> ||
-                     std::is_same_v<F, nvWrmsNormMaskVectorArray_SerialCall>)
-  {
-    return serial::Reduction::Real;
-  }
-  else { return serial::Reduction::None; }
+  if constexpr (I == 0) { return first; }
+  else { return Arg<I - 1>(rest...); }
 }
 
-template<class R, bool NativeComplex = false, class F, class... Args>
+// The leading Counts arguments are the row's declared counts.
+template<bool IsCount, class T>
+auto AsOperand(T arg)
+{
+  if constexpr (IsCount)
+  {
+    static_assert(std::is_same_v<T, int>, "Serial counts are int");
+    return serial::Count{arg};
+  }
+  else { return arg; }
+}
+
+template<int Counts, class... Args, std::size_t... I>
+bool CheckOperands(serial::Operands& operands, std::index_sequence<I...>,
+                   Args... args)
+{
+  return operands.CheckAll(AsOperand<(I < Counts)>(args)...);
+}
+
+template<class R, serial::Reduction Red, int Counts, bool NativeComplex = false,
+         class F, class... Args>
 R DispatchSerial(bool fallback, const char* name, F op, Args... args)
 {
+  static_assert(Counts >= 0 && Counts <= 2 &&
+                static_cast<std::size_t>(Counts) <= sizeof...(Args));
+  // A kernel returning a real value is a real reduction; catch a row whose
+  // declared attribute says otherwise.
+  static_assert(!std::is_same_v<R, sunrealtype> || Red == serial::Reduction::Real,
+                "A Serial kernel returning sunrealtype must be declared REAL");
   if constexpr (NativeComplex)
   {
-    const auto params = std::tie(args...);
-    if constexpr (std::is_same_v<std::tuple_element_t<0, std::tuple<Args...>>, int>)
+    if constexpr (Counts > 0)
     {
-      const int nvec = std::get<0>(params);
+      const int nvec = Arg<0>(args...);
       if (nvec < 0) { return SUN_ERR_ARG_OUTOFRANGE; }
       if constexpr (std::is_same_v<F, nvLinearCombination_SerialCall>)
       {
@@ -1759,7 +1773,7 @@ R DispatchSerial(bool fallback, const char* name, F op, Args... args)
       else if constexpr (std::is_same_v<F, nvScaleAddMultiVectorArray_SerialCall> ||
                          std::is_same_v<F, nvLinearCombinationVectorArray_SerialCall>)
       {
-        const int nsum = std::get<1>(params);
+        const int nsum = Arg<1>(args...);
         if (nsum < 0) { return SUN_ERR_ARG_OUTOFRANGE; }
         if (!nvec) { return SUN_SUCCESS; }
         if (!nsum)
@@ -1774,10 +1788,11 @@ R DispatchSerial(bool fallback, const char* name, F op, Args... args)
   }
   else if constexpr (std::is_same_v<F, nvDotProdMulti_SerialCall>)
   {
-    if (fallback && std::get<0>(std::tie(args...)) == 0) { return SUN_SUCCESS; }
+    if (fallback && Arg<0>(args...) == 0) { return SUN_SUCCESS; }
   }
   serial::Operands operands;
-  if (!operands.CheckAll(args...))
+  if (!CheckOperands<Counts>(operands, std::index_sequence_for<Args...>{},
+                             args...))
   {
     const auto code = operands.scalar_pointers_valid &&
                           (!NativeComplex || operands.vector_pointers_valid)
@@ -1795,16 +1810,18 @@ R DispatchSerial(bool fallback, const char* name, F op, Args... args)
   }
   if constexpr (!NativeComplex)
   {
-    if (!fallback && operands.uniform == SUN_PRECISION_WORKING &&
+    // The guarded fallbacks (installed when fused ops are disabled) still
+    // take the working kernels when every operand is WORKING; the operand
+    // check above already rejected anything they would have to preflight.
+    if (operands.uniform == SUN_PRECISION_WORKING &&
         NV_CONTENT_S(operands.first)->length != 0)
     {
       return op(WorkingKernels{}, args...);
     }
   }
-  constexpr auto reduction = ReductionFor<R, F, Args...>();
-  operands.reduction       = reduction;
-  const auto run = [&](auto kernels) { return op(kernels, args...); };
-  return serial::RunFormat<R, reduction>(operands, run);
+  operands.reduction = Red;
+  const auto run     = [&](auto kernels) { return op(kernels, args...); };
+  return serial::RunFormat<R, Red>(operands, run);
 }
 
 template<class T>
@@ -1818,41 +1835,52 @@ suncomplextype NativeArgument(SUNComplexCoefficient value)
   return serial::CoefficientParts(value);
 }
 
-template<class F, class... Args>
+template<serial::Reduction Red, int Counts, class F, class... Args>
 SUNErrCode DispatchComplex(const char* name, F op, Args... args)
 {
-  return DispatchSerial<SUNErrCode, true>(false, name, op,
-                                          NativeArgument(args)...);
+  return DispatchSerial<SUNErrCode, Red, Counts, true>(false, name, op,
+                                                       NativeArgument(args)...);
 }
 } // namespace
 
 #define SERIAL_ARGS(...) __VA_ARGS__
-#define SERIAL_COMPLEX_FORWARD(F, P, A)                                \
-  extern "C" SUNErrCode F##Complex_Serial P noexcept                   \
-  {                                                                    \
-    return DispatchComplex(__func__, F##_SerialCall{}, SERIAL_ARGS A); \
+#define SERIAL_COMPLEX_FORWARD(F, P, A, RED, NC)                        \
+  extern "C" SUNErrCode F##Complex_Serial P                             \
+  {                                                                     \
+    return DispatchComplex<SERIAL_REDUCTION(RED), NC>(__func__,         \
+                                                      F##_SerialCall{}, \
+                                                      SERIAL_ARGS A);   \
   }
 SERIAL_COMPLEX_KERNELS(SERIAL_COMPLEX_FORWARD)
 #undef SERIAL_COMPLEX_FORWARD
-#define SERIAL_FORWARD(R, F, P, A)                                 \
-  extern "C" R F P noexcept                                       \
-  {                                                                \
-    return DispatchSerial<R>(false, #F, F##Call{}, SERIAL_ARGS A); \
+#define SERIAL_FORWARD(R, F, P, A, RED, NC)                             \
+  extern "C" R F P                                                      \
+  {                                                                     \
+    return DispatchSerial<R, SERIAL_REDUCTION(RED), NC>(false, #F,      \
+                                                        F##Call{},      \
+                                                        SERIAL_ARGS A); \
   }
-#define SERIAL_FALLBACK(R, F, P, A)                                   \
-  extern "C" R F##Fallback P noexcept                             \
-  {                                                                \
-    return DispatchSerial<R>(true, #F, F##Call{}, SERIAL_ARGS A);  \
+#define SERIAL_FALLBACK(R, F, P, A, RED, NC)                            \
+  extern "C" R F##Fallback P                                            \
+  {                                                                     \
+    return DispatchSerial<R, SERIAL_REDUCTION(RED), NC>(true, #F,       \
+                                                        F##Call{},      \
+                                                        SERIAL_ARGS A); \
   }
 SERIAL_OPTIONAL_KERNELS(SERIAL_FALLBACK)
 #undef SERIAL_FALLBACK
 #else
-#define SERIAL_FORWARD(R, F, P, A) \
-  extern "C" R F P noexcept { return WorkingKernels::F A; }
+#define SERIAL_FORWARD(R, F, P, A, RED, NC) \
+  extern "C" R F P { return WorkingKernels::F A; }
 #endif
 SERIAL_KERNELS(SERIAL_FORWARD)
 #undef SERIAL_FORWARD
 #undef SERIAL_ARGS
+#undef SERIAL_REDUCTION
+#undef SERIAL_REDUCTION_NONE
+#undef SERIAL_REDUCTION_REAL
+#undef SERIAL_REDUCTION_COMPLEX
+#undef SERIAL_REDUCTION_SCALAR
 
 /* Deprecated concrete exports whose signatures are shared by C and C++. */
 

@@ -151,6 +151,14 @@ host and device, unless managed (shared) memory is used.
    (shared) memory otherwise it returns ``SUNFALSE``.
 
 
+.. cpp:function:: sycl::queue* N_VGetQueue_Sycl(N_Vector v)
+
+   This function returns the SYCL queue used by the vector. The queue is
+   borrowed: ownership stays with the caller that supplied it when the vector
+   was created. Returns ``NULL`` if *v* is ``NULL``, invalid, or not a SYCL
+   vector; no error is reported in that case.
+
+
 The following user-callable function is provided to set the execution policies
 for how SYCL kernels are launched on a device.
 

@@ -271,7 +271,7 @@ sunrealtype N_VDotProdReal_Kokkos(N_Vector x, N_Vector y)
   Kokkos::parallel_reduce(
     "N_VDotProdReal", typename VectorType::range_policy(0, xvec->Length()),
     KOKKOS_LAMBDA(const size_type i, sunrealtype& update) {
-      update += SUN_REAL(xdata(i) * ydata(i));
+      update += SUN_REAL(SUNCONJ(xdata(i)) * ydata(i));
     },
     gpu_result);
 

@@ -74,7 +74,7 @@ int KINInitOrth(KINMem kin_mem)
 
   // Does the vector support dot product with single buffer reductions
   kin_mem->kin_dot_prod_sb = SUNFALSE;
-  if ((kin_mem->kin_unew->ops->nvdotprodlocal ||
+  if ((N_VSupportsDotProdLocal(kin_mem->kin_unew) ||
        kin_mem->kin_unew->ops->nvdotprodmultilocal) &&
       kin_mem->kin_unew->ops->nvdotprodmultiallreduce)
   {

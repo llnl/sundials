@@ -37,7 +37,7 @@
 
 /* Functions attached to the N_Vector */
 static SUNErrCode nvDotProd_Parallel(N_Vector x, N_Vector y,
-                                            sunscalartype* result);
+                                     sunscalartype* result);
 static void nvAbs_Parallel(N_Vector x, N_Vector z);
 static void nvAddConst_Parallel(N_Vector x, sunscalartype b, N_Vector z);
 static SUNErrCode nvBufPack_Parallel(N_Vector x, void* buf);
@@ -130,7 +130,7 @@ static void VLin2_Parallel(sunscalartype a, N_Vector x, N_Vector y,
 static void Vaxpy_Parallel(sunscalartype a, N_Vector x, N_Vector y); /* y <- ax+y */
 static void VScaleBy_Parallel(sunscalartype a, N_Vector x); /* x <- ax   */
 static SUNErrCode VDotProdLocal_Parallel(N_Vector x, N_Vector y,
-                                                sunscalartype* result);
+                                         sunscalartype* result);
 
 /* Private functions for special cases of vector array operations */
 static void VSumVectorArray_Parallel(int nvec, N_Vector* X, N_Vector* Y,
@@ -202,40 +202,40 @@ N_Vector N_VNewEmpty_Parallel(MPI_Comm comm, sunindextype local_length,
   v->ops->nvgetlocallength  = nvGetLocalLength_Parallel;
 
   /* standard vector operations */
-  v->ops->nvlinearsum      = nvLinearSum_Parallel;
-  v->ops->nvconst          = nvConst_Parallel;
-  v->ops->nvprod           = nvProd_Parallel;
-  v->ops->nvdiv            = nvDiv_Parallel;
-  v->ops->nvscale          = nvScale_Parallel;
-  v->ops->nvabs            = nvAbs_Parallel;
-  v->ops->nvinv            = nvInv_Parallel;
-  v->ops->nvaddconst       = nvAddConst_Parallel;
-  v->ops->nvdotprodreal        = nvDotProdReal_Parallel;
-  v->ops->nvdotprod = nvDotProd_Parallel;
-  v->ops->nvmaxnorm        = nvMaxNorm_Parallel;
-  v->ops->nvwrmsnormmask   = nvWrmsNormMask_Parallel;
-  v->ops->nvwrmsnorm       = nvWrmsNorm_Parallel;
-  v->ops->nvmin            = nvMin_Parallel;
-  v->ops->nvwl2norm        = nvWL2Norm_Parallel;
-  v->ops->nvl1norm         = nvL1Norm_Parallel;
-  v->ops->nvcompare        = nvCompare_Parallel;
-  v->ops->nvinvtest        = nvInvTest_Parallel;
-  v->ops->nvconstrmask     = nvConstrMask_Parallel;
-  v->ops->nvminquotient    = nvMinQuotient_Parallel;
+  v->ops->nvlinearsum    = nvLinearSum_Parallel;
+  v->ops->nvconst        = nvConst_Parallel;
+  v->ops->nvprod         = nvProd_Parallel;
+  v->ops->nvdiv          = nvDiv_Parallel;
+  v->ops->nvscale        = nvScale_Parallel;
+  v->ops->nvabs          = nvAbs_Parallel;
+  v->ops->nvinv          = nvInv_Parallel;
+  v->ops->nvaddconst     = nvAddConst_Parallel;
+  v->ops->nvdotprodreal  = nvDotProdReal_Parallel;
+  v->ops->nvdotprod      = nvDotProd_Parallel;
+  v->ops->nvmaxnorm      = nvMaxNorm_Parallel;
+  v->ops->nvwrmsnormmask = nvWrmsNormMask_Parallel;
+  v->ops->nvwrmsnorm     = nvWrmsNorm_Parallel;
+  v->ops->nvmin          = nvMin_Parallel;
+  v->ops->nvwl2norm      = nvWL2Norm_Parallel;
+  v->ops->nvl1norm       = nvL1Norm_Parallel;
+  v->ops->nvcompare      = nvCompare_Parallel;
+  v->ops->nvinvtest      = nvInvTest_Parallel;
+  v->ops->nvconstrmask   = nvConstrMask_Parallel;
+  v->ops->nvminquotient  = nvMinQuotient_Parallel;
 
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocalreal        = nvDotProdLocalReal_Parallel;
-  v->ops->nvdotprodlocal = VDotProdLocal_Parallel;
-  v->ops->nvmaxnormlocal        = nvMaxNormLocal_Parallel;
-  v->ops->nvminlocal            = nvMinLocal_Parallel;
-  v->ops->nvl1normlocal         = nvL1NormLocal_Parallel;
-  v->ops->nvinvtestlocal        = nvInvTestLocal_Parallel;
-  v->ops->nvconstrmasklocal     = nvConstrMaskLocal_Parallel;
-  v->ops->nvminquotientlocal    = nvMinQuotientLocal_Parallel;
-  v->ops->nvwsqrsumlocal        = nvWSqrSumLocal_Parallel;
-  v->ops->nvwsqrsummasklocal    = nvWSqrSumMaskLocal_Parallel;
+  v->ops->nvdotprodlocalreal = nvDotProdLocalReal_Parallel;
+  v->ops->nvdotprodlocal     = VDotProdLocal_Parallel;
+  v->ops->nvmaxnormlocal     = nvMaxNormLocal_Parallel;
+  v->ops->nvminlocal         = nvMinLocal_Parallel;
+  v->ops->nvl1normlocal      = nvL1NormLocal_Parallel;
+  v->ops->nvinvtestlocal     = nvInvTestLocal_Parallel;
+  v->ops->nvconstrmasklocal  = nvConstrMaskLocal_Parallel;
+  v->ops->nvminquotientlocal = nvMinQuotientLocal_Parallel;
+  v->ops->nvwsqrsumlocal     = nvWSqrSumLocal_Parallel;
+  v->ops->nvwsqrsummasklocal = nvWSqrSumMaskLocal_Parallel;
 
   /* single buffer reduction operations */
   v->ops->nvdotprodmultilocal     = nvDotProdMultiLocal_Parallel;
@@ -719,7 +719,7 @@ sunrealtype nvDotProdLocalReal_Parallel(N_Vector x, N_Vector y)
 }
 
 static SUNErrCode VDotProdLocal_Parallel(N_Vector x, N_Vector y,
-                                                sunscalartype* result)
+                                         sunscalartype* result)
 {
   sunindextype i, N;
   sunscalartype sum, *xd, *yd;

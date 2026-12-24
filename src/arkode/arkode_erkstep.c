@@ -37,6 +37,7 @@
 #include "sundials/sundials_errors.h"
 #include "sundials/sundials_types.h"
 #include "sundials_adjointstepper_impl.h"
+#include "sundials_precision_impl.h"
 
 /*===============================================================
   Exported functions
@@ -194,7 +195,7 @@ int ERKStepReInit(void* arkode_mem, ARKRhsFn f, sunrealtype t0, N_Vector y0)
   }
 
   /* Check for legal input parameters */
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  if (sunCheckWorkingVector(y0) != SUN_SUCCESS)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
@@ -1574,7 +1575,7 @@ int erkStep_RelaxDeltaE(ARKodeMem ark_mem, ARKRelaxJacFn relax_jac_fn,
 
     /* Update estimates */
     sunscalartype dot = ZERO;
-    if (J_relax->ops->nvdotprodlocal &&
+    if (N_VSupportsDotProdLocal(J_relax) &&
         J_relax->ops->nvdotprodmultiallreduce)
     {
       retval = N_VDotProdLocal(J_relax, step_mem->F[i], &dot);
@@ -1589,7 +1590,7 @@ int erkStep_RelaxDeltaE(ARKodeMem ark_mem, ARKRelaxJacFn relax_jac_fn,
     *delta_e_out += step_mem->B->b[i] * SUN_REAL(dot);
   }
 
-  if (J_relax->ops->nvdotprodlocal && J_relax->ops->nvdotprodmultiallreduce)
+  if (N_VSupportsDotProdLocal(J_relax) && J_relax->ops->nvdotprodmultiallreduce)
   {
     sunscalartype delta_e_out_tmp = SUN_REAL(*delta_e_out);
     retval = N_VDotProdMultiAllReduce(1, J_relax, &delta_e_out_tmp);

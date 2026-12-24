@@ -28,6 +28,7 @@
 #include "sundials_lapack_defs.h"
 #include "sundials_logger_impl.h"
 #include "sundials_macros.h"
+#include "sundials_precision_impl.h"
 
 /* Interfaces to match 'sunscalartype' with the correct LAPACK functions
    and to declare the appropriate sorting function for eigenvalues based
@@ -112,8 +113,13 @@ SUNDomEigEstimator SUNDomEigEstimator_Arnoldi(N_Vector q, int kry_dim,
   /* Check for required vector operations */
   SUNAssertNull(q->ops->nvclone, SUN_ERR_ARG_INCOMPATIBLE);
   SUNAssertNull(q->ops->nvdestroy, SUN_ERR_ARG_INCOMPATIBLE);
-  SUNAssertNull(q->ops->nvdotprodreal, SUN_ERR_ARG_INCOMPATIBLE);
+  SUNAssertNull(N_VSupportsDotProd(q), SUN_ERR_ARG_INCOMPATIBLE);
   SUNAssertNull(q->ops->nvscale, SUN_ERR_ARG_INCOMPATIBLE);
+
+  /* SUNModifiedGS does not check operand domains, so check the template (the
+     Krylov vectors are its clones) here. */
+  SUNRequireFormat(N_VSupportsScalar(q), "Incompatible template scalar domain",
+                   NULL);
 
   /* Check if q != 0 vector */
   sunscalartype qdotq;
@@ -397,6 +403,9 @@ SUNErrCode SUNDomEigEstimator_SetInitialGuess_Arnoldi(SUNDomEigEstimator DEE,
   SUNAssert(DEE, SUN_ERR_ARG_CORRUPT);
   SUNAssert(q, SUN_ERR_ARG_CORRUPT);
   SUNAssert(Arnoldi_CONTENT(DEE), SUN_ERR_ARG_CORRUPT);
+  SUNRequireFormat(N_VSupportsScalar(q),
+                   "Incompatible initial guess scalar domain",
+                   SUN_ERR_ARG_INCOMPATIBLE);
 
   sunscalartype qdotq;
   SUNCheckCall(N_VDotProd(q, q, &qdotq));

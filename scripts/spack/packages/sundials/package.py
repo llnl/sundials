@@ -73,7 +73,7 @@ class Sundials(CachedCMakePackage, CudaPackage, ROCmPackage):
         "cstd", default="99", description="C language standard", values=("90", "99", "11", "17")
     )
 
-    variant("cxxstd", default="17", description="C++ language standard", values=("14", "17"))
+    variant("cxxstd", default="20", description="C++ language standard", values=("20", "23"))
 
     # Logging (default=0 when "@6.2.0:6.7.0", default=2 when "@7.0.0:")
     variant(
@@ -299,12 +299,6 @@ class Sundials(CachedCMakePackage, CudaPackage, ROCmPackage):
 
     # rocm+examples and cstd do not work together in 6.0.0
     conflicts("+rocm+examples", when="@6.0.0")
-
-    # Ginkgo requires at least C++17 starting with 1.9.0
-    conflicts("cxxstd=14", when="+ginkgo@1.9.0:")
-
-    # SYCL requires at least C++17
-    conflicts("cxxstd=14", when="+sycl")
 
     # ==========================================================================
     # Patches

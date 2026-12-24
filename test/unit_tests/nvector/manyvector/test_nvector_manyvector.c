@@ -212,6 +212,42 @@ int main(int argc, char* argv[])
     suby->ops->nvdotprodlocal = saved_local;
   }
 
+  /* The composite real dots return a value, so a subvector failure must still
+   * reach the caller of the generic N_VDotProdReal/N_VDotProdLocalReal. */
+  {
+    N_Vector suby = N_VGetSubvector_ManyVector(Y, 0);
+    sunrealtype (*saved_real)(N_Vector, N_Vector) = suby->ops->nvdotprodreal;
+    sunrealtype (*saved_local_real)(N_Vector,
+                                    N_Vector) = suby->ops->nvdotprodlocalreal;
+    SUNErrCode (*saved_dot)(N_Vector, N_Vector,
+                            sunscalartype*) = suby->ops->nvdotprod;
+    SUNErrCode (*saved_local)(N_Vector, N_Vector,
+                              sunscalartype*) = suby->ops->nvdotprodlocal;
+    sunrealtype dot;
+
+    suby->ops->nvdotprodreal      = NULL;
+    suby->ops->nvdotprodlocalreal = NULL;
+    suby->ops->nvdotprod          = NULL;
+    suby->ops->nvdotprodlocal     = NULL;
+    (void)SUNContext_GetLastError(sunctx); /* clear any stale error */
+    fails += N_VDotProdReal(X, Y, &dot) == SUN_SUCCESS;
+    fails += SUNContext_GetLastError(sunctx) == SUN_SUCCESS;
+    fails += N_VDotProdLocalReal(X, Y, &dot) == SUN_SUCCESS;
+    fails += SUNContext_GetLastError(sunctx) == SUN_SUCCESS;
+    /* An earlier, unhandled error must not hide a later subvector failure. */
+    fails += N_VDotProdReal(X, Y, NULL) != SUN_ERR_ARG_CORRUPT;
+    fails += N_VDotProdReal(X, Y, &dot) == SUN_SUCCESS;
+    fails += SUNContext_GetLastError(sunctx) == SUN_SUCCESS;
+    suby->ops->nvdotprodreal      = saved_real;
+    suby->ops->nvdotprodlocalreal = saved_local_real;
+    suby->ops->nvdotprod          = saved_dot;
+    suby->ops->nvdotprodlocal     = saved_local;
+    /* A successful call keeps the earlier, unhandled error. */
+    fails += N_VDotProdReal(X, Y, NULL) != SUN_ERR_ARG_CORRUPT;
+    fails += N_VDotProdReal(X, Y, &dot) != SUN_SUCCESS;
+    fails += SUNContext_GetLastError(sunctx) != SUN_ERR_ARG_CORRUPT;
+  }
+
   /* Standard vector operation tests */
   printf("\nTesting standard vector operations:\n\n");
 

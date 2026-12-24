@@ -117,6 +117,15 @@ m.def(
   },
   nb::arg("x"), nb::arg("y"));
 
+m.def(
+  "N_VSupportsDotProd", N_VSupportsDotProd, nb::arg("v"),
+  "Non-collective: SUNTRUE if N_VDotProd can be computed for vectors like v");
+
+m.def("N_VSupportsScalar", N_VSupportsScalar, nb::arg("v"),
+      "Non-collective: SUNTRUE if v's data fits the build's scalar domain "
+      "(always in COMPLEX builds; in REAL builds, v cannot hold complex "
+      "values)");
+
 m.def("N_VMaxNorm", N_VMaxNorm, nb::arg("x"));
 
 m.def("N_VWrmsNorm", N_VWrmsNorm, nb::arg("x"), nb::arg("w"));
@@ -329,6 +338,10 @@ m.def(
     return result;
   },
   nb::arg("x"), nb::arg("y"));
+
+m.def("N_VSupportsDotProdLocal", N_VSupportsDotProdLocal, nb::arg("v"),
+      "Non-collective: SUNTRUE if N_VDotProdLocal can be computed for vectors "
+      "like v");
 
 m.def("N_VMaxNormLocal", N_VMaxNormLocal, nb::arg("x"));
 

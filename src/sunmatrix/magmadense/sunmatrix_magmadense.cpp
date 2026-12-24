@@ -262,7 +262,8 @@ sunrealtype** SUNMatrix_MagmaDense_BlockData(SUNMatrix Amat)
 
 SUNMemoryHelper SUNMatrix_MagmaDense_MemoryHelper(SUNMatrix Amat)
 {
-  if (!Amat || SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE || !Amat->content)
+  if (!Amat || !Amat->ops || !Amat->ops->getid || !Amat->content ||
+      SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE)
   {
     return NULL;
   }
@@ -271,6 +272,11 @@ SUNMemoryHelper SUNMatrix_MagmaDense_MemoryHelper(SUNMatrix Amat)
 
 magma_queue_t SUNMatrix_MagmaDense_Queue(SUNMatrix Amat)
 {
+  if (!Amat || !Amat->ops || !Amat->ops->getid || !Amat->content ||
+      SUNMatGetID(Amat) != SUNMATRIX_MAGMADENSE)
+  {
+    return NULL;
+  }
   return SMLD_CONTENT(Amat)->q;
 }
 

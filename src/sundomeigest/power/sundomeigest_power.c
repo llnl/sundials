@@ -90,7 +90,7 @@ SUNDomEigEstimator SUNDomEigEstimator_Power(N_Vector q, long int max_iters,
   /* Check for required vector operations */
   SUNAssertNull(q->ops->nvclone, SUN_ERR_ARG_INCOMPATIBLE);
   SUNAssertNull(q->ops->nvdestroy, SUN_ERR_ARG_INCOMPATIBLE);
-  SUNAssertNull(q->ops->nvdotprodreal, SUN_ERR_ARG_INCOMPATIBLE);
+  SUNAssertNull(N_VSupportsDotProd(q), SUN_ERR_ARG_INCOMPATIBLE);
   SUNAssertNull(q->ops->nvscale, SUN_ERR_ARG_INCOMPATIBLE);
 
   /* Check if q != 0 vector */

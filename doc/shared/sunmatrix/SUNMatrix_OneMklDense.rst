@@ -279,6 +279,44 @@ Access Matrix Block Data
       less than *nblocks* and *j* should be strictly less than
       :math:`N_{\text{block}}`.
 
+.. c:function:: SUNMemoryHelper SUNMatrix_OneMklDense_MemoryHelper(SUNMatrix A)
+
+   This function returns the :c:type:`SUNMemoryHelper` used by the matrix. The
+   helper is borrowed and remains owned by the matrix.
+
+   **Arguments:**
+      * *A* -- a ``SUNMatrix`` object.
+
+   **Return value:**
+      The memory helper, or ``NULL`` if *A* is ``NULL``, has no content, or is
+      not a ``SUNMATRIX_ONEMKLDENSE`` matrix.
+
+.. c:function:: SUNMemoryType SUNMatrix_OneMklDense_MemoryType(SUNMatrix A)
+
+   This function returns the memory type of the matrix data.
+
+   **Arguments:**
+      * *A* -- a ``SUNMatrix`` object.
+
+   **Return value:**
+      The :c:type:`SUNMemoryType` of the matrix data. There is no invalid
+      memory type, so ``SUNMEMTYPE_HOST`` is returned if *A* is ``NULL``, has
+      no content, or is not a ``SUNMATRIX_ONEMKLDENSE`` matrix. Check the
+      matrix with :c:func:`SUNMatrix_OneMklDense_MemoryHelper` first if that
+      case must be distinguished.
+
+.. cpp:function:: sycl::queue* SUNMatrix_OneMklDense_Queue(SUNMatrix A)
+
+   This function returns the SYCL queue used by the matrix. The queue is
+   borrowed and is not owned by the caller.
+
+   **Arguments:**
+      * *A* -- a ``SUNMatrix`` object.
+
+   **Return value:**
+      The queue, or ``NULL`` if *A* is ``NULL``, has no content, or is not a
+      ``SUNMATRIX_ONEMKLDENSE`` matrix.
+
 Copy Data
 ^^^^^^^^^
 

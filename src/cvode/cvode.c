@@ -35,6 +35,7 @@
 
 #include "cvode_impl.h"
 #include "cvode_ls_impl.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 /*=================================================================*/
@@ -389,10 +390,13 @@ int CVodeInit(void* cvode_mem, CVRhsFn f, sunrealtype t0, N_Vector y0)
 
   /* Check for legal input parameters */
 
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  SUNErrCode errcode = sunCheckWorkingVector(y0);
+  if (errcode != SUN_SUCCESS)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   y0 ? "y0 must use working precision." : MSGCV_NULL_Y0);
+                   errcode == SUN_ERR_ARG_CORRUPT
+                     ? MSGCV_NULL_Y0
+                     : "y0 must use working precision.");
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }
@@ -572,10 +576,13 @@ int CVodeReInit(void* cvode_mem, sunrealtype t0, N_Vector y0)
 
   /* Check for legal input parameters */
 
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  SUNErrCode errcode = sunCheckWorkingVector(y0);
+  if (errcode != SUN_SUCCESS)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   y0 ? "y0 must use working precision." : MSGCV_NULL_Y0);
+                   errcode == SUN_ERR_ARG_CORRUPT
+                     ? MSGCV_NULL_Y0
+                     : "y0 must use working precision.");
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }
@@ -732,6 +739,16 @@ int CVodeSVtolerances(void* cvode_mem, sunrealtype reltol, N_Vector abstol)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
                    MSGCV_BAD_RELTOL);
+    return (CV_ILL_INPUT);
+  }
+
+  SUNErrCode errcode = sunCheckWorkingVector(abstol);
+  if (errcode != SUN_SUCCESS)
+  {
+    cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   errcode == SUN_ERR_ARG_CORRUPT
+                     ? MSGCV_NULL_ABSTOL
+                     : "abstol must use working precision.");
     return (CV_ILL_INPUT);
   }
 
@@ -1056,6 +1073,15 @@ int CVode(void* cvode_mem, sunrealtype tout, N_Vector yout, sunrealtype* tret,
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
                    MSGCV_YOUT_NULL);
+    SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
+    return (CV_ILL_INPUT);
+  }
+
+  /* yout is non-NULL here, so only a non-working format can fail */
+  if (sunCheckWorkingVector(yout) != SUN_SUCCESS)
+  {
+    cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   "yout must use working precision.");
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }

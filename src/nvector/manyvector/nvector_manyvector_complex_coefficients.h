@@ -131,6 +131,82 @@ static SUNErrCode MVComplexCheckArray(N_Vector ref, int nvec, N_Vector* X)
   return SUN_SUCCESS;
 }
 
+/* Defined in nvector_manyvector.c: can a leaf dest hold values from source? */
+static SUNErrCode ManyVectorCheckWritable(N_Vector dest, N_Vector source);
+
+/* Output preflight: check that every output leaf can hold the result before
+   the first child is written, so an error cannot leave outputs half-written.
+   Shape checks alone are not enough (a real leaf cannot take complex data).
+   Do not use this for inputs that are only read, such as dot operands. */
+static SUNErrCode MVCheckWritable(N_Vector z, N_Vector x)
+{
+  return MVCheckPair(z, x, ManyVectorCheckWritable);
+}
+
+/* Pairs Z[j] with X[j]; a NULL Z (one output) pairs z with every X[j]. */
+static SUNErrCode MVCheckWritableArray(int nvec, N_Vector z, N_Vector* Z,
+                                       N_Vector* X)
+{
+  if (!X || (!z && !Z)) { return SUN_ERR_ARG_CORRUPT; }
+  for (int j = 0; j < nvec; j++)
+  {
+    SUNErrCode err = MVCheckWritable(Z ? Z[j] : z, X[j]);
+    if (err != SUN_SUCCESS) { return err; }
+  }
+  return SUN_SUCCESS;
+}
+
+static sunbooleantype MVIsComposite(N_Vector v)
+{
+  if (!v->ops->nvgetvectorid) { return SUNFALSE; }
+  N_Vector_ID id = N_VGetVectorID(v);
+  return id == SUNDIALS_NVEC_MANYVECTOR || id == SUNDIALS_NVEC_MPIMANYVECTOR ||
+         id == SUNDIALS_NVEC_MPIPLUSX;
+}
+
+/* Leaf-only output preflight for the real-coefficient fused ops: recurse
+   through matching composites and check only that each output leaf can hold
+   the source leaf's data. Unlike MVCheckWritable, it does not check lengths
+   or require length getters, so leaves such as PETSc, hypre or Trilinos
+   vectors (a communicator but no nvgetlocallength) are accepted. */
+static SUNErrCode MVCheckWritableLeaves(N_Vector z, N_Vector x)
+{
+  if (!z || !x || !z->ops || !x->ops || !z->sunctx || !x->sunctx)
+  {
+    return SUN_ERR_ARG_CORRUPT;
+  }
+  sunbooleantype z_composite = MVIsComposite(z);
+  if (z_composite != MVIsComposite(x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
+  if (!z_composite) { return ManyVectorCheckWritable(z, x); }
+
+  N_Vector_ID id = N_VGetVectorID(z);
+  if (id != N_VGetVectorID(x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
+  MVComplexChildren a, b;
+  SUNErrCode err = MVComplexGetChildren(z, id, &a);
+  if (err == SUN_SUCCESS) { err = MVComplexGetChildren(x, id, &b); }
+  if (err != SUN_SUCCESS) { return err; }
+  if (a.count != b.count) { return SUN_ERR_ARG_INCOMPATIBLE; }
+  for (sunindextype i = 0; i < a.count; i++)
+  {
+    err = MVCheckWritableLeaves(a.children[i], b.children[i]);
+    if (err != SUN_SUCCESS) { return err; }
+  }
+  return SUN_SUCCESS;
+}
+
+/* MVCheckWritableLeaves for arrays, pairing as in MVCheckWritableArray. */
+static SUNErrCode MVCheckWritableLeavesArray(int nvec, N_Vector z, N_Vector* Z,
+                                             N_Vector* X)
+{
+  if (!X || (!z && !Z)) { return SUN_ERR_ARG_CORRUPT; }
+  for (int j = 0; j < nvec; j++)
+  {
+    SUNErrCode err = MVCheckWritableLeaves(Z ? Z[j] : z, X[j]);
+    if (err != SUN_SUCCESS) { return err; }
+  }
+  return SUN_SUCCESS;
+}
+
 static SUNErrCode MVComplexCheckCount(int count, size_t element_size)
 {
   return count < 0 || (uintmax_t)count > SIZE_MAX / element_size
@@ -188,6 +264,8 @@ static SUNErrCode MVComplexLinearSum(SUNComplexCoefficient a, N_Vector x,
                                      N_Vector z)
 {
   SUNErrCode err = MVComplexCheckArray(z, 2, (N_Vector[]){x, y});
+  if (err == SUN_SUCCESS) { err = MVCheckWritable(z, x); }
+  if (err == SUN_SUCCESS) { err = MVCheckWritable(z, y); }
   if (err != SUN_SUCCESS) { return err; }
   for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(z); i++)
   {
@@ -200,7 +278,7 @@ static SUNErrCode MVComplexLinearSum(SUNComplexCoefficient a, N_Vector x,
 
 static SUNErrCode MVComplexScale(SUNComplexCoefficient c, N_Vector x, N_Vector z)
 {
-  SUNErrCode err = MVComplexCheckShape(z, x);
+  SUNErrCode err = MVCheckWritable(z, x);
   if (err != SUN_SUCCESS) { return err; }
   for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(z); i++)
   {
@@ -225,7 +303,7 @@ static SUNErrCode MVComplexConst(SUNComplexCoefficient c, N_Vector z)
 static SUNErrCode MVComplexAddConst(N_Vector x, SUNComplexCoefficient b,
                                     N_Vector z)
 {
-  SUNErrCode err = MVComplexCheckShape(z, x);
+  SUNErrCode err = MVCheckWritable(z, x);
   if (err != SUN_SUCCESS) { return err; }
   for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(z); i++)
   {
@@ -243,6 +321,7 @@ static SUNErrCode MVComplexLinearCombination(int nvec, suncomplextype* c,
   if (!c) { return SUN_ERR_ARG_CORRUPT; }
   err = MVComplexCheckCount(nvec, sizeof(*X));
   if (err == SUN_SUCCESS) { err = MVComplexCheckArray(z, nvec, X); }
+  if (err == SUN_SUCCESS) { err = MVCheckWritableArray(nvec, z, NULL, X); }
   if (err != SUN_SUCCESS || !MANYVECTOR_NUM_SUBVECS(z)) { return err; }
 
   N_Vector* sub;
@@ -267,6 +346,11 @@ static SUNErrCode MVComplexScaleAddMulti(int nvec, suncomplextype* a,
   err = MVComplexCheckCount(nvec, sizeof(*Z));
   if (err == SUN_SUCCESS) { err = MVComplexCheckArray(x, nvec, Y); }
   if (err == SUN_SUCCESS && Y != Z) { err = MVComplexCheckArray(x, nvec, Z); }
+  for (int j = 0; j < nvec && err == SUN_SUCCESS; j++)
+  {
+    err = MVCheckWritable(Z[j], x);
+    if (err == SUN_SUCCESS) { err = MVCheckWritable(Z[j], Y[j]); }
+  }
   if (err != SUN_SUCCESS || !MANYVECTOR_NUM_SUBVECS(x)) { return err; }
 
   N_Vector* sub;
@@ -299,6 +383,8 @@ static SUNErrCode MVComplexLinearSumVectorArray(int nvec, SUNComplexCoefficient 
   {
     err = MVComplexCheckArray(z, nvec, Y);
   }
+  if (err == SUN_SUCCESS) { err = MVCheckWritableArray(nvec, NULL, Z, X); }
+  if (err == SUN_SUCCESS) { err = MVCheckWritableArray(nvec, NULL, Z, Y); }
   if (err != SUN_SUCCESS || !MANYVECTOR_NUM_SUBVECS(z)) { return err; }
 
   size_t rows = 1 + (X != Z) + (Y != Z && Y != X);
@@ -330,6 +416,7 @@ static SUNErrCode MVComplexScaleVectorArray(int nvec, suncomplextype* c,
   N_Vector z = Z[0];
   err        = MVComplexCheckArray(z, nvec, Z);
   if (err == SUN_SUCCESS && X != Z) { err = MVComplexCheckArray(z, nvec, X); }
+  if (err == SUN_SUCCESS) { err = MVCheckWritableArray(nvec, NULL, Z, X); }
   if (err != SUN_SUCCESS || !MANYVECTOR_NUM_SUBVECS(z)) { return err; }
 
   N_Vector* sub;
@@ -401,6 +488,11 @@ static SUNErrCode MVComplexScaleAddMultiVectorArray(int nvec, int nsum,
       err = MVComplexCheckArray(x, nvec, Z[j]);
     }
   }
+  for (int j = 0; j < nsum && err == SUN_SUCCESS; j++)
+  {
+    err = MVCheckWritableArray(nvec, NULL, Z[j], X);
+    if (err == SUN_SUCCESS) { err = MVCheckWritableArray(nvec, NULL, Z[j], Y[j]); }
+  }
   if (err != SUN_SUCCESS || !MANYVECTOR_NUM_SUBVECS(x)) { return err; }
 
   N_Vector* sub;
@@ -454,6 +546,10 @@ static SUNErrCode MVComplexLinearCombinationVectorArray(int nvec, int nsum,
   for (int j = 0; j < nsum && err == SUN_SUCCESS; j++)
   {
     if (X[j] != Z) { err = MVComplexCheckArray(z, nvec, X[j]); }
+  }
+  for (int j = 0; j < nsum && err == SUN_SUCCESS; j++)
+  {
+    err = MVCheckWritableArray(nvec, NULL, Z, X[j]);
   }
   if (err != SUN_SUCCESS || !MANYVECTOR_NUM_SUBVECS(z)) { return err; }
 

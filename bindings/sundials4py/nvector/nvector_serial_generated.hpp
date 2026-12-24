@@ -44,6 +44,8 @@ m.def(
   nb::arg("vec_length"), nb::arg("sunctx"), "nb::keep_alive<0, 2>()",
   nb::keep_alive<0, 2>());
 
+m.def("N_VGetOwnData_Serial", N_VGetOwnData_Serial, nb::arg("v"));
+
 m.def("N_VEnableFusedOps_Serial", N_VEnableFusedOps_Serial, nb::arg("v"),
       nb::arg("tf"));
 

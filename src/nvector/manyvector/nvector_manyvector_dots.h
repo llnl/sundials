@@ -47,10 +47,10 @@ static SUNErrCode ManyVectorGlobalDotSupport(N_Vector x, N_Vector y,
     return SUN_ERR_NOT_IMPLEMENTED;
   }
 #endif
-  if (y->ops->nvdotprod) { return SUN_SUCCESS; }
-  SUNPrecision precision = ManyVectorRealFormat(y);
-  if (y->ops->nvdotprodreal && precision != SUN_PRECISION_NONE &&
-      precision == ManyVectorRealFormat(x))
+  /* The core query decides the path for y (scalar slot, or real slot with a
+     real format); the real path also needs x to have y's real format. */
+  if (!N_VSupportsDotProd(y)) { return SUN_ERR_NOT_IMPLEMENTED; }
+  if (y->ops->nvdotprod || ManyVectorRealFormat(x) == ManyVectorRealFormat(y))
   {
     return SUN_SUCCESS;
   }
@@ -67,9 +67,11 @@ static SUNErrCode ManyVectorDot(N_Vector x, N_Vector y, void* values, int j,
   SUNErrCode error           = SUN_SUCCESS;
   for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
   {
-    N_Vector subx        = MANYVECTOR_SUBVEC(x, i);
-    N_Vector suby        = MANYVECTOR_SUBVEC(y, i);
-    sunbooleantype local = suby->ops->nvdotprodlocal != NULL ||
+    N_Vector subx = MANYVECTOR_SUBVEC(x, i);
+    N_Vector suby = MANYVECTOR_SUBVEC(y, i);
+    /* The query matches N_VDotProdLocal's dispatch, so a child with only an
+       exact real local dot in a real format stays on the local path. */
+    sunbooleantype local = N_VSupportsDotProdLocal(suby) ||
                            (use_complex && suby->ops->nvdotprodlocalcomplex);
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
     if (use_complex && !suby->ops->nvdotprodlocalcomplex && local)

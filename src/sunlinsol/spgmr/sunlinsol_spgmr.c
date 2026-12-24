@@ -106,8 +106,10 @@ SUNLinearSolver SUNLinSol_SPGMR(N_Vector y, int pretype, int maxl,
                                 SUNContext sunctx)
 {
   SUNFunctionBegin(sunctx);
-  SUNRequireFormat(sunVectorSupportsScalarOnAllRanks(y),
-                   "SPGMR template requires a compatible scalar domain", NULL);
+  SUNRequireFormat(N_VSupportsScalar(y) && N_VSupportsDotProd(y),
+                   "SPGMR template requires a compatible scalar domain and "
+                   "a dot product",
+                   NULL);
   SUNLinearSolver S;
   SUNLinearSolverContent_SPGMR content;
 
@@ -122,7 +124,7 @@ SUNLinearSolver SUNLinSol_SPGMR(N_Vector y, int pretype, int maxl,
   /* check that the supplied N_Vector supports all requisite operations */
   SUNAssertNull((y->ops->nvclone) && (y->ops->nvdestroy) &&
                   (y->ops->nvlinearsum) && (y->ops->nvconst) && (y->ops->nvprod) &&
-                  (y->ops->nvdiv) && (y->ops->nvscale) && (y->ops->nvdotprodreal),
+                  (y->ops->nvdiv) && (y->ops->nvscale) && N_VSupportsDotProd(y),
                 SUN_ERR_ARG_OUTOFRANGE);
 
   /* Create linear solver */
@@ -457,7 +459,7 @@ SUNErrCode sunLinSolSetScalingVectors_SPGMR(SUNLinearSolver S, N_Vector s1,
                                             N_Vector s2)
 {
   SUNFunctionBegin(S->sunctx);
-  SUNRequireFormat(sunVectorSupportsScalar(s1) && sunVectorSupportsScalar(s2),
+  SUNRequireFormat(N_VSupportsScalar(s1) && N_VSupportsScalar(s2),
                    "Incompatible scaling vector scalar domain",
                    SUN_ERR_ARG_INCOMPATIBLE);
 
@@ -507,7 +509,7 @@ int sunLinSolSolve_SPGMR(SUNLinearSolver S, SUNDIALS_MAYBE_UNUSED SUNMatrix A,
 {
   SUNFunctionBegin(S->sunctx);
 
-  SUNRequireFormat(sunVectorSupportsScalar(x) && sunVectorSupportsScalar(b),
+  SUNRequireFormat(N_VSupportsScalar(x) && N_VSupportsScalar(b),
                    "Incompatible solve vector scalar domain",
                    SUN_ERR_ARG_INCOMPATIBLE);
 

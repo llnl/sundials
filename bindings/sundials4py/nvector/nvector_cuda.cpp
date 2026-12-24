@@ -411,7 +411,7 @@ void bind_nvector_cuda(nb::module_& m)
 
   m.def(
     "N_VMake_Cuda",
-    [](sunindextype vec_length, sundials4py::Array1d h_vdata_1d,
+    [](sunindextype vec_length, sundials4py::ScalarArray1d h_vdata_1d,
        std::uintptr_t d_vdata,
        SUNContext sunctx) -> std::shared_ptr<std::remove_pointer_t<N_Vector>>
     {
@@ -427,7 +427,7 @@ void bind_nvector_cuda(nb::module_& m)
 
   m.def(
     "N_VMake_Cuda",
-    [](sunindextype vec_length, sundials4py::Array1d h_vdata_1d,
+    [](sunindextype vec_length, sundials4py::ScalarArray1d h_vdata_1d,
        CudaArray1d d_vdata_1d,
        SUNContext sunctx) -> std::shared_ptr<std::remove_pointer_t<N_Vector>>
     {
@@ -443,12 +443,13 @@ void bind_nvector_cuda(nb::module_& m)
 
   m.def(
     "N_VMake_Cuda",
-    [](sunindextype vec_length, sundials4py::Array1d h_vdata_1d,
+    [](sunindextype vec_length, sundials4py::ScalarArray1d h_vdata_1d,
        nb::object d_vdata_1d,
        SUNContext sunctx) -> std::shared_ptr<std::remove_pointer_t<N_Vector>>
     {
       nvector_detail::require_vector_length(vec_length, h_vdata_1d);
       nvector_detail::require_vector_length(vec_length, d_vdata_1d);
+      nvector_detail::require_scalar_dtype(d_vdata_1d);
       auto v = N_VMake_Cuda(vec_length, h_vdata_1d.data(),
                             reinterpret_cast<sunscalartype*>(
                               device_array_pointer(d_vdata_1d)),

@@ -321,8 +321,13 @@ cleanup:
 #endif
   if (status == EXIT_SUCCESS && rank == 0)
   {
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+    printf("seconds=%.17g check=%.21Lg%+.21Lgi\n", seconds / (double)calls,
+           (long double)SUN_REAL(check), (long double)SUN_IMAG(check));
+#else
     printf("seconds=%.17g check=%.21Lg\n", seconds / (double)calls,
            (long double)SUN_REAL(check));
+#endif
   }
   return status;
 }

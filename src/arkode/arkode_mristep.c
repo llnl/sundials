@@ -32,6 +32,7 @@
 #include "arkode_interp_impl.h"
 #include "arkode_ls_impl.h"
 #include "arkode_mristep_impl.h"
+#include "sundials_precision_impl.h"
 
 /*===============================================================
   Exported functions
@@ -54,7 +55,7 @@ void* MRIStepCreate(ARKRhsFn fse, ARKRhsFn fsi, sunrealtype t0, N_Vector y0,
   }
 
   /* Check the initial solution vector */
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  if (sunCheckWorkingVector(y0) != SUN_SUCCESS)
   {
     arkProcessError(NULL, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);
@@ -320,7 +321,7 @@ int MRIStepReInit(void* arkode_mem, ARKRhsFn fse, ARKRhsFn fsi, sunrealtype t0,
   }
 
   /* Check the initial solution vector */
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  if (sunCheckWorkingVector(y0) != SUN_SUCCESS)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);

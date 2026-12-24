@@ -704,6 +704,11 @@ sunbooleantype N_VIsManagedMemory_Sycl(N_Vector x)
 
 ::sycl::queue* N_VGetQueue_Sycl(N_Vector x)
 {
+  if (!x || !x->ops || !x->ops->nvgetvectorid || !x->content ||
+      N_VGetVectorID(x) != SUNDIALS_NVEC_SYCL)
+  {
+    return NULL;
+  }
   return NVEC_SYCL_QUEUE(x);
 }
 

@@ -189,6 +189,14 @@ The module NVECTOR_OPENMP provides the following additional user-callable routin
    (This function does *not* allocate memory for ``v_data`` itself.)
 
 
+.. c:function:: int N_VGetNumThreads_OpenMP(N_Vector v)
+
+   This function returns the number of OpenMP threads used by the vector. If
+   *v* is ``NULL``, invalid, or not an OpenMP vector, it returns ``-1`` and,
+   when the vector has a :c:type:`SUNContext`, reports ``SUN_ERR_ARG_CORRUPT``
+   or ``SUN_ERR_ARG_WRONGTYPE`` through the SUNDIALS error handler.
+
+
 By default all fused and vector array operations are disabled in the NVECTOR_OPENMP
 module. The following additional user-callable routines are provided to
 enable or disable fused and vector array operations for a specific vector. To

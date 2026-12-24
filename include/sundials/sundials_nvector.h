@@ -313,6 +313,11 @@ SUNDIALS_EXPORT SUNErrCode N_VDotProdReal(N_Vector x, N_Vector y,
                                           sunrealtype* result);
 SUNDIALS_EXPORT SUNErrCode N_VDotProd(N_Vector x, N_Vector y,
                                       sunscalartype* result);
+/* Non-collective: SUNTRUE if N_VDotProd can be computed for vectors like v */
+SUNDIALS_EXPORT sunbooleantype N_VSupportsDotProd(N_Vector v);
+/* Non-collective: SUNTRUE if v's data fits the build's scalar domain (always
+   in COMPLEX builds; in REAL builds, v cannot hold complex values) */
+SUNDIALS_EXPORT sunbooleantype N_VSupportsScalar(N_Vector v);
 SUNDIALS_EXPORT sunrealtype N_VMaxNorm(N_Vector x);
 SUNDIALS_EXPORT sunrealtype N_VWrmsNorm(N_Vector x, N_Vector w);
 SUNDIALS_EXPORT sunrealtype N_VWrmsNormMask(N_Vector x, N_Vector w, N_Vector id);
@@ -381,6 +386,9 @@ SUNDIALS_EXPORT SUNErrCode N_VDotProdLocalReal(N_Vector x, N_Vector y,
                                                sunrealtype* result);
 SUNDIALS_EXPORT SUNErrCode N_VDotProdLocal(N_Vector x, N_Vector y,
                                            sunscalartype* result);
+/* Non-collective: SUNTRUE if N_VDotProdLocal can be computed for vectors like
+   v */
+SUNDIALS_EXPORT sunbooleantype N_VSupportsDotProdLocal(N_Vector v);
 SUNDIALS_EXPORT sunrealtype N_VMaxNormLocal(N_Vector x);
 SUNDIALS_EXPORT sunrealtype N_VMinLocal(N_Vector x);
 SUNDIALS_EXPORT sunrealtype N_VL1NormLocal(N_Vector x);

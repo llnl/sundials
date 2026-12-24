@@ -83,6 +83,20 @@ inline constexpr bool is_complex_scalar_v =
   std::is_same_v<std::remove_cv_t<T>, suncomplextype> ||
   std::is_same_v<std::remove_cv_t<T>, SUNComplexCoefficient>;
 
+// The reduction kind of an op that accumulates into its scalar type S (the
+// SCALAR attribute of the kernel rows in nvector_serial_impl.h).
+template<class S>
+inline constexpr Reduction ScalarReduction = is_complex_scalar_v<S>
+                                               ? Reduction::Complex
+                                               : Reduction::Real;
+
+// An array size (nvec or nsum). The dispatcher wraps the count arguments that
+// a kernel row declares, so that no other int is taken for a count.
+struct Count
+{
+  int value;
+};
+
 // The carrier and both language views of complex pointer data have the
 // interleaved component representation. Use the traits' byte access at the ABI.
 using ComplexABI =
@@ -165,11 +179,11 @@ struct Operands
     return sp::dispatch<Formats>(c->precision, add) == SUN_SUCCESS;
   }
 
-  bool Check(int count)
+  bool Check(Count count)
   {
-    if (!columns) { columns = count; }
-    else { rows = count; }
-    return count > 0;
+    if (!columns) { columns = count.value; }
+    else { rows = count.value; }
+    return count.value > 0;
   }
 
   bool Check(N_Vector* vectors)
@@ -195,6 +209,10 @@ struct Operands
   template<class T>
   bool Check(T arg)
   {
+    // Counts are wrapped in Count; an integer here would be misclassified as
+    // a scalar coefficient (e.g. sunbooleantype or an int32 sunindextype).
+    static_assert(!std::is_integral_v<T>,
+                  "Pass Serial counts as Count; other ints are not operands");
     carries_scalar = true;
     if constexpr (std::is_pointer_v<T>) { scalar_pointers_valid &= arg != nullptr; }
     return true;
@@ -532,12 +550,7 @@ struct SameFormatKernels : Base
   template<class C>
   static SUNErrCode nvConst_Serial(C a, N_Vector z)
   {
-    bool projected = false;
-    const auto err = CheckCoefficients(z, __func__, &a, 1, projected);
-    if (err != SUN_SUCCESS) { return err; }
-    WarnProjection(projected, z, __func__);
-    Const(Coefficient(a), z);
-    return SUN_SUCCESS;
+    return Elementwise(z, __func__, std::array{a}, [](T c) { return c; });
   }
 
   static void nvProd_Serial(N_Vector x, N_Vector y, N_Vector z)
@@ -548,8 +561,8 @@ struct SameFormatKernels : Base
 
   static void nvDiv_Serial(N_Vector x, N_Vector y, N_Vector z)
   {
-    if (!CanWrite(z, __func__, x, y)) { return; }
-    Map(z, [](T u, T v) { return u / v; }, x, y);
+    Elementwise(
+      z, __func__, [](T u, T v) { return u / v; }, x, y);
   }
 
   static T ScaleValue(T c, T x) { return c == T{1} ? x : c * x; }
@@ -574,21 +587,15 @@ struct SameFormatKernels : Base
 
   static void nvInv_Serial(N_Vector x, N_Vector z)
   {
-    if (!CanWrite(z, __func__, x)) { return; }
-    Map(z, [](T value) { return T{1} / value; }, x);
+    Elementwise(
+      z, __func__, [](T value) { return T{1} / value; }, x);
   }
 
   template<class C>
   static SUNErrCode nvAddConst_Serial(N_Vector x, C a, N_Vector z)
   {
-    if (!CanWrite(z, __func__, x)) { return SUN_ERR_ARG_INCOMPATIBLE; }
-    bool projected = false;
-    const auto err = CheckCoefficients(z, __func__, &a, 1, projected);
-    if (err != SUN_SUCCESS) { return err; }
-    WarnProjection(projected, z, __func__);
-    const T c = Coefficient(a);
-    Map(z, [=](T value) { return value + c; }, x);
-    return SUN_SUCCESS;
+    return Elementwise(
+      z, __func__, std::array{a}, [](T c, T value) { return value + c; }, x);
   }
 
   static T Dot(N_Vector x, N_Vector y)
@@ -817,7 +824,9 @@ struct SameFormatKernels : Base
       const auto err = CheckCoefficients(z[j], __func__, a + j, 1, projected);
       if (err != SUN_SUCCESS) { return err; }
     }
-    WarnProjection(projected, x, __func__);
+    // Warn through the context of the vector being written; only read when
+    // projected, which implies n > 0.
+    WarnProjection(projected, z[0], __func__);
     for (int j = 0; j < n; ++j)
     {
       ForResult<void>([&](auto k)
@@ -959,7 +968,7 @@ struct SameFormatKernels : Base
         if (err != SUN_SUCCESS) { return err; }
       }
     }
-    WarnProjection(projected, x[0], __func__);
+    WarnProjection(projected, z[0][0], __func__);
     for (int k = 0; k < m; ++k)
     {
       for (int j = 0; j < n; ++j)

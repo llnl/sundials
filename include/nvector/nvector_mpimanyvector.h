@@ -60,6 +60,8 @@ struct N_VectorContent_MPIManyVector_
   sunindextype global_length;  /* overall global manyvector length */
   N_Vector* subvec_array;      /* pointer to N_Vector array        */
   sunbooleantype own_data;     /* flag indicating data ownership   */
+  /* SUNTRUE if any subvector may hold complex values (agreed on all ranks) */
+  sunbooleantype has_complex_data;
 };
 
 typedef struct N_VectorContent_MPIManyVector_* N_VectorContent_MPIManyVector;

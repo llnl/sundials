@@ -216,7 +216,8 @@ sunrealtype* SUNMatrix_OneMklDense_Data(SUNMatrix A)
 
 SUNMemoryHelper SUNMatrix_OneMklDense_MemoryHelper(SUNMatrix A)
 {
-  if (!A || SUNMatGetID(A) != SUNMATRIX_ONEMKLDENSE || !A->content)
+  if (!A || !A->ops || !A->ops->getid || !A->content ||
+      SUNMatGetID(A) != SUNMATRIX_ONEMKLDENSE)
   {
     return NULL;
   }
@@ -225,10 +226,25 @@ SUNMemoryHelper SUNMatrix_OneMklDense_MemoryHelper(SUNMatrix A)
 
 SUNMemoryType SUNMatrix_OneMklDense_MemoryType(SUNMatrix A)
 {
+  /* There is no invalid memory type; SUNMEMTYPE_HOST is returned for an
+     invalid matrix. Check SUNMatrix_OneMklDense_MemoryHelper first. */
+  if (!A || !A->ops || !A->ops->getid || !A->content ||
+      SUNMatGetID(A) != SUNMATRIX_ONEMKLDENSE)
+  {
+    return SUNMEMTYPE_HOST;
+  }
   return MAT_MEMTYPE(A);
 }
 
-::sycl::queue* SUNMatrix_OneMklDense_Queue(SUNMatrix A) { return MAT_QUEUE(A); }
+::sycl::queue* SUNMatrix_OneMklDense_Queue(SUNMatrix A)
+{
+  if (!A || !A->ops || !A->ops->getid || !A->content ||
+      SUNMatGetID(A) != SUNMATRIX_ONEMKLDENSE)
+  {
+    return NULL;
+  }
+  return MAT_QUEUE(A);
+}
 
 sunindextype SUNMatrix_OneMklDense_BlockLData(SUNMatrix A)
 {

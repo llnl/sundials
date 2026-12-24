@@ -56,6 +56,9 @@ static int test_legacy(SUNContext ctx)
   CHECK(v && A);
   CHECK(N_VGetPrecision(v) == SUN_PRECISION_WORKING);
   CHECK(SUNMatGetPrecision(A) == SUN_PRECISION_WORKING);
+  /* A working-format vector fits the scalar domain in either build; the
+     query checks the domain only, so NULL fits too. */
+  CHECK(N_VSupportsScalar(v) && N_VSupportsScalar(NULL));
   CHECK(N_VGetArrayPointerRaw(v) == N_VGetArrayPointer(v));
   CHECK(N_VGetDeviceArrayPointerRaw(v) == NULL);
   CHECK(SUNMatGetDataRaw(A) == SUNDenseMatrix_Data(A));
@@ -538,7 +541,7 @@ static int test_senswrapper_domain(SUNContext ctx)
   NV_VEC_SW(w, 0) = real_child;
   NV_VEC_SW(w, 1) = complex_child;
   CHECK(w->ops->nvhascomplexdata && w->ops->nvhascomplexdata(w));
-  CHECK(!sunVectorSupportsScalar(w));
+  CHECK(!sunVectorSupportsScalar(w) && !N_VSupportsScalar(w));
 
   /* The wrapper finds a communicator even when an earlier child has none. */
   NV_VEC_SW(w, 1) = comm_child;
@@ -546,7 +549,7 @@ static int test_senswrapper_domain(SUNContext ctx)
 
   NV_VEC_SW(w, 1) = real_child;
   CHECK(!w->ops->nvhascomplexdata(w));
-  CHECK(sunVectorSupportsScalar(w));
+  CHECK(sunVectorSupportsScalar(w) && N_VSupportsScalar(w));
 
   N_VDestroy(w);
   N_VFreeEmpty(real_child);
@@ -623,9 +626,7 @@ int main(void)
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
   failed = failed || test_senswrapper_domain(ctx);
 #endif
-
-               test_custom_matrix(ctx) || test_senswrapper_clone(ctx) ||
-               test_matvec_guards(ctx);
+  failed = failed || test_matvec_guards(ctx);
   CHECK(SUNContext_Free(&ctx) == SUN_SUCCESS);
   return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }

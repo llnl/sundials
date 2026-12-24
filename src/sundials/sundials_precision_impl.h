@@ -17,60 +17,38 @@
 #include <sundials/sundials_matrix.h>
 #include <sundials/sundials_nvector_senswrapper.h>
 
+/* Local, non-collective query: may v hold complex values? Composite vectors
+   answer through nvhascomplexdata. A composite without it cannot tell us
+   whether all of its children are real, so it counts as complex. */
+static inline sunbooleantype sunVectorHasComplexData(N_Vector v)
+{
+#if defined(SUNDIALS_SCALAR_TYPE_COMPLEX)
+  const sunbooleantype working_is_complex = SUNTRUE;
+#else
+  const sunbooleantype working_is_complex = SUNFALSE;
+#endif
+  if (!v || !v->ops) { return SUNFALSE; }
+  if (v->ops->nvhascomplexdata) { return v->ops->nvhascomplexdata(v); }
+  if (!v->ops->nvgetprecision) { return working_is_complex; }
+
+  SUNPrecision precision = v->ops->nvgetprecision(v);
+  if (precision == SUN_PRECISION_WORKING) { return working_is_complex; }
+  if (precision == SUN_PRECISION_COMPOSITE) { return SUNTRUE; }
+  /* An unregistered precision may be complex, so count it as complex. */
+  const SUNPrecisionDescriptor* desc = SUNPrecision_GetDescriptor(v->sunctx,
+                                                                  precision);
+  return !desc || desc->domain == SUN_PRECISION_DOMAIN_COMPLEX;
+}
+
 /* This checks scalar-domain compatibility, not the presence of an operand. */
 static inline sunbooleantype sunVectorSupportsScalar(N_Vector v)
 {
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
-  if (!v) { return SUNTRUE; }
-  if (v->ops->nvhascomplexdata) { return !v->ops->nvhascomplexdata(v); }
-
-  if (v->ops->nvgetprecision)
-  {
-    SUNPrecision precision = v->ops->nvgetprecision(v);
-    if (precision == SUN_PRECISION_WORKING) { return SUNTRUE; }
-    /* Without nvhascomplexdata, a composite format cannot tell us whether
-       all of its children are real. */
-    if (precision == SUN_PRECISION_COMPOSITE) { return SUNFALSE; }
-    const SUNPrecisionDescriptor* desc = SUNPrecision_GetDescriptor(v->sunctx,
-                                                                    precision);
-    if (desc && desc->domain == SUN_PRECISION_DOMAIN_COMPLEX)
-    {
-      return SUNFALSE;
-    }
-  }
+  return !v || !sunVectorHasComplexData(v);
 #else
   (void)v;
-#endif
   return SUNTRUE;
-}
-
-/* All ranks must agree before the solver clones its workspace. Otherwise
-   one rank can reject the vector while another waits inside N_VClone. */
-static inline sunbooleantype sunVectorSupportsScalarOnAllRanks(N_Vector v)
-{
-#if SUNDIALS_MPI_ENABLED && defined(SUNDIALS_SCALAR_TYPE_REAL)
-  if (v && (v->ops->nvgetprecision || v->ops->nvhascomplexdata))
-  {
-    SUNComm comm = N_VGetCommunicator(v);
-    if (comm != SUN_COMM_NULL)
-    {
-      int local = sunVectorSupportsScalar(v);
-      int agreed, is_inter;
-      if (MPI_Comm_test_inter(comm, &is_inter) != MPI_SUCCESS ||
-          MPI_Allreduce(&local, &agreed, 1, MPI_INT, MPI_MIN, comm) != MPI_SUCCESS)
-      {
-        return SUNFALSE;
-      }
-      if (!is_inter) { return agreed; }
-      /* On an intercommunicator, the first reduction gives each group the
-         other group's answer. Send it back so both can check both answers. */
-      int local_group;
-      return MPI_Allreduce(&agreed, &local_group, 1, MPI_INT, MPI_MIN, comm) ==
-               MPI_SUCCESS && agreed && local_group;
-    }
-  }
 #endif
-  return sunVectorSupportsScalar(v);
 }
 
 /* Direct solvers use working-storage kernels until Phase 5. */
@@ -84,6 +62,23 @@ static inline sunbooleantype sunMatrixHasWorkingStorage(SUNMatrix A)
 {
   return A && (!A->ops->getprecision ||
                A->ops->getprecision(A) == SUN_PRECISION_WORKING);
+}
+
+/* Packages work in the working format, so every vector a package clones (a
+   template), or stores and later combines with its working vectors (tolerance
+   vectors, constraints, id vectors, user output vectors), must use working
+   storage. This returns SUN_ERR_ARG_CORRUPT for NULL and
+   SUN_ERR_ARG_INCOMPATIBLE for a non-working format. It does not report an
+   error itself: packages map the code to their own error message, which names
+   the argument. It is O(1) and non-collective. */
+static inline SUNErrCode sunCheckWorkingVector(N_Vector v)
+{
+  if (!v) { return SUN_ERR_ARG_CORRUPT; }
+  if (N_VGetPrecision(v) != SUN_PRECISION_WORKING)
+  {
+    return SUN_ERR_ARG_INCOMPATIBLE;
+  }
+  return SUN_SUCCESS;
 }
 
 /* Format checks protect the kernel even when optional checks are disabled. */

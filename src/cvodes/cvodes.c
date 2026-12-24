@@ -201,6 +201,7 @@
 #include "cvodes_impl.h"
 #include "cvodes_ls_impl.h"
 #include "sundials/sundials_nonlinearsolver.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 /*=================================================================*/
@@ -704,10 +705,13 @@ int CVodeInit(void* cvode_mem, CVRhsFn f, sunrealtype t0, N_Vector y0)
 
   /* Check for legal input parameters */
 
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  SUNErrCode err = sunCheckWorkingVector(y0);
+  if (err != SUN_SUCCESS)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   y0 ? "y0 must use working precision." : MSGCV_NULL_Y0);
+                   err == SUN_ERR_ARG_CORRUPT
+                     ? MSGCV_NULL_Y0
+                     : "y0 must use working precision.");
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }
@@ -911,10 +915,13 @@ int CVodeReInit(void* cvode_mem, sunrealtype t0, N_Vector y0)
 
   /* Check for legal input parameters */
 
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  SUNErrCode err = sunCheckWorkingVector(y0);
+  if (err != SUN_SUCCESS)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   y0 ? "y0 must use working precision." : MSGCV_NULL_Y0);
+                   err == SUN_ERR_ARG_CORRUPT
+                     ? MSGCV_NULL_Y0
+                     : "y0 must use working precision.");
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }
@@ -1078,6 +1085,16 @@ int CVodeSVtolerances(void* cvode_mem, sunrealtype reltol, N_Vector abstol)
     return (CV_ILL_INPUT);
   }
 
+  SUNErrCode err = sunCheckWorkingVector(abstol);
+  if (err != SUN_SUCCESS)
+  {
+    cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   err == SUN_ERR_ARG_CORRUPT
+                     ? MSGCV_NULL_ABSTOL
+                     : "abstol must use working precision.");
+    return (CV_ILL_INPUT);
+  }
+
   if (abstol->ops->nvmin == NULL)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -1166,10 +1183,13 @@ int CVodeQuadInit(void* cvode_mem, CVQuadRhsFn fQ, N_Vector yQ0)
   }
   cv_mem = (CVodeMem)cvode_mem;
 
-  if (N_VGetPrecision(yQ0) != SUN_PRECISION_WORKING)
+  SUNErrCode err = sunCheckWorkingVector(yQ0);
+  if (err != SUN_SUCCESS)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   "yQ0 must use working precision.");
+                   err == SUN_ERR_ARG_CORRUPT
+                     ? "yQ0 = NULL illegal."
+                     : "yQ0 must use working precision.");
     return (CV_ILL_INPUT);
   }
 
@@ -1235,10 +1255,13 @@ int CVodeQuadReInit(void* cvode_mem, N_Vector yQ0)
     return (CV_NO_QUAD);
   }
 
-  if (N_VGetPrecision(yQ0) != SUN_PRECISION_WORKING)
+  SUNErrCode err = sunCheckWorkingVector(yQ0);
+  if (err != SUN_SUCCESS)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                   "yQ0 must use working precision.");
+                   err == SUN_ERR_ARG_CORRUPT
+                     ? "yQ0 = NULL illegal."
+                     : "yQ0 must use working precision.");
     return (CV_ILL_INPUT);
   }
 
@@ -1358,6 +1381,13 @@ int CVodeQuadSVtolerances(void* cvode_mem, sunrealtype reltolQ, N_Vector abstolQ
     return (CV_ILL_INPUT);
   }
 
+  if (sunCheckWorkingVector(abstolQ) != SUN_SUCCESS)
+  {
+    cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   "abstolQ must use working precision.");
+    return (CV_ILL_INPUT);
+  }
+
   if (abstolQ->ops->nvmin == NULL)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -1466,10 +1496,14 @@ int CVodeSensInit(void* cvode_mem, int Ns, int ism, CVSensRhsFn fS, N_Vector* yS
 
   for (is = 0; is < Ns; is++)
   {
-    if (N_VGetPrecision(yS0[is]) != SUN_PRECISION_WORKING)
+    SUNErrCode err = sunCheckWorkingVector(yS0[is]);
+    if (err != SUN_SUCCESS)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "yS0[%d] must use working precision.", is);
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "yS0[%d] = NULL illegal."
+                       : "yS0[%d] must use working precision.",
+                     is);
       return (CV_ILL_INPUT);
     }
   }
@@ -1677,10 +1711,14 @@ int CVodeSensInit1(void* cvode_mem, int Ns, int ism, CVSensRhs1Fn fS1,
 
   for (is = 0; is < Ns; is++)
   {
-    if (N_VGetPrecision(yS0[is]) != SUN_PRECISION_WORKING)
+    SUNErrCode err = sunCheckWorkingVector(yS0[is]);
+    if (err != SUN_SUCCESS)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "yS0[%d] must use working precision.", is);
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "yS0[%d] = NULL illegal."
+                       : "yS0[%d] must use working precision.",
+                     is);
       return (CV_ILL_INPUT);
     }
   }
@@ -1948,10 +1986,14 @@ int CVodeSensReInit(void* cvode_mem, int ism, N_Vector* yS0)
 
   for (is = 0; is < cv_mem->cv_Ns; is++)
   {
-    if (N_VGetPrecision(yS0[is]) != SUN_PRECISION_WORKING)
+    SUNErrCode err = sunCheckWorkingVector(yS0[is]);
+    if (err != SUN_SUCCESS)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "yS0[%d] must use working precision.", is);
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "yS0[%d] = NULL illegal."
+                       : "yS0[%d] must use working precision.",
+                     is);
       return (CV_ILL_INPUT);
     }
   }
@@ -2212,6 +2254,20 @@ int CVodeSensSVtolerances(void* cvode_mem, sunrealtype reltolS, N_Vector* abstol
     return (CV_ILL_INPUT);
   }
 
+  for (is = 0; is < cv_mem->cv_Ns; is++)
+  {
+    SUNErrCode err = sunCheckWorkingVector(abstolS[is]);
+    if (err != SUN_SUCCESS)
+    {
+      cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "abstolS[%d] = NULL illegal."
+                       : "abstolS[%d] must use working precision.",
+                     is);
+      return (CV_ILL_INPUT);
+    }
+  }
+
   if (cv_mem->cv_tempv->ops->nvmin == NULL)
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
@@ -2323,10 +2379,14 @@ int CVodeQuadSensInit(void* cvode_mem, CVQuadSensRhsFn fQS, N_Vector* yQS0)
 
   for (is = 0; is < cv_mem->cv_Ns; is++)
   {
-    if (N_VGetPrecision(yQS0[is]) != SUN_PRECISION_WORKING)
+    SUNErrCode err = sunCheckWorkingVector(yQS0[is]);
+    if (err != SUN_SUCCESS)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "yQS0[%d] must use working precision.", is);
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "yQS0[%d] = NULL illegal."
+                       : "yQS0[%d] must use working precision.",
+                     is);
       return (CV_ILL_INPUT);
     }
   }
@@ -2424,10 +2484,14 @@ int CVodeQuadSensReInit(void* cvode_mem, N_Vector* yQS0)
 
   for (is = 0; is < cv_mem->cv_Ns; is++)
   {
-    if (N_VGetPrecision(yQS0[is]) != SUN_PRECISION_WORKING)
+    SUNErrCode err = sunCheckWorkingVector(yQS0[is]);
+    if (err != SUN_SUCCESS)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "yQS0[%d] must use working precision.", is);
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "yQS0[%d] = NULL illegal."
+                       : "yQS0[%d] must use working precision.",
+                     is);
       return (CV_ILL_INPUT);
     }
   }
@@ -2602,6 +2666,20 @@ int CVodeQuadSensSVtolerances(void* cvode_mem, sunrealtype reltolQS,
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
                    MSGCV_NULL_ABSTOLQS);
     return (CV_ILL_INPUT);
+  }
+
+  for (is = 0; is < cv_mem->cv_Ns; is++)
+  {
+    SUNErrCode err = sunCheckWorkingVector(abstolQS[is]);
+    if (err != SUN_SUCCESS)
+    {
+      cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "abstolQS[%d] = NULL illegal."
+                       : "abstolQS[%d] must use working precision.",
+                     is);
+      return (CV_ILL_INPUT);
+    }
   }
 
   if (cv_mem->cv_tempv->ops->nvmin == NULL)
@@ -2971,6 +3049,14 @@ int CVode(void* cvode_mem, sunrealtype tout, N_Vector yout, sunrealtype* tret,
   {
     cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
                    MSGCV_YOUT_NULL);
+    SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
+    return (CV_ILL_INPUT);
+  }
+
+  if (sunCheckWorkingVector(yout) != SUN_SUCCESS)
+  {
+    cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   "yout must use working precision.");
     SUNDIALS_MARK_FUNCTION_END(CV_PROFILER);
     return (CV_ILL_INPUT);
   }

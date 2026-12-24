@@ -24,6 +24,7 @@
 
 #include "arkode_impl.h"
 #include "arkode_splittingstep_impl.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 /*------------------------------------------------------------------------------
@@ -586,7 +587,7 @@ static int splittingStep_CheckArgs(ARKodeMem ark_mem, SUNStepper* steppers,
     }
   }
 
-  if (N_VGetPrecision(y0) != SUN_PRECISION_WORKING)
+  if (sunCheckWorkingVector(y0) != SUN_SUCCESS)
   {
     arkProcessError(ark_mem, ARK_ILL_INPUT, __LINE__, __func__, __FILE__,
                     y0 ? MSG_ARK_PRECISION_Y0 : MSG_ARK_NULL_Y0);

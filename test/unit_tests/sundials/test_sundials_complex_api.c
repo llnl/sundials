@@ -203,6 +203,35 @@ static int test_rejection(N_Vector x, N_Vector y, N_Vector* z, SUNMatrix A,
   N_VDestroy(tagged);
   return 0;
 }
+
+/* The generic local complex dot of a REAL build falls back to N_VDotProdLocal,
+   which accepts a vector with only the real local slot (same format). With
+   neither local slot, it records the error and returns NOT_IMPLEMENTED. */
+static int test_local_dot_fallback(SUNContext ctx, N_Vector x, N_Vector y)
+{
+  N_Vector u = N_VClone(x), v = N_VClone(y);
+  CHECK(u && v);
+  N_VConst(2, u);
+  N_VConst(3, v);
+  v->ops->nvdotprodlocalcomplex = NULL;
+  v->ops->nvdotprodlocal        = NULL;
+  const suncomplextype sentinel = SUN_CCONST(70.0, -80.0);
+  suncomplextype result         = sentinel;
+
+  CHECK(N_VDotProdLocalComplex(u, v, &result) == SUN_SUCCESS);
+  CHECK(result == SUN_CCONST(6.0, 0.0));
+
+  v->ops->nvdotprodlocalreal = NULL;
+  result                     = sentinel;
+  (void)SUNContext_GetLastError(ctx);
+  CHECK(N_VDotProdLocalComplex(u, v, &result) == SUN_ERR_NOT_IMPLEMENTED);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_NOT_IMPLEMENTED);
+  CHECK(result == sentinel);
+
+  N_VDestroy(v);
+  N_VDestroy(u);
+  return 0;
+}
 #endif
 
 static SUNErrCode custom_scale(SUNComplexCoefficient c, N_Vector x, N_Vector z)
@@ -313,6 +342,7 @@ int main(void)
   CHECK(test_custom_ops(ctx, x) == 0);
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
   CHECK(test_rejection(x, y, z, A, B) == 0);
+  CHECK(test_local_dot_fallback(ctx, x, y) == 0);
 #endif
   CHECK(test_complex_api_cpp(x, y, z[0], A, B) == 0);
 

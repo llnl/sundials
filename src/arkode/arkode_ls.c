@@ -732,7 +732,7 @@ int ARKodeSetLSNormFactor(void* arkode_mem, sunrealtype nrmfac)
   else if (nrmfac < ZERO)
   {
     /* Ensure that vector supports N_VDotProd */
-    if (ark_mem->tempv1->ops->nvdotprod == NULL)
+    if (!N_VSupportsDotProd(ark_mem->tempv1))
     {
       arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__,
                       __FILE__, "N_VDotProd unimplemented (required for ARKodeSetLSNormFactor)");
@@ -1623,7 +1623,7 @@ int ARKodeSetMassLSNormFactor(void* arkode_mem, sunrealtype nrmfac)
   else if (nrmfac < ZERO)
   {
     /* Ensure that vector support N_VDotProd */
-    if (ark_mem->tempv1->ops->nvdotprod == NULL)
+    if (!N_VSupportsDotProd(ark_mem->tempv1))
     {
       arkProcessError(ark_mem, ARKLS_ILL_INPUT, __LINE__, __func__,
                       __FILE__, "N_VDotProd unimplemented (required for ARKodeSetMassLSNormFactor)");

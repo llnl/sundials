@@ -15,10 +15,13 @@
 
 #include <limits.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sundials/sundials_logger.h>
 #include <sundials/sundials_math.h>
 #include <sundials/sundials_nvector.h>
+
+#include "sundials_precision_impl.h"
 
 static SUNErrCode nvCheckCount(int count, size_t size)
 {
@@ -27,12 +30,12 @@ static SUNErrCode nvCheckCount(int count, size_t size)
 }
 
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
+/* Same rule as the solver checks: composites answer through
+   nvhascomplexdata, so real composites of mixed formats are accepted and
+   composites holding complex children are rejected. */
 static int nvIsReal(N_Vector v)
 {
-  if (!v) { return 0; }
-  const SUNPrecisionDescriptor* desc =
-    SUNPrecision_GetDescriptor(v->sunctx, N_VGetPrecision(v));
-  return desc && desc->domain == SUN_PRECISION_DOMAIN_REAL;
+  return v && !sunVectorHasComplexData(v);
 }
 
 static int nvRealArray(int nvec, N_Vector* X)
@@ -184,7 +187,6 @@ static SUNErrCode nvDotComplex(N_Vector x, N_Vector y, suncomplextype* result,
   }
 
   NV_REQUIRE_REAL(nvIsReal(x) && nvIsReal(y));
-  if (local && !y->ops->nvdotprodlocal) { return SUN_ERR_NOT_IMPLEMENTED; }
   sunscalartype value;
   SUNErrCode err = local ? N_VDotProdLocal(x, y, &value)
                          : N_VDotProd(x, y, &value);

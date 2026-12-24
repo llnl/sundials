@@ -220,11 +220,13 @@ static sunrealtype sunMatProjectCoefficient(SUNComplexCoefficient c,
 #if defined(SUNDIALS_ENABLE_ERROR_CHECKS)
   if (SUN_CIMAG(c) != SUN_RCONST(0.0))
   {
+    /* Same scope, label and text as the N_Vector projection warning. */
     SUNLogger logger;
     if (SUNContext_GetLogger(sunctx, &logger) == SUN_SUCCESS && logger)
     {
-      SUNLogger_QueueMsg(logger, SUN_LOGLEVEL_WARNING, __FILE__, function,
-                         "Discarding imaginary part of matrix coefficient");
+      (void)SUNLogger_QueueMsg(logger, SUN_LOGLEVEL_WARNING, function,
+                               "complex-coefficient-projection",
+                               "Ignoring nonzero imaginary coefficient parts");
     }
   }
 #else

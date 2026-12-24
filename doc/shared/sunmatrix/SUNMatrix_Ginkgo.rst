@@ -174,3 +174,19 @@ In this section we list the public API of the ``sundials::ginkgo::Matrix`` class
       .. versionadded:: 7.6.0
       
          Replaces the ``Convert`` method which was deprecated.
+
+The following free function retrieves the Ginkgo matrix from a
+:c:type:`SUNMatrix` created by a ``sundials::ginkgo::Matrix`` or
+``sundials::ginkgo::BatchMatrix``.
+
+.. cpp:function:: template<typename GkoMatType> \
+                  std::shared_ptr<GkoMatType> sundials::ginkgo::GetMatrix(SUNMatrix A)
+
+   Get the underlying Ginkgo matrix object. *GkoMatType* must be the type
+   wrapped by *A*; it is not checked beyond the matrix ID. For a batched
+   matrix type, *A* must have ID ``SUNMATRIX_GINKGOBATCH``; otherwise it must
+   have ID ``SUNMATRIX_GINKGO``.
+
+   :param A: A :c:type:`SUNMatrix` that wraps a Ginkgo matrix
+   :returns: The Ginkgo matrix, or ``nullptr`` if *A* is ``NULL``, invalid, or
+             has the wrong matrix ID.

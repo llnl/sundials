@@ -45,7 +45,7 @@ dane_clang_tpls:
         INDEX_SPEC: [~int64]
         PRECISION_SPEC: [double]
   variables:
-    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=17 ${INDEX_SPEC} precision=${PRECISION_SPEC} +f2003+mpi+openmp+hypre+superlu-dist+lapack+klu+petsc+ginkgo+kokkos+kokkos-kernels~trilinos  ^ginkgo@1.9.0^openblas"
+    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=20 ${INDEX_SPEC} precision=${PRECISION_SPEC} +f2003+mpi+openmp+hypre+superlu-dist+lapack+klu+petsc+ginkgo+kokkos+kokkos-kernels~trilinos  ^ginkgo@1.9.0^openblas"
   extends: .sundials_job_on_dane
 
 dane_gcc_tpls:
@@ -55,7 +55,7 @@ dane_gcc_tpls:
         INDEX_SPEC: [~int64]
         PRECISION_SPEC: [double]
   variables:
-    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=17 ${INDEX_SPEC} precision=${PRECISION_SPEC} +f2003+mpi+openmp+hypre+superlu-dist+lapack+klu+petsc+ginkgo+kokkos+kokkos-kernels~trilinos  ^ginkgo@1.9.0 ^netlib-lapack"
+    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=20 ${INDEX_SPEC} precision=${PRECISION_SPEC} +f2003+mpi+openmp+hypre+superlu-dist+lapack+klu+petsc+ginkgo+kokkos+kokkos-kernels~trilinos  ^ginkgo@1.9.0 ^netlib-lapack"
   extends: .sundials_job_on_dane
 
 dane_intel_tpls:
@@ -65,5 +65,5 @@ dane_intel_tpls:
         INDEX_SPEC: [~int64]
         PRECISION_SPEC: [double]
   variables:
-    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=17 ${INDEX_SPEC} precision=${PRECISION_SPEC} ~f2003+mpi+openmp+hypre+superlu-dist+lapack~klu+petsc+ginkgo+kokkos+kokkos-kernels~trilinos  ^ginkgo@1.9.0 ^intel-oneapi-mkl"
+    SPEC: "%${COMPILER_SPEC} cstd=99 cxxstd=20 ${INDEX_SPEC} precision=${PRECISION_SPEC} ~f2003+mpi+openmp+hypre+superlu-dist+lapack~klu+petsc+ginkgo+kokkos+kokkos-kernels~trilinos  ^ginkgo@1.9.0 ^intel-oneapi-mkl"
   extends: .sundials_job_on_dane

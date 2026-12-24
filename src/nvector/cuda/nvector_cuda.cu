@@ -698,7 +698,8 @@ SUNErrCode N_VReplaceArrayPointer_Cuda(sunrealtype* h_data, sunrealtype* d_data,
   }
 
   /* Release managed ownership first so a failed release preserves both aliases.
-   * Borrowed wrappers are generic Wrap/Alias allocations, not helper storage. */
+   * Borrowed descriptors also go through the helper: its dealloc releases only
+   * the descriptor when own is false. */
   SUNMemory* old_data[2] = {&vc->host_data, &vc->device_data};
   bool changed[2] = {change_host, change_device};
   if (managed && vc->device_data && vc->device_data->own)
@@ -711,19 +712,15 @@ SUNErrCode N_VReplaceArrayPointer_Cuda(sunrealtype* h_data, sunrealtype* d_data,
   for (int i = 0; i < 2 && err == SUN_SUCCESS; i++)
   {
     if (!changed[i] || !*old_data[i]) { continue; }
-    if ((*old_data[i])->own)
-    {
-      err = SUNMemoryHelper_Dealloc(vc->mem_helper, *old_data[i], queue);
-    }
-    else { free(*old_data[i]); }
+    err = SUNMemoryHelper_Dealloc(vc->mem_helper, *old_data[i], queue);
     if (err == SUN_SUCCESS) { *old_data[i] = NULL; }
   }
   if (err != SUN_SUCCESS)
   {
     /* Keep any slot already released above NULL. A retry must not free it
        again, and neither replacement belongs to the vector yet. */
-    free(new_host);
-    free(new_device);
+    (void)SUNMemoryHelper_Dealloc(vc->mem_helper, new_host, queue);
+    (void)SUNMemoryHelper_Dealloc(vc->mem_helper, new_device, queue);
     SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
     return err;
   }

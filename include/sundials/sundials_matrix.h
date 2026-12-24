@@ -192,11 +192,12 @@ SUNPrecision SUNMatGetPrecision(SUNMatrix A);
 SUNDIALS_EXPORT
 SUNMatrix SUNMatCloneWithPrecision(SUNMatrix A, SUNPrecision precision);
 
-/* Converts source entries into destination using the destination's operation.
-   Without it, equal precisions and a shared, non-NULL copy operation allow
-   SUNMatCopy; otherwise returns SUN_ERR_ARG_INCOMPATIBLE. NULL matrices or
-   ops tables return SUN_ERR_ARG_CORRUPT. Self-conversion returns SUN_SUCCESS
-   without dispatch. The backend checks dimensions and storage constraints. */
+/* Converts source entries into destination using the destination's convert
+   operation. Without it, returns SUN_ERR_ARG_INCOMPATIBLE (there is no
+   SUNMatCopy fallback), as does an unregistered precision. NULL matrices,
+   contexts, or ops tables return SUN_ERR_ARG_CORRUPT. Self-conversion returns
+   SUN_SUCCESS without dispatch. The backend checks dimensions and storage
+   constraints. */
 SUNDIALS_EXPORT
 SUNErrCode SUNMatConvert(SUNMatrix source, SUNMatrix destination);
 

@@ -25,6 +25,7 @@
 
 #include "cvodes/cvodes.h"
 #include "cvodes_impl.h"
+#include "sundials_precision_impl.h"
 
 #define ZERO SUN_RCONST(0.0) /* real 0.0 */
 #define ONE  SUN_RCONST(1.0) /* real 1.0 */
@@ -243,20 +244,28 @@ int CVodeResizeHistory(void* cvode_mem, sunrealtype* t_hist, N_Vector* y_hist,
 
   for (int i = 0; i < n_y; i++)
   {
-    if (N_VGetPrecision(y_hist[i]) != SUN_PRECISION_WORKING)
+    SUNErrCode err = sunCheckWorkingVector(y_hist[i]);
+    if (err != SUN_SUCCESS)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "y_hist[%d] must use working precision.", i);
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "y_hist[%d] = NULL illegal."
+                       : "y_hist[%d] must use working precision.",
+                     i);
       return CV_ILL_INPUT;
     }
   }
 
   for (int i = 0; i < n_f; i++)
   {
-    if (N_VGetPrecision(f_hist[i]) != SUN_PRECISION_WORKING)
+    SUNErrCode err = sunCheckWorkingVector(f_hist[i]);
+    if (err != SUN_SUCCESS)
     {
       cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
-                     "f_hist[%d] must use working precision.", i);
+                     err == SUN_ERR_ARG_CORRUPT
+                       ? "f_hist[%d] = NULL illegal."
+                       : "f_hist[%d] must use working precision.",
+                     i);
       return CV_ILL_INPUT;
     }
   }

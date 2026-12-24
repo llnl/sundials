@@ -265,7 +265,7 @@ N_Vector N_VNewEmpty_Pthreads(sunindextype length, int num_threads,
   v->ops->nvabs          = nvAbs_Pthreads;
   v->ops->nvinv          = nvInv_Pthreads;
   v->ops->nvaddconst     = nvAddConst_Pthreads;
-  v->ops->nvdotprodreal      = nvDotProdReal_Pthreads;
+  v->ops->nvdotprodreal  = nvDotProdReal_Pthreads;
   v->ops->nvmaxnorm      = nvMaxNorm_Pthreads;
   v->ops->nvwrmsnormmask = nvWrmsNormMask_Pthreads;
   v->ops->nvwrmsnorm     = nvWrmsNorm_Pthreads;
@@ -280,7 +280,7 @@ N_Vector N_VNewEmpty_Pthreads(sunindextype length, int num_threads,
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction operations */
-  v->ops->nvdotprodlocalreal     = nvDotProdReal_Pthreads;
+  v->ops->nvdotprodlocalreal = nvDotProdReal_Pthreads;
   v->ops->nvmaxnormlocal     = nvMaxNorm_Pthreads;
   v->ops->nvminlocal         = nvMin_Pthreads;
   v->ops->nvl1normlocal      = nvL1Norm_Pthreads;
@@ -388,7 +388,27 @@ sunindextype nvGetLength_Pthreads(N_Vector v) { return NV_LENGTH_PT(v); }
  * Function to return the number of POSIX threads used by the vector
  */
 
-int N_VGetNumThreads_Pthreads(N_Vector v) { return NV_NUM_THREADS_PT(v); }
+int N_VGetNumThreads_Pthreads(N_Vector v)
+{
+  SUNErrCode err = SUN_SUCCESS;
+  if (!v || !v->ops || !v->ops->nvgetvectorid || !v->content)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VGetVectorID(v) != SUNDIALS_NVEC_PTHREADS)
+  {
+    err = SUN_ERR_ARG_WRONGTYPE;
+  }
+  if (err != SUN_SUCCESS)
+  {
+    if (v && v->sunctx)
+    {
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, v->sunctx);
+    }
+    return -1;
+  }
+  return NV_NUM_THREADS_PT(v);
+}
 
 /* ----------------------------------------------------------------------------
  * Function to print a vector to stdout

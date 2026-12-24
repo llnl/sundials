@@ -204,10 +204,78 @@ static int solve(const char* im, const char* ex, int steps,
   return retval;
 }
 
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+/* A vector with only the real dot slots supports N_VDotProd through the exact
+   real fallback, so the dot-product norm factors must be accepted. */
+static int test_real_slot_norm_factor(void)
+{
+  SUNContext sunctx      = NULL;
+  N_Vector y             = NULL;
+  void* arkode_mem       = NULL;
+  SUNMatrix jacobian_mat = NULL;
+  SUNMatrix mass_mat     = NULL;
+  SUNLinearSolver ls     = NULL;
+  SUNLinearSolver mls    = NULL;
+  int fails              = 0;
+
+  if (SUNContext_Create(SUN_COMM_NULL, &sunctx)) { return 1; }
+
+  y = N_VNew_Serial(2, sunctx);
+  if (check_retval(y, "N_VNew_Serial", 0)) { fails = 1; }
+  else
+  {
+    N_VConst(SUN_RCONST(1.0), y);
+    y->ops->nvdotprod      = NULL;
+    y->ops->nvdotprodlocal = NULL;
+    fails += !N_VSupportsDotProd(y);
+
+    /* ARKODE clones its work vectors, and their operations, from y */
+    arkode_mem = ARKStepCreate(f_explicit, f_implicit, SUN_RCONST(0.0), y,
+                               sunctx);
+    if (check_retval(arkode_mem, "ARKStepCreate", 0)) { fails = 1; }
+  }
+
+  if (!fails)
+  {
+    jacobian_mat = SUNDenseMatrix(2, 2, sunctx);
+    mass_mat     = SUNDenseMatrix(2, 2, sunctx);
+    if (jacobian_mat) { ls = SUNLinSol_Dense(y, jacobian_mat, sunctx); }
+    if (mass_mat) { mls = SUNLinSol_Dense(y, mass_mat, sunctx); }
+    if (!ls || !mls) { fails = 1; }
+  }
+
+  if (!fails)
+  {
+    fails += ARKodeSetLinearSolver(arkode_mem, ls, jacobian_mat) != ARKLS_SUCCESS;
+    fails += ARKodeSetMassLinearSolver(arkode_mem, mls, mass_mat, SUNFALSE) !=
+             ARKLS_SUCCESS;
+    fails += ARKodeSetLSNormFactor(arkode_mem, SUN_RCONST(-1.0)) != ARKLS_SUCCESS;
+    fails += ARKodeSetMassLSNormFactor(arkode_mem, SUN_RCONST(-1.0)) !=
+             ARKLS_SUCCESS;
+  }
+
+  printf("Real-slot-only vector norm factor test: %s\n\n",
+         fails ? "Fail" : "Pass");
+
+  if (arkode_mem) { ARKodeFree(&arkode_mem); }
+  if (ls) { SUNLinSolFree(ls); }
+  if (mls) { SUNLinSolFree(mls); }
+  if (jacobian_mat) { SUNMatDestroy(jacobian_mat); }
+  if (mass_mat) { SUNMatDestroy(mass_mat); }
+  if (y) { N_VDestroy(y); }
+  SUNContext_Free(&sunctx);
+  return fails ? 1 : 0;
+}
+#endif
+
 /* Main program */
 int main(int argc, char* argv[])
 {
   int retval = 0;
+
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  retval += test_real_slot_norm_factor();
+#endif
 
   printf("Mass Matrix Solve Count Test\n\n");
   printf("Result | Implicit Method              | Explicit Method              "

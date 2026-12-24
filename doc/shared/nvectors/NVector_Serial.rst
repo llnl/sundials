@@ -117,6 +117,11 @@ user-callable routines:
    array that will be released. The caller must keep the borrowed array valid
    while the vector uses it and is responsible for releasing it.
 
+   A ``NULL`` *v_data* for a nonempty vector returns ``SUN_ERR_ARG_CORRUPT``
+   and leaves the vector unchanged. This differs from
+   :c:func:`N_VReplaceArrayPointer_Cuda`, where ``NULL`` detaches (and, if
+   owned, releases) the host or device array.
+
    Returns ``SUN_SUCCESS`` on success or a :c:type:`SUNErrCode` on failure.
 
 
@@ -139,6 +144,12 @@ using :c:func:`N_VClone`. This guarantees that the new vectors will have the sam
 operations enabled/disabled as cloned vectors inherit the same enable/disable
 options as the vector they are cloned, from while vectors created with
 :c:func:`N_VNew_Serial` will have the default settings for the NVECTOR_SERIAL module.
+
+In builds with more than one Serial format, disabling a fused or vector array
+operation leaves a guarded operation in its slot rather than ``NULL``, because
+the generic fallbacks cannot check mixed-format operands before writing. When
+every operand uses working precision, the guarded operation runs the same
+kernel as the enabled operation.
 
 .. c:function:: SUNErrCode N_VEnableFusedOps_Serial(N_Vector v, sunbooleantype tf)
 

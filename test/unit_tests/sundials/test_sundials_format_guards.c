@@ -40,8 +40,6 @@
 #include <sunnonlinsol/sunnonlinsol_auto.h>
 #include <sunnonlinsol/sunnonlinsol_fixedpoint.h>
 #include <sunnonlinsol/sunnonlinsol_newton.h>
-
-#include "sundials_iterative_impl.h"
 #endif
 
 #define CHECK_MSG(condition, message)                              \
@@ -217,32 +215,46 @@ static void test_dense(SUNContext ctx, N_Vector working, N_Vector tagged_vector)
   SUNMatDestroy(A);
 }
 
-static void test_qr(N_Vector working, N_Vector tagged)
+/* GS/QR have no per-iteration checks (they trust their callers), so the
+   solvers check their operands at solve start and when vectors are set. */
+static void test_solve_checks(SUNContext ctx, N_Vector working, N_Vector tagged)
 {
-  N_Vector v[] = {working, tagged};
-  N_Vector vtemp[2];
-  sunscalartype hcol[]     = {13};
-  sunscalartype* h[]       = {hcol};
-  sunscalartype scratch[4] = {0};
-  sunrealtype norm         = 17;
-  CHECK(SUNModifiedGS(v, h, 1, 1, &norm) == SUN_ERR_ARG_INCOMPATIBLE);
-  CHECK(SUNClassicalGS(v, h, 1, 1, &norm, scratch, vtemp) ==
-        SUN_ERR_ARG_INCOMPATIBLE);
-  CHECK(norm == 17 && hcol[0] == 13);
-
-  const SUNQRAddFn add[] = {SUNQRAdd_MGS,  SUNQRAdd_ICWY,  SUNQRAdd_ICWY_SB,
-                            SUNQRAdd_CGS2, SUNQRAdd_DCGS2, SUNQRAdd_DCGS2_SB};
-  /* QRAdd must check its operands before writing to its work vectors. */
-  working->ops->nvscale       = reject_scale;
-  struct SUNQRData_ workspace = {working, working, scratch};
-  for (size_t i = 0; i < sizeof(add) / sizeof(add[0]); ++i)
+  /* Constructors and frees fail on a pending error, so clear the one left by
+     an earlier rejection, create every solver before the first rejection
+     here, and read the error before each free. */
+  (void)SUNContext_GetLastError(ctx);
+  SUNLinearSolver ls[] = {SUNLinSol_PCG(working, SUN_PREC_NONE, 2, ctx),
+                          SUNLinSol_SPBCGS(working, SUN_PREC_NONE, 2, ctx),
+                          SUNLinSol_SPFGMR(working, SUN_PREC_NONE, 2, ctx),
+                          SUNLinSol_SPGMR(working, SUN_PREC_NONE, 2, ctx),
+                          SUNLinSol_SPTFQMR(working, SUN_PREC_NONE, 2, ctx)};
+  SUNNonlinearSolver nls[] =
+    {SUNNonlinSol_Newton(working, ctx), SUNNonlinSol_FixedPoint(working, 1, ctx),
+     SUNNonlinSol_Auto(working, 1, SUNNONLINSOL_AUTO_NEWTON, ctx)};
+  for (size_t i = 0; i < sizeof(ls) / sizeof(ls[0]); ++i)
   {
-    sunscalartype R[] = {1, 2, 3, 4};
-    v[1]              = working;
-    CHECK(add[i](v, R, tagged, 1, 2, &workspace) == SUN_ERR_ARG_INCOMPATIBLE);
-    v[1] = tagged;
-    CHECK(add[i](v, R, working, 1, 2, &workspace) == SUN_ERR_ARG_INCOMPATIBLE);
-    CHECK(R[0] == 1 && R[1] == 2 && R[2] == 3 && R[3] == 4);
+    CHECK(ls[i]);
+    CHECK(SUNLinSolSolve(ls[i], NULL, working, tagged, 1) ==
+          SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNLinSolSolve(ls[i], NULL, tagged, working, 1) ==
+          SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNLinSolSetScalingVectors(ls[i], tagged, NULL) ==
+          SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNLinSolFree(ls[i]) == SUN_SUCCESS);
+  }
+
+  for (size_t i = 0; i < sizeof(nls) / sizeof(nls[0]); ++i)
+  {
+    CHECK(nls[i]);
+    CHECK(SUNNonlinSolSolve(nls[i], tagged, working, working, 1, SUNFALSE,
+                            NULL) == SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNNonlinSolSolve(nls[i], working, tagged, working, 1, SUNFALSE,
+                            NULL) == SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNNonlinSolSolve(nls[i], working, working, tagged, 1, SUNFALSE,
+                            NULL) == SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+    CHECK(SUNNonlinSolFree(nls[i]) == SUN_SUCCESS);
   }
 }
 #endif
@@ -308,7 +320,7 @@ int main(void)
   test_solvers(ctx, tagged);
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
   test_dense(ctx, working, tagged);
-  test_qr(working, tagged);
+  test_solve_checks(ctx, working, tagged);
 #endif
 #else
   test_package(ctx, working, tagged);

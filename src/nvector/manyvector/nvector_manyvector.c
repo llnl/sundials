@@ -143,14 +143,29 @@ static sunrealtype MVAPPEND(nvMin)(N_Vector x);
 #define MANYVECTOR_INDEX_MAX \
   (sizeof(sunindextype) == sizeof(int32_t) ? INT32_MAX : INT64_MAX)
 
+/* Local walk: may any of the given children hold complex values? The
+   constructors cache the answer (an MPIManyVector agrees it across ranks), so
+   the nvhascomplexdata query is O(1) and never enters a collective. */
+static sunbooleantype ManyVectorAnyChildComplex(sunindextype count,
+                                                N_Vector* children)
+{
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  for (sunindextype i = 0; i < count; i++)
+  {
+    if (sunVectorHasComplexData(children[i])) { return SUNTRUE; }
+  }
+  return SUNFALSE;
+#else
+  (void)count;
+  (void)children;
+  return SUNTRUE;
+#endif
+}
+
 #if defined(SUNDIALS_SCALAR_TYPE_REAL)
 static sunbooleantype MVAPPEND(nvHasComplexData)(N_Vector v)
 {
-  for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(v); i++)
-  {
-    if (!sunVectorSupportsScalar(MANYVECTOR_SUBVEC(v, i))) { return SUNTRUE; }
-  }
-  return SUNFALSE;
+  return MANYVECTOR_CONTENT(v)->has_complex_data;
 }
 #endif
 
@@ -223,6 +238,7 @@ N_Vector N_VMake_MPIManyVector(MPI_Comm comm, sunindextype num_subvectors,
   N_VectorContent_MPIManyVector content = NULL;
   sunindextype local_length             = 0;
   SUNErrCode err                        = SUN_SUCCESS;
+  int any_complex                       = 0;
 
   if (!vec_array) { err = SUN_ERR_ARG_CORRUPT; }
   else if (num_subvectors < 0 ||
@@ -252,18 +268,26 @@ N_Vector N_VMake_MPIManyVector(MPI_Comm comm, sunindextype num_subvectors,
       }
     }
   }
-  err = ManyVectorAgreeError(comm, err);
+  /* Agree, in the same reduction, on whether any child on any rank may hold
+     complex values. Later queries then need no collective, and a
+     rank-asymmetric composite gives the same answer on every rank. */
+  if (err == SUN_SUCCESS)
+  {
+    any_complex = ManyVectorAnyChildComplex(num_subvectors, vec_array);
+  }
+  err = ManyVectorAgreeDotError(comm, err, &any_complex);
   if (err != SUN_SUCCESS) { goto fail; }
 
   v = N_VNewEmpty(sunctx);
   if (v) { content = malloc(sizeof *content); }
   if (content)
   {
-    content->comm           = MPI_COMM_NULL;
-    content->num_subvectors = num_subvectors;
-    content->own_data       = SUNFALSE;
-    content->subvec_array   = NULL;
-    v->content              = content;
+    content->comm             = MPI_COMM_NULL;
+    content->num_subvectors   = num_subvectors;
+    content->own_data         = SUNFALSE;
+    content->has_complex_data = any_complex != 0;
+    content->subvec_array     = NULL;
+    v->content                = content;
     if (num_subvectors > 0)
     {
       content->subvec_array = malloc((size_t)num_subvectors * sizeof(N_Vector));
@@ -554,6 +578,8 @@ N_Vector N_VNew_ManyVector(sunindextype num_subvectors, N_Vector* vec_array,
   {
     content->subvec_array[i] = vec_array[i];
   }
+  content->has_complex_data = ManyVectorAnyChildComplex(num_subvectors,
+                                                        vec_array);
 
   /* Determine overall ManyVector length: sum contributions from all subvectors */
   local_length = 0;
@@ -758,10 +784,10 @@ static SUNPrecision MVAPPEND(nvGetPrecision)(N_Vector v)
   SUNPrecision common = SUN_PRECISION_COMPOSITE;
   for (sunindextype i = 0; i < MANYVECTOR_NUM_SUBVECS(v); i++)
   {
-    N_Vector child         = MANYVECTOR_SUBVEC(v, i);
+    N_Vector child = MANYVECTOR_SUBVEC(v, i);
+    if (!child || !child->sunctx) { return SUN_PRECISION_NONE; }
     SUNPrecision precision = N_VGetPrecision(child);
-    if (!child || !child->sunctx ||
-        !SUNPrecision_GetDescriptor(child->sunctx, precision))
+    if (!SUNPrecision_GetDescriptor(child->sunctx, precision))
     {
       return SUN_PRECISION_NONE;
     }
@@ -968,8 +994,8 @@ void MVAPPEND(nvAddConst)(N_Vector x, sunscalartype b, N_Vector z)
    y are ManyVectors, if they have the same number of subvectors, or if these
    subvectors are compatible.
 
-   If any subvector does not implement the N_VDotProdLocalReal routine (NULL
-   function pointer), then this routine will call N_VDotProdReal, but only
+   If any subvector implements neither nvdotprodlocalreal nor nvdotprodlocal
+   (NULL function pointers), then this routine will call N_VDotProdReal, but only
    accumulate the sum if this is the root task for that subvector's
    communicator (note: serial vectors are always root task). */
 sunrealtype MVAPPEND(nvDotProdLocalReal)(N_Vector x, N_Vector y)
@@ -989,8 +1015,10 @@ sunrealtype MVAPPEND(nvDotProdLocalReal)(N_Vector x, N_Vector y)
   {
 #ifdef MANYVECTOR_BUILD_WITH_MPI
 
-    /* check for nvdotprodlocalreal in subvector */
-    if (MANYVECTOR_SUBVEC(y, i)->ops->nvdotprodlocalreal)
+    /* check for a local dot in subvector (N_VDotProdLocalReal falls back to
+       the real part of nvdotprodlocal) */
+    if (MANYVECTOR_SUBVEC(y, i)->ops->nvdotprodlocalreal ||
+        MANYVECTOR_SUBVEC(y, i)->ops->nvdotprodlocal)
     {
       retval = N_VDotProdLocalReal(MANYVECTOR_SUBVEC(x, i),
                                   MANYVECTOR_SUBVEC(y, i), &contrib);
@@ -1714,10 +1742,12 @@ SUNErrCode MVAPPEND(nvLinearCombination)(int nvec, sunscalartype* c,
   if (err != SUN_SUCCESS) { return err; }
   /* Check every input before writing the first child. A later child may
      have complex data even when the first one is real. */
-  for (int j = 0; j < nvec; j++)
+  err = MVCheckWritableLeavesArray(nvec, z, NULL, X);
+  if (err != SUN_SUCCESS)
   {
-    err = MVCheckPair(z, X[j], ManyVectorCheckWritable);
-    if (err != SUN_SUCCESS) { return err; }
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err,
+                        z ? z->sunctx : NULL);
+    return err;
   }
 
   N_Vector* Xsub = malloc((size_t)nvec * sizeof(*Xsub));
@@ -1748,6 +1778,19 @@ SUNErrCode MVAPPEND(nvScaleAddMulti)(int nvec, sunscalartype* a, N_Vector x,
   sunindextype i, j;
   N_Vector *Ysub, *Zsub;
   SUNErrCode err = SUN_SUCCESS;
+
+  /* Check every output before writing the first child (as in
+     nvLinearCombination), so an error cannot leave outputs half-written. */
+  for (j = 0; j < nvec && err == SUN_SUCCESS; j++)
+  {
+    err = MVCheckWritableLeaves(Z[j], x);
+    if (err == SUN_SUCCESS) { err = MVCheckWritableLeaves(Z[j], Y[j]); }
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
 
   /* create arrays of nvec N_Vector pointers for reuse within loop */
   Ysub = (N_Vector*)malloc(nvec * sizeof(N_Vector));
@@ -1812,6 +1855,18 @@ SUNErrCode MVAPPEND(nvLinearSumVectorArray)(int nvec, sunscalartype a,
 
   SUNAssert(nvec > 0, SUN_ERR_ARG_OUTOFRANGE);
 
+  /* Check every output before writing the first child. */
+  err = MVCheckWritableLeavesArray(nvec, NULL, Z, X);
+  if (err == SUN_SUCCESS)
+  {
+    err = MVCheckWritableLeavesArray(nvec, NULL, Z, Y);
+  }
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
+
   /* create arrays of nvec N_Vector pointers for reuse within loop */
   Xsub = (N_Vector*)malloc(nvec * sizeof(N_Vector));
   Ysub = (N_Vector*)malloc(nvec * sizeof(N_Vector));
@@ -1865,6 +1920,14 @@ SUNErrCode MVAPPEND(nvScaleVectorArray)(int nvec, sunscalartype* c, N_Vector* X,
   SUNErrCode err = SUN_SUCCESS;
 
   SUNAssert(nvec > 0, SUN_ERR_ARG_OUTOFRANGE);
+
+  /* Check every output before writing the first child. */
+  err = MVCheckWritableLeavesArray(nvec, NULL, Z, X);
+  if (err != SUN_SUCCESS)
+  {
+    SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, SUNCTX_);
+    return err;
+  }
 
   /* create arrays of nvec N_Vector pointers for reuse within loop */
   Xsub = (N_Vector*)malloc(nvec * sizeof(N_Vector));
@@ -2287,8 +2350,11 @@ static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty,
       content->num_subvectors = count;
       content->global_length  = MANYVECTOR_GLOBLENGTH(w);
       content->own_data       = SUNTRUE;
-      content->subvec_array   = NULL;
-      v->content              = content;
+      /* A plain clone has the template's child formats, so it keeps the
+         template's (agreed) answer. */
+      content->has_complex_data = MANYVECTOR_CONTENT(w)->has_complex_data;
+      content->subvec_array     = NULL;
+      v->content                = content;
       if (count > 0)
       {
         content->subvec_array = calloc((size_t)count, sizeof(N_Vector));
@@ -2355,8 +2421,18 @@ static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty,
 #endif
   }
 
+  /* A clone with new formats recomputes the answer from its own children.
+     Per-subvector precisions (and local subvector counts) may differ by rank,
+     so an MPIManyVector agrees the answer in the reduction that agrees the
+     error code. */
+  int any_complex = 0;
+  if (err == SUN_SUCCESS && precisions)
+  {
+    any_complex = ManyVectorAnyChildComplex(count, content->subvec_array);
+  }
+
 #ifdef MANYVECTOR_BUILD_WITH_MPI
-  err = ManyVectorAgreeError(comm, err);
+  err = ManyVectorAgreeDotError(comm, err, precisions ? &any_complex : NULL);
   if (err != SUN_SUCCESS) { goto fail; }
   if (comm != MPI_COMM_NULL)
   {
@@ -2366,6 +2442,7 @@ static N_Vector ManyVectorClone(N_Vector w, sunbooleantype cloneempty,
     if (err != SUN_SUCCESS) { goto fail; }
   }
 #endif
+  if (precisions) { content->has_complex_data = any_complex != 0; }
   return v;
 
 fail:

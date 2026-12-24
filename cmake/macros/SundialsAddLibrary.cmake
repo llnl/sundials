@@ -172,6 +172,9 @@ macro(sundials_add_library target)
         set(_requires_cxx_runtime TRUE)
       endif()
     endforeach()
+    # This target's own C++ sources need C++20 (embedded objects set it on
+    # their own object libraries).
+    set(_has_cxx_sources ${_requires_cxx_runtime})
     foreach(_object_library IN LISTS sundials_add_library_OBJECT_LIBRARIES)
       if(TARGET "${_object_library}${_lib_suffix}")
         set(_object_target "${_object_library}${_lib_suffix}")
@@ -290,6 +293,14 @@ macro(sundials_add_library target)
                               ${sundials_add_library_COMPILE_FEATURES})
     endif()
 
+    # C++ sources need at least C++20 even when a parent project sets an older
+    # CMAKE_CXX_STANDARD; a newer standard still wins. PUBLIC because object
+    # libraries are not exported, and in-tree targets that link them directly
+    # use the same internal headers.
+    if(_has_cxx_sources)
+      target_compile_features(${obj_target} PUBLIC cxx_std_20)
+    endif()
+
     # object files going into shared libs need PIC code
     set_target_properties(${obj_target} PROPERTIES POSITION_INDEPENDENT_CODE
                                                    TRUE)
@@ -360,18 +371,24 @@ macro(sundials_add_library target)
       # in the consumer, but not in a C-only or Fortran-only project, so provide
       # the runtime directly.
       if(${_libtype} MATCHES "STATIC" AND _requires_cxx_runtime)
+        # Export the C++ runtime by name only. Absolute toolchain paths
+        # (implicit link directories or full library paths) must not end up in
+        # installed exports.
+        set(_cxx_runtime_libs)
+        foreach(_lib IN LISTS CMAKE_CXX_IMPLICIT_LINK_LIBRARIES)
+          if(NOT IS_ABSOLUTE "${_lib}")
+            list(APPEND _cxx_runtime_libs "${_lib}")
+          endif()
+        endforeach()
         target_link_libraries(
           ${_actual_target_name}
-          INTERFACE
-            "$<$<LINK_LANGUAGE:C,Fortran>:${CMAKE_CXX_IMPLICIT_LINK_LIBRARIES}>"
-        )
-        if(CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
-          target_link_directories(
-            ${_actual_target_name}
-            INTERFACE
-            "$<$<LINK_LANGUAGE:C,Fortran>:${CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES}>"
-          )
-        endif()
+          INTERFACE "$<$<LINK_LANGUAGE:C,Fortran>:${_cxx_runtime_libs}>")
+        # Only affects in-tree consumers: LINKER_LANGUAGE is not exported.
+        # It matches what CMake already infers from the C++ sources (exported
+        # as IMPORTED_LINK_INTERFACE_LANGUAGES), which is what lets installed
+        # consumers that enable CXX pick the C++ linker.
+        set_target_properties(${_actual_target_name} PROPERTIES LINKER_LANGUAGE
+                                                                CXX)
       endif()
 
       # add common includes
@@ -427,6 +444,15 @@ macro(sundials_add_library target)
       if(sundials_add_library_COMPILE_FEATURES)
         target_compile_features(${_actual_target_name}
                                 ${sundials_add_library_COMPILE_FEATURES})
+      endif()
+
+      # PRIVATE so that consumers using only the C API keep their own C++
+      # standard. Targets whose installed headers need a particular standard
+      # request it PUBLIC through COMPILE_FEATURES. This is a guard: the C++
+      # sources are compiled in the object library, whose PUBLIC cxx_std_20 is
+      # the setting that takes effect.
+      if(_has_cxx_sources)
+        target_compile_features(${_actual_target_name} PRIVATE cxx_std_20)
       endif()
 
       # exported targets are in the SUNDIALS:: namespace, so we remove the

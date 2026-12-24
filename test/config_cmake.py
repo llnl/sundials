@@ -108,7 +108,7 @@ def main():
         "--cxx-std",
         "CMAKE_CXX_STANDARD",
         "CMAKE_CXX_STANDARD",
-        "14",
+        "20",
         "STRING",
         "C++ standard",
     )

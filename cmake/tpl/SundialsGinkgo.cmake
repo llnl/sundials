@@ -27,8 +27,8 @@ include_guard(GLOBAL)
 # Section 2: Check to make sure options are compatible
 # -----------------------------------------------------------------------------
 
-if(CMAKE_CXX_STANDARD LESS "17")
-  message(FATAL_ERROR "CMAKE_CXX_STANDARD must be >= 17 when using Ginkgo")
+if(_SUNDIALS_CXX_STANDARD LESS "20")
+  message(FATAL_ERROR "CMAKE_CXX_STANDARD must be >= 20 when using Ginkgo")
 endif()
 
 # -----------------------------------------------------------------------------

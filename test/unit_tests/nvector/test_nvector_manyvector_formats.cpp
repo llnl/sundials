@@ -548,6 +548,75 @@ bool test_complex_slots(SUNContext ctx, int rank, SUNPrecision precision)
   return true;
 }
 
+// A distributed leaf such as a PETSc, hypre or Trilinos vector has a
+// communicator but no nvgetlocallength. The real-coefficient fused ops must
+// still accept it (their output preflight checks only leaf writability).
+bool test_leaf_without_local_length(SUNContext ctx)
+{
+  std::vector<Vector> leaves, vectors;
+  const auto make = [&](sunscalartype value) -> N_Vector
+  {
+    Vector a(N_VNew_Serial(2, ctx), N_VDestroy);
+    Vector b(N_VNew_Serial(3, ctx), N_VDestroy);
+    if (!a || !b) { return nullptr; }
+    N_VConst(value, a.get());
+    N_VConst(value, b.get());
+    N_Vector children[] = {a.get(), b.get()};
+    Vector v            = make_many(children, ctx);
+    if (!v || enable_fused(v.get(), SUNTRUE) != SUN_SUCCESS) { return nullptr; }
+    b->ops->nvgetlocallength  = nullptr;
+    b->ops->nvgetcommunicator = [](N_Vector) -> SUNComm
+    {
+#if SUNDIALS_MPI_ENABLED
+      return MPI_COMM_WORLD;
+#else
+      return 1;
+#endif
+    };
+    leaves.push_back(std::move(a));
+    leaves.push_back(std::move(b));
+    vectors.push_back(std::move(v));
+    return vectors.back().get();
+  };
+  const auto has_value = [](N_Vector v, sunscalartype expected)
+  {
+    for (sunindextype i = 0; i < 2; ++i)
+    {
+      N_Vector sub = subvector(v, i);
+      if (!sub) { return false; }
+      sunscalartype* data = N_VGetArrayPointer(sub);
+      if (!data) { return false; }
+      for (sunindextype k = 0; k < (i == 0 ? 2 : 3); ++k)
+      {
+        if (data[k] != expected) { return false; }
+      }
+    }
+    return true;
+  };
+
+  N_Vector x = make(1), y = make(2), z = make(0), w = make(0);
+  CHECK(x && y && z && w);
+  N_Vector X[] = {x, y}, Y[] = {y, x}, Yy[] = {y, y}, Z[] = {z, w};
+
+  sunscalartype c[] = {2, 3};
+  CHECK(N_VLinearCombination(2, c, X, z) == SUN_SUCCESS);
+  CHECK(has_value(z, 8));
+
+  sunscalartype a[] = {1, 2};
+  CHECK(N_VScaleAddMulti(2, a, x, Yy, Z) == SUN_SUCCESS);
+  CHECK(has_value(z, 3) && has_value(w, 4));
+
+  CHECK(N_VLinearSumVectorArray(2, 2, X, 1, Y, Z) == SUN_SUCCESS);
+  CHECK(has_value(z, 4) && has_value(w, 5));
+
+  sunscalartype s[] = {3, 4};
+  CHECK(N_VScaleVectorArray(2, s, X, Z) == SUN_SUCCESS);
+  CHECK(has_value(z, 3) && has_value(w, 8));
+
+  CHECK(SUNContext_GetLastError(ctx) == SUN_SUCCESS);
+  return true;
+}
+
 #ifdef TEST_MPIMANYVECTOR
 bool test_missing_local_dot(SUNContext ctx)
 {
@@ -580,6 +649,14 @@ bool test_solver_domain(SUNContext ctx, int rank)
   N_Vector children[] = {real.get(), complex.get()};
   auto mixed = make_many(children, ctx);
   CHECK(mixed);
+  // The cached answer: a plain clone keeps it, a real-format clone drops it.
+  const auto has_complex = [](N_Vector v)
+  { return v->ops->nvhascomplexdata(v) == SUNTRUE; };
+  CHECK(has_complex(mixed.get()));
+  Vector copy(N_VClone(mixed.get()), N_VDestroy);
+  Vector reals(N_VCloneWithPrecision(mixed.get(), SUN_PRECISION_WORKING),
+               N_VDestroy);
+  CHECK(copy && reals && has_complex(copy.get()) && !has_complex(reals.get()));
   Solver rejected(SUNLinSol_SPGMR(mixed.get(), SUN_PREC_NONE, 2, ctx),
                   SUNLinSolFree);
   CHECK(!rejected);
@@ -589,6 +666,13 @@ bool test_solver_domain(SUNContext ctx, int rank)
   N_Vector local[] = {rank == 0 ? real.get() : complex.get()};
   auto asymmetric = make_many(local, ctx);
   CHECK(asymmetric);
+  // Agreed at construction: every rank sees the complex child, and plain
+  // clones keep the agreed answer instead of recomputing it locally.
+  CHECK(has_complex(asymmetric.get()));
+  Vector acopy(N_VClone(asymmetric.get()), N_VDestroy);
+  Vector aempty(N_VCloneEmpty(asymmetric.get()), N_VDestroy);
+  CHECK(acopy && aempty && has_complex(acopy.get()) &&
+        has_complex(aempty.get()));
   rejected.reset(SUNLinSol_SPGMR(asymmetric.get(), SUN_PREC_NONE, 2, ctx));
   CHECK(!rejected);
   CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
@@ -599,6 +683,12 @@ bool test_solver_domain(SUNContext ctx, int rank)
   Solver supported(SUNLinSol_SPGMR(uniform.get(), SUN_PREC_NONE, 2, ctx),
                    SUNLinSolFree);
   CHECK(supported);
+  // Per-subvector precisions may differ by rank; the clone agrees the answer.
+  const SUNPrecision layout[] = {rank == 0 ? SUN_PRECISION_COMPLEX_SINGLE
+                                           : SUN_PRECISION_WORKING};
+  Vector lopsided(N_VCloneWithPrecisions_MPIManyVector(uniform.get(), layout),
+                  N_VDestroy);
+  CHECK(lopsided && has_complex(lopsided.get()));
 #else
   (void)rank;
 #endif
@@ -626,11 +716,71 @@ bool test_incompatible_destination(SUNContext ctx)
   N_Vector vectors[]    = {source.get()};
   CHECK(N_VLinearCombination(1, scale, vectors, dest.get()) ==
         SUN_ERR_ARG_INCOMPATIBLE);
+  // The fused-op preflight reports its failure through the context.
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
   CHECK(N_VGetArrayPointer(first.get())[0] == -9);
   CHECK(N_VGetArrayPointer(second.get())[0] == -9);
   CHECK(N_VConvert(source.get(), dest.get()) == SUN_ERR_ARG_INCOMPATIBLE);
   CHECK(N_VGetArrayPointer(first.get())[0] == -9);
   CHECK(N_VGetArrayPointer(second.get())[0] == -9);
+  (void)SUNContext_GetLastError(ctx);
+
+  // Multi-output ops: only the last output cannot hold its result. The first
+  // output must stay unchanged, so the check must precede every write.
+  Vector real2(N_VNew_Serial(1, ctx), N_VDestroy);
+  Vector third(N_VNew_Serial(1, ctx), N_VDestroy);
+  Vector fourth(N_VNew_Serial(1, ctx), N_VDestroy);
+  CHECK(real2 && third && fourth);
+  N_VConst(5, real2.get());
+  N_Vector real_inputs[] = {real.get(), real2.get()};
+  N_Vector outputs2[]    = {third.get(), fourth.get()};
+  auto real_source       = make_many(real_inputs, ctx);
+  auto dest2             = make_many(outputs2, ctx);
+  CHECK(real_source && dest2);
+  for (N_Vector v : {source.get(), real_source.get(), dest.get(), dest2.get()})
+  {
+    CHECK(enable_fused(v, SUNTRUE) == SUN_SUCCESS);
+  }
+  const auto reset = [&]()
+  {
+    for (N_Vector v : {first.get(), second.get(), third.get(), fourth.get()})
+    {
+      N_VConst(-9, v);
+    }
+  };
+  const auto unchanged = [&]()
+  {
+    for (N_Vector v : {first.get(), second.get(), third.get(), fourth.get()})
+    {
+      if (N_VGetArrayPointer(v)[0] != -9) { return false; }
+    }
+    return true;
+  };
+  sunscalartype coeffs[] = {2, 3};
+  N_Vector X[]           = {real_source.get(), real_source.get()};
+  N_Vector Y[]           = {real_source.get(), source.get()};
+  N_Vector Z[]           = {dest.get(), dest2.get()};
+
+  reset();
+  CHECK(N_VScaleAddMulti(2, coeffs, real_source.get(), Y, Z) ==
+        SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(unchanged());
+  CHECK(N_VLinearSumVectorArray(2, 1, X, 1, Y, Z) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(unchanged());
+  CHECK(N_VScaleVectorArray(2, coeffs, Y, Z) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(unchanged());
+
+  suncomplextype ccoeffs[] = {2, 3};
+  CHECK(N_VScaleAddMultiComplex(2, ccoeffs, real_source.get(), Y, Z) ==
+        SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(unchanged());
+  CHECK(N_VScaleVectorArrayComplex(2, ccoeffs, Y, Z) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(unchanged());
+  CHECK(N_VLinearSumVectorArrayComplex(2, coefficient(1), X, coefficient(1), Y,
+                                       Z) == SUN_ERR_ARG_INCOMPATIBLE);
+  CHECK(unchanged());
+  (void)SUNContext_GetLastError(ctx);
   return true;
 }
 #endif
@@ -665,6 +815,7 @@ int main(int argc, char** argv)
                  SUNContext_ClearErrHandlers(ctx) == SUN_SUCCESS &&
                  test_complex_slots<sunscalartype>(ctx, rank,
                                                    SUN_PRECISION_WORKING);
+  passed = passed && test_leaf_without_local_length(ctx);
 #ifdef TEST_MPIMANYVECTOR
   passed = passed && test_missing_local_dot(ctx);
 #endif

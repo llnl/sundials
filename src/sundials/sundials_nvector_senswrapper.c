@@ -357,20 +357,39 @@ void N_VDestroy_SensWrapper(N_Vector v)
 
 N_Vector N_VGetSubvector_SensWrapper(N_Vector v, int i)
 {
+  if (!v || !v->content || i < 0 || i >= NV_NVECS_SW(v))
+  {
+    if (v && v->sunctx)
+    {
+      const sunbooleantype corrupt = !v->content;
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__,
+                          corrupt ? "Invalid wrapper" : "Invalid subvector index",
+                          corrupt ? SUN_ERR_ARG_CORRUPT : SUN_ERR_ARG_OUTOFRANGE,
+                          v->sunctx);
+    }
+    return NULL;
+  }
   return NV_VEC_SW(v, i);
 }
 
 N_Vector* N_VGetSubvectors_SensWrapper(N_Vector v)
 {
+  if (!v || !v->content)
+  {
+    if (v && v->sunctx)
+    {
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL,
+                          SUN_ERR_ARG_CORRUPT, v->sunctx);
+    }
+    return NULL;
+  }
   return NV_VECS_SW(v);
 }
 
 SUNErrCode N_VSetSubvector_SensWrapper(N_Vector v, int i, N_Vector subvector)
 {
-  if (!v || !v->content || i < 0 || i >= NV_NVECS_SW(v))
-  {
-    return SUN_ERR_ARG_OUTOFRANGE;
-  }
+  if (!v || !v->content) { return SUN_ERR_ARG_CORRUPT; }
+  if (i < 0 || i >= NV_NVECS_SW(v)) { return SUN_ERR_ARG_OUTOFRANGE; }
   /* An owning wrapper would lose its current vector and later destroy the
      borrowed replacement. */
   if (NV_OWN_VECS_SW(v)) { return SUN_ERR_ARG_INCOMPATIBLE; }

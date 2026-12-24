@@ -26,6 +26,7 @@
 
 #include "idas_impl.h"
 #include "idas_ls_impl.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 #define ZERO   SUN_RCONST(0.0)
@@ -559,6 +560,13 @@ int IDASetId(void* ida_mem, N_Vector id)
     return (IDA_SUCCESS);
   }
 
+  if (sunCheckWorkingVector(id) != SUN_SUCCESS)
+  {
+    IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "id must use working precision.");
+    return (IDA_ILL_INPUT);
+  }
+
   if (!(IDA_mem->ida_idMallocDone))
   {
     IDA_mem->ida_id           = N_VClone(id);
@@ -600,6 +608,13 @@ int IDASetConstraints(void* ida_mem, N_Vector constraints)
                   __FILE__, "constraints are incompatible with complex-valued sunscalartype");
   return (IDA_ILL_INPUT);
 #endif
+
+  if (sunCheckWorkingVector(constraints) != SUN_SUCCESS)
+  {
+    IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "constraints must use working precision.");
+    return (IDA_ILL_INPUT);
+  }
 
   /* Test if required vector ops. are defined */
 

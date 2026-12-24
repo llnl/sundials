@@ -67,8 +67,47 @@ def test_real_dot_products(sunctx):
     local_dot = N_VDotProdLocalReal(x, y)
     assert isinstance(dot, float) and dot == 30.0
     assert isinstance(local_dot, float) and local_dot == 30.0
-    assert "N_VDotProd" not in globals()
-    assert "N_VDotProdLocal" not in globals()
+
+
+def test_scalar_and_complex_dot_products(sunctx):
+    x = N_VNew_Serial(5, sunctx)
+    y = N_VNew_Serial(5, sunctx)
+    N_VConst(2.0, x)
+    N_VConst(3.0, y)
+
+    assert N_VSupportsDotProd(y)
+    assert N_VSupportsDotProdLocal(y)
+    assert N_VSupportsScalar(y)
+    assert N_VDotProd(x, y) == (SUN_SUCCESS, 30.0)
+    assert N_VDotProdLocal(x, y) == (SUN_SUCCESS, 30.0)
+
+    status, dot = N_VDotProdComplex(x, y)
+    assert status == SUN_SUCCESS
+    assert isinstance(dot, complex) and dot == 30 + 0j
+    status, local_dot = N_VDotProdLocalComplex(x, y)
+    assert status == SUN_SUCCESS
+    assert isinstance(local_dot, complex) and local_dot == 30 + 0j
+
+
+@pytest.mark.skipif(
+    not np.issubdtype(np.dtype(sunscalartype), np.complexfloating),
+    reason="requires SUNDIALS_SCALAR_TYPE=COMPLEX",
+)
+def test_complex_dot_products_with_imaginary_part(sunctx):
+    x = N_VNew_Serial(2, sunctx)
+    y = N_VNew_Serial(2, sunctx)
+    N_VGetArrayPointer(x)[:] = np.array([1 + 1j, 2 - 1j], dtype=sunscalartype)
+    N_VGetArrayPointer(y)[:] = np.array([3 + 0j, 1 + 2j], dtype=sunscalartype)
+
+    # SUNDIALS dot products conjugate the first argument: sum(conj(x) * y)
+    expected = np.vdot(N_VGetArrayPointer(x), N_VGetArrayPointer(y))
+    status, dot = N_VDotProd(x, y)
+    assert status == SUN_SUCCESS
+    assert dot.imag != 0
+    assert_allclose(dot, expected)
+    status, dot = N_VDotProdComplex(x, y)
+    assert status == SUN_SUCCESS
+    assert_allclose(dot, expected)
 
 
 @pytest.mark.parametrize("vector_type", ["serial"])
@@ -111,6 +150,8 @@ def test_make_nvector_serial_retains_array(sunctx):
     array = np.arange(5, dtype=sunrealtype)
     array_ref = weakref.ref(array)
     nvec = N_VMake_Serial(5, array, sunctx)
+    assert not N_VGetOwnData_Serial(nvec)
+    assert N_VGetOwnData_Serial(N_VNew_Serial(5, sunctx))
 
     del array
     gc.collect()
@@ -347,6 +388,19 @@ def test_make_nvector_cuda_cupy_array(sunctx):
     gc.collect()
     assert h_arr_ref() is None
     assert d_arr_ref() is None
+
+
+@pytest.mark.skipif("N_VMake_Cuda" not in globals(), reason="CUDA bindings are not enabled")
+def test_make_nvector_cuda_rejects_wrong_device_dtype(sunctx):
+    cupy = pytest.importorskip("cupy")
+    if np.dtype(sunscalartype) != np.dtype(np.float64):
+        pytest.skip("requires sunscalartype == float64")
+
+    h_arr = np.zeros(5, dtype=sunscalartype)
+    d_arr = cupy.arange(5, dtype=cupy.float32)
+
+    with pytest.raises((RuntimeError, TypeError)):
+        N_VMake_Cuda(5, h_arr, d_arr, sunctx)
 
 
 @pytest.mark.skipif("N_VMake_Cuda" not in globals(), reason="CUDA bindings are not enabled")

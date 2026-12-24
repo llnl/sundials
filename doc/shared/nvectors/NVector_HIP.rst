@@ -130,6 +130,18 @@ NVECTOR_HIP provides the following additional user-callable routines:
 
 The module NVECTOR_HIP also provides the following user-callable routines:
 
+.. c:function:: SUNHipExecPolicy* N_VGetKernelExecPolicy_Hip(N_Vector v)
+
+   This function returns the streaming execution policy attached to the
+   vector. The policy is borrowed: it remains owned by the vector and is valid
+   until the policy is replaced (e.g., by :c:func:`N_VSetKernelExecPolicy_Hip`)
+   or the vector is destroyed.
+
+   If *v* is ``NULL``, invalid, or not a HIP vector, this function returns
+   ``NULL``. When the vector has a :c:type:`SUNContext`, it also reports
+   ``SUN_ERR_ARG_CORRUPT`` or ``SUN_ERR_ARG_WRONGTYPE`` through the SUNDIALS
+   error handler.
+
 .. c:function:: void N_VSetKernelExecPolicy_Hip(N_Vector v, SUNHipExecPolicy* stream_exec_policy, SUNHipExecPolicy* reduce_exec_policy)
 
    This function sets the execution policies which control the kernel parameters

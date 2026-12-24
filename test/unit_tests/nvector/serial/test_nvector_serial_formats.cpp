@@ -22,6 +22,7 @@
 
 #include <nvector/nvector_serial.h>
 #include <sundials/sundials_nvector.hpp>
+#include <sundials/sundials_nvector_senswrapper.h>
 
 #include "../../sundials/precision/sundials_precision_reference.hpp"
 
@@ -645,6 +646,164 @@ bool test_lifecycle(SUNContext ctx)
   return true;
 }
 
+// A composite without complex-coefficient slots goes through the generic real
+// projection, which must honour nvhascomplexdata (S4).
+bool test_composite_complex_data(SUNContext ctx)
+{
+#if defined(SUNDIALS_SCALAR_TYPE_REAL)
+  float a[] = {2, -4};
+  double b[] = {1, 3};
+  suncomplexfloat c[] = {{3, 4}, {1, -2}};
+  auto single  = borrow(ctx, SUN_PRECISION_SINGLE, a);
+  auto dbl     = borrow(ctx, SUN_PRECISION_DOUBLE, b);
+  auto complex = borrow(ctx, SUN_PRECISION_COMPLEX_SINGLE, c);
+  if (!single || !dbl || !complex)
+  {
+    // Not every format is built in this configuration.
+    (void)SUNContext_GetLastError(ctx);
+    return true;
+  }
+
+  // Real children of mixed formats: the projection is accepted.
+  Vector real_wrapper(N_VNewEmpty_SensWrapper(2, ctx), N_VDestroy);
+  CHECK(real_wrapper);
+  CHECK(N_VSetSubvector_SensWrapper(real_wrapper.get(), 0, single.get()) ==
+        SUN_SUCCESS);
+  CHECK(N_VSetSubvector_SensWrapper(real_wrapper.get(), 1, dbl.get()) ==
+        SUN_SUCCESS);
+  CHECK(N_VScaleComplex(complex_coefficient(2, 0), real_wrapper.get(),
+                        real_wrapper.get()) == SUN_SUCCESS);
+  CHECK(a[0] == 4 && a[1] == -8 && b[0] == 2 && b[1] == 6);
+
+  // A complex child must not lose its imaginary part through the projection.
+  Vector complex_wrapper(N_VNewEmpty_SensWrapper(2, ctx), N_VDestroy);
+  CHECK(complex_wrapper);
+  CHECK(N_VSetSubvector_SensWrapper(complex_wrapper.get(), 0, single.get()) ==
+        SUN_SUCCESS);
+  CHECK(N_VSetSubvector_SensWrapper(complex_wrapper.get(), 1, complex.get()) ==
+        SUN_SUCCESS);
+  const auto w = complex_wrapper.get();
+  CHECK(N_VLinearSumComplex(complex_coefficient(1, 2), w,
+                            complex_coefficient(1, 0), w,
+                            w) != SUN_SUCCESS);
+  CHECK(a[0] == 4 && a[1] == -8);
+  CHECK(c[0] == suncomplexfloat(3, 4) && c[1] == suncomplexfloat(1, -2));
+  (void)SUNContext_GetLastError(ctx);
+#else
+  (void)ctx;
+#endif
+  return true;
+}
+
+SUNPrecision unregistered_precision(N_Vector)
+{
+  return static_cast<SUNPrecision>(SUN_PRECISION_USER_MIN + 7);
+}
+
+// Clone v at the given format. Returns an empty Vector, with the error
+// cleared, when this build does not support the format.
+Vector clone_at(SUNContext ctx, N_Vector v, SUNPrecision precision)
+{
+  Vector clone(N_VCloneWithPrecision(v, precision), N_VDestroy);
+  if (!clone) { (void)SUNContext_GetLastError(ctx); }
+  return clone;
+}
+
+// The dot capability queries follow the storage format, not the build's
+// scalar type, and they agree with the dispatch for same-format operands.
+bool test_dot_queries(SUNContext ctx)
+{
+  Vector working(N_VNew_Serial(2, ctx), N_VDestroy);
+  CHECK(working);
+  const N_Vector_Ops ops = working->ops;
+  const auto scalar      = ops->nvdotprod;
+  const auto scalar_loc  = ops->nvdotprodlocal;
+  const auto real        = ops->nvdotprodreal;
+  const auto real_loc    = ops->nvdotprodlocalreal;
+
+  // Keep only the requested slots of y; slots are per vector.
+  const auto set_slots = [&](N_Vector y, bool sg, bool rg, bool sl, bool rl)
+  {
+    y->ops->nvdotprod          = sg ? scalar : nullptr;
+    y->ops->nvdotprodreal      = rg ? real : nullptr;
+    y->ops->nvdotprodlocal     = sl ? scalar_loc : nullptr;
+    y->ops->nvdotprodlocalreal = rl ? real_loc : nullptr;
+  };
+
+  // A real non-working format: a real slot alone is enough. The global and
+  // local slots are toggled independently. The format must differ from the
+  // working one (a same-format dot never needs the real fallback), and it is
+  // skipped when this build does not provide it (e.g., DOUBLE in a SINGLE
+  // build).
+  const SUNPrecision other = SUN_PRECISION_WORKING == SUN_PRECISION_SINGLE
+                               ? SUN_PRECISION_DOUBLE
+                               : SUN_PRECISION_SINGLE;
+  const char* other_name = other == SUN_PRECISION_SINGLE ? "SINGLE" : "DOUBLE";
+  Vector x               = clone_at(ctx, working.get(), other);
+  Vector y               = clone_at(ctx, working.get(), other);
+  if (!x || !y) { std::printf("Skipping dot queries for %s\n", other_name); }
+  else
+  {
+    N_VConst(2, x.get());
+    N_VConst(3, y.get());
+    for (int mask = 0; mask < 16; mask++)
+    {
+      const bool sg = mask & 1, rg = mask & 2, sl = mask & 4, rl = mask & 8;
+      set_slots(y.get(), sg, rg, sl, rl);
+      const bool global = sg || rg, local = sl || rl;
+      CHECK(N_VSupportsDotProd(y.get()) == (global ? SUNTRUE : SUNFALSE));
+      CHECK(N_VSupportsDotProdLocal(y.get()) == (local ? SUNTRUE : SUNFALSE));
+      sunscalartype dot  = -1;
+      const SUNErrCode g = N_VDotProd(x.get(), y.get(), &dot);
+      CHECK((g == SUN_SUCCESS) == global);
+      CHECK(!global || dot == sunscalartype(12));
+      dot                = -1;
+      const SUNErrCode l = N_VDotProdLocal(x.get(), y.get(), &dot);
+      CHECK((l == SUN_SUCCESS) == local);
+      CHECK(!local || dot == sunscalartype(12));
+      (void)SUNContext_GetLastError(ctx);
+    }
+
+    // Different formats: the query on y is true, but the real fallback needs
+    // both operands in the same real format.
+    set_slots(y.get(), false, true, false, true);
+    CHECK(N_VSupportsDotProd(y.get()) && N_VSupportsDotProdLocal(y.get()));
+    sunscalartype dot = -1;
+    CHECK(N_VDotProd(working.get(), y.get(), &dot) == SUN_ERR_NOT_IMPLEMENTED);
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_NOT_IMPLEMENTED);
+    CHECK(N_VDotProdLocal(working.get(), y.get(), &dot) ==
+          SUN_ERR_NOT_IMPLEMENTED);
+    CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_NOT_IMPLEMENTED);
+    CHECK(dot == sunscalartype(-1));
+  }
+
+  // A complex format with only the real slots: the query is false.
+  Vector c = clone_at(ctx, working.get(), SUN_PRECISION_COMPLEX_SINGLE);
+  if (!c) { std::printf("Skipping dot queries for COMPLEX_SINGLE\n"); }
+  else
+  {
+    set_slots(c.get(), false, true, false, true);
+    CHECK(!N_VSupportsDotProd(c.get()) && !N_VSupportsDotProdLocal(c.get()));
+  }
+
+  // A precision the context does not register, with only the real slots:
+  // the query is false and the dispatch refuses it.
+  Vector u(N_VClone(working.get()), N_VDestroy);
+  CHECK(u);
+  const auto getprecision = u->ops->nvgetprecision;
+  u->ops->nvgetprecision  = unregistered_precision;
+  set_slots(u.get(), false, true, false, true);
+  const bool unregistered_ok = !N_VSupportsDotProd(u.get()) &&
+                               !N_VSupportsDotProdLocal(u.get());
+  sunscalartype dot      = -1;
+  const SUNErrCode err   = N_VDotProd(u.get(), u.get(), &dot);
+  u->ops->nvgetprecision = getprecision;
+  CHECK(unregistered_ok);
+  CHECK(err == SUN_ERR_NOT_IMPLEMENTED);
+  CHECK(SUNContext_GetLastError(ctx) == SUN_ERR_NOT_IMPLEMENTED);
+  return true;
+}
+
 int main(int argc, char* argv[])
 {
   SUNContext ctx = nullptr;
@@ -679,7 +838,8 @@ int main(int argc, char* argv[])
                 std::array{suncomplexdouble{3, 4}, suncomplexdouble{-2, 0}}) &&
     test_mixed_widths(ctx) && test_scalar_carrying_width(ctx) &&
     test_working_reduction(ctx) && test_complex_scale_projection(ctx) &&
-    test_mixed_domains(ctx);
+    test_mixed_domains(ctx) && test_composite_complex_data(ctx) &&
+    test_dot_queries(ctx);
   return SUNContext_Free(&ctx) == SUN_SUCCESS && passed ? EXIT_SUCCESS
                                                         : EXIT_FAILURE;
 }

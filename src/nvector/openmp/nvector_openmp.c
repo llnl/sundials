@@ -42,8 +42,7 @@
 #define ONEPT5 SUN_RCONST(1.5)
 
 /* Functions attached to the N_Vector */
-static SUNErrCode nvDotProd_OpenMP(N_Vector x, N_Vector y,
-                                          sunscalartype* result);
+static SUNErrCode nvDotProd_OpenMP(N_Vector x, N_Vector y, sunscalartype* result);
 static void nvAbs_OpenMP(N_Vector x, N_Vector z);
 static void nvAddConst_OpenMP(N_Vector x, sunscalartype b, N_Vector z);
 static SUNErrCode nvBufPack_OpenMP(N_Vector x, void* buf);
@@ -186,40 +185,40 @@ N_Vector N_VNewEmpty_OpenMP(sunindextype length, int num_threads,
   v->ops->nvgetlocallength  = nvGetLength_OpenMP;
 
   /* standard vector operations */
-  v->ops->nvlinearsum      = nvLinearSum_OpenMP;
-  v->ops->nvconst          = nvConst_OpenMP;
-  v->ops->nvprod           = nvProd_OpenMP;
-  v->ops->nvdiv            = nvDiv_OpenMP;
-  v->ops->nvscale          = nvScale_OpenMP;
-  v->ops->nvabs            = nvAbs_OpenMP;
-  v->ops->nvinv            = nvInv_OpenMP;
-  v->ops->nvaddconst       = nvAddConst_OpenMP;
-  v->ops->nvdotprodreal        = nvDotProdReal_OpenMP;
-  v->ops->nvdotprod = nvDotProd_OpenMP;
-  v->ops->nvmaxnorm        = nvMaxNorm_OpenMP;
-  v->ops->nvwrmsnormmask   = nvWrmsNormMask_OpenMP;
-  v->ops->nvwrmsnorm       = nvWrmsNorm_OpenMP;
-  v->ops->nvmin            = nvMin_OpenMP;
-  v->ops->nvwl2norm        = nvWL2Norm_OpenMP;
-  v->ops->nvl1norm         = nvL1Norm_OpenMP;
-  v->ops->nvcompare        = nvCompare_OpenMP;
-  v->ops->nvinvtest        = nvInvTest_OpenMP;
-  v->ops->nvconstrmask     = nvConstrMask_OpenMP;
-  v->ops->nvminquotient    = nvMinQuotient_OpenMP;
+  v->ops->nvlinearsum    = nvLinearSum_OpenMP;
+  v->ops->nvconst        = nvConst_OpenMP;
+  v->ops->nvprod         = nvProd_OpenMP;
+  v->ops->nvdiv          = nvDiv_OpenMP;
+  v->ops->nvscale        = nvScale_OpenMP;
+  v->ops->nvabs          = nvAbs_OpenMP;
+  v->ops->nvinv          = nvInv_OpenMP;
+  v->ops->nvaddconst     = nvAddConst_OpenMP;
+  v->ops->nvdotprodreal  = nvDotProdReal_OpenMP;
+  v->ops->nvdotprod      = nvDotProd_OpenMP;
+  v->ops->nvmaxnorm      = nvMaxNorm_OpenMP;
+  v->ops->nvwrmsnormmask = nvWrmsNormMask_OpenMP;
+  v->ops->nvwrmsnorm     = nvWrmsNorm_OpenMP;
+  v->ops->nvmin          = nvMin_OpenMP;
+  v->ops->nvwl2norm      = nvWL2Norm_OpenMP;
+  v->ops->nvl1norm       = nvL1Norm_OpenMP;
+  v->ops->nvcompare      = nvCompare_OpenMP;
+  v->ops->nvinvtest      = nvInvTest_OpenMP;
+  v->ops->nvconstrmask   = nvConstrMask_OpenMP;
+  v->ops->nvminquotient  = nvMinQuotient_OpenMP;
 
   /* fused and vector array operations are disabled (NULL) by default */
 
   /* local reduction kernels */
-  v->ops->nvdotprodlocalreal        = nvDotProdReal_OpenMP;
-  v->ops->nvdotprodlocal = nvDotProd_OpenMP;
-  v->ops->nvmaxnormlocal        = nvMaxNorm_OpenMP;
-  v->ops->nvminlocal            = nvMin_OpenMP;
-  v->ops->nvl1normlocal         = nvL1Norm_OpenMP;
-  v->ops->nvinvtestlocal        = nvInvTest_OpenMP;
-  v->ops->nvconstrmasklocal     = nvConstrMask_OpenMP;
-  v->ops->nvminquotientlocal    = nvMinQuotient_OpenMP;
-  v->ops->nvwsqrsumlocal        = nvWSqrSumLocal_OpenMP;
-  v->ops->nvwsqrsummasklocal    = nvWSqrSumMaskLocal_OpenMP;
+  v->ops->nvdotprodlocalreal = nvDotProdReal_OpenMP;
+  v->ops->nvdotprodlocal     = nvDotProd_OpenMP;
+  v->ops->nvmaxnormlocal     = nvMaxNorm_OpenMP;
+  v->ops->nvminlocal         = nvMin_OpenMP;
+  v->ops->nvl1normlocal      = nvL1Norm_OpenMP;
+  v->ops->nvinvtestlocal     = nvInvTest_OpenMP;
+  v->ops->nvconstrmasklocal  = nvConstrMask_OpenMP;
+  v->ops->nvminquotientlocal = nvMinQuotient_OpenMP;
+  v->ops->nvwsqrsumlocal     = nvWSqrSumLocal_OpenMP;
+  v->ops->nvwsqrsummasklocal = nvWSqrSumMaskLocal_OpenMP;
 
   /* single buffer reduction operations */
   v->ops->nvdotprodmultilocal = nvDotProdMulti_OpenMP;
@@ -316,7 +315,27 @@ sunindextype nvGetLength_OpenMP(N_Vector v) { return NV_LENGTH_OMP(v); }
  * Function to return the number of OpenMP threads used by the vector
  */
 
-int N_VGetNumThreads_OpenMP(N_Vector v) { return NV_NUM_THREADS_OMP(v); }
+int N_VGetNumThreads_OpenMP(N_Vector v)
+{
+  SUNErrCode err = SUN_SUCCESS;
+  if (!v || !v->ops || !v->ops->nvgetvectorid || !v->content)
+  {
+    err = SUN_ERR_ARG_CORRUPT;
+  }
+  else if (N_VGetVectorID(v) != SUNDIALS_NVEC_OPENMP)
+  {
+    err = SUN_ERR_ARG_WRONGTYPE;
+  }
+  if (err != SUN_SUCCESS)
+  {
+    if (v && v->sunctx)
+    {
+      SUNHandleErrWithMsg(__LINE__, __func__, __FILE__, NULL, err, v->sunctx);
+    }
+    return -1;
+  }
+  return NV_NUM_THREADS_OMP(v);
+}
 
 /* ----------------------------------------------------------------------------
  * Function to print a vector to stdout

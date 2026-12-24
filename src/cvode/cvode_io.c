@@ -25,6 +25,7 @@
 
 #include "cvode_impl.h"
 #include "cvode_ls_impl.h"
+#include "sundials_precision_impl.h"
 #include "sundials_utils.h"
 
 #define ZERO   SUN_RCONST(0.0)
@@ -894,6 +895,14 @@ int CVodeSetConstraints(void* cvode_mem, N_Vector constraints)
                  __FILE__, "constraints are incompatible with complex-valued sunscalartype");
   return (CV_ILL_INPUT);
 #endif
+
+  /* constraints is non-NULL here, so only a non-working format can fail */
+  if (sunCheckWorkingVector(constraints) != SUN_SUCCESS)
+  {
+    cvProcessError(cv_mem, CV_ILL_INPUT, __LINE__, __func__, __FILE__,
+                   "constraints must use working precision.");
+    return (CV_ILL_INPUT);
+  }
 
   /* Test if required vector ops. are defined */
   if (constraints->ops->nvdiv == NULL || constraints->ops->nvmaxnorm == NULL ||
