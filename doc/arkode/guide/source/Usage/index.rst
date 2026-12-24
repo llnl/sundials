@@ -68,8 +68,8 @@ or with the corresponding dense, banded, or sparse SUNLINSOL modules.
 Please check :numref:`SUNMatrix` and :numref:`SUNLinSol` to
 verify compatibility between these modules.  In addition to that
 documentation, we note that the ARKBANDPRE preconditioning module is
-only compatible with the NVECTOR_SERIAL, NVECTOR_OPENMP or
-NVECTOR_PTHREADS vector implementations, and the preconditioner module
+only compatible with the NVECTOR_SERIAL and NVECTOR_OPENMP vector
+implementations, and the preconditioner module
 ARKBBDPRE can only be used with NVECTOR_PARALLEL.
 
 
