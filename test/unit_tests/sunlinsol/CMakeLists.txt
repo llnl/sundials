@@ -53,12 +53,6 @@ if(SUNDIALS_ENABLE_MPI)
   add_subdirectory(sptfqmr/parallel)
 endif()
 
-if(SUNDIALS_ENABLE_SUNMATRIX_CUSPARSE)
-  if(SUNDIALS_INDEX_SIZE MATCHES "32")
-    add_subdirectory(cusolversp)
-  endif()
-endif()
-
 if(SUNDIALS_ENABLE_SUNLINSOL_GINKGO)
   add_subdirectory(ginkgo)
 endif()

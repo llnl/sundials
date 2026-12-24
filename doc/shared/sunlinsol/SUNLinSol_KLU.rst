@@ -23,7 +23,7 @@ The SUNLinSol_KLU Module
 The SUNLinSol_KLU implementation of the ``SUNLinearSolver`` class
 is designed to be used with the corresponding SUNMATRIX_SPARSE matrix type,
 and one of the serial or shared-memory ``N_Vector`` implementations
-(NVECTOR_SERIAL, NVECTOR_OPENMP, or NVECTOR_PTHREADS).
+(NVECTOR_SERIAL or NVECTOR_OPENMP).
 
 .. _SUNLinSol.KLU.Usage:
 
@@ -57,7 +57,7 @@ user-callable routines:
       called with consistent ``N_Vector`` and ``SUNMatrix`` implementations.
       These are currently limited to the SUNMATRIX_SPARSE matrix type
       (using either CSR or CSC storage formats) and the NVECTOR_SERIAL,
-      NVECTOR_OPENMP, and NVECTOR_PTHREADS vector types.  As additional
+      NVECTOR_OPENMP vector types.  As additional
       compatible matrix and vector implementations are added to
       SUNDIALS, these will be included within this compatibility
       check.

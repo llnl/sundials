@@ -105,8 +105,7 @@ if("@SUNDIALS_ENABLE_CUDA@"
    AND NOT
        (TARGET CUDA::cudart
         AND TARGET CUDA::cublas
-        AND TARGET CUDA::cusparse
-        AND TARGET CUDA::cusolver))
+        AND TARGET CUDA::cusparse))
   find_dependency(CUDAToolkit)
 endif()
 
