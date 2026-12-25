@@ -1,0 +1,223 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+-- Formal specifications for `sundials_kernels` (SUNDIALS v7.9.0 Kokkos NVector kernels):
+--   1. `wrms_norm_f64_base` & `wrms_norm_f64_opt` (`N_VWSqrSumLocal_Kokkos` + `N_VWrmsNorm_Kokkos`)
+--   2. `min_quotient_f64_base` & `min_quotient_f64_opt` (`N_VMinQuotient_Kokkos`)
+--   3. `constr_mask_f64_base` & `constr_mask_f64_opt` (`N_VConstrMask_Kokkos`)
+--
+-- Reuses `lane_f64`, `clane_f64`, `zero64`, `fir_mac_fma64`, `dot_seq_q`, and `dot_lane4_q`
+-- directly from `@rattle_dsp_proofs//dsp_core` with zero duplication.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+pub from Rattle.core.specs.Numbers.Simd use any, bools, either
+pub from Rattle.dsp_core.specs.Dot use dot_lane4_q, dot_seq_q, fir_mac_fma64
+pub from Rattle.dsp_core.specs.Lanes use clane_f64, lane_f64, zero64
+from RattleIeee.Arithmetic use add, div, mul, mul_add, sqrt
+from RattleIeee.Bits use of_bits
+from RattleIeee.Compare use eq, le, lt
+from RattleIeee.Convert use of_int
+from RattleIeee.Float use Float, binary64, canonicalize, with_sign
+from RattleIntegers.Integer use pos
+from native.Bool use eqb
+from reals.Rational.Rat use inv, nat, neg, ℚ, 𝟘, ◌*◌ as ◌*ℚ◌, ◌//◌, ◌<◌ as ◌<ℚ◌, ◌≤◌ as ◌≤ℚ◌
+from reals.Rational.RatLaws use ≤_dec
+from std.Bool use Bool, cond, false, not, ◌&&◌, ◌||◌
+from std.List use List
+from std.Logic use inl, inr, ◌⊎◌
+
+-- IEEE-754 binary64 constants for SUNDIALS kernels (`zero64` reused from `dsp_core`)
+abbrev pub sd_f64_half : Float
+sd_f64_half = of_bits binary64 0x3fe0000000000000
+
+abbrev pub sd_f64_one : Float
+sd_f64_one = of_bits binary64 0x3ff0000000000000
+
+abbrev pub sd_f64_three_halves : Float
+sd_f64_three_halves = of_bits binary64 0x3ff8000000000000
+
+abbrev pub sd_dbl_max : Float
+sd_dbl_max = of_bits binary64 0x7fefffffffffffff
+
+-- ============================================================================
+-- 1. Weighted RMS Norm (`wrms_norm_f64_base` & `wrms_norm_f64_opt`)
+-- ============================================================================
+
+-- Sequential weighted sum of squares: sum += (x[i] * w[i]) * (x[i] * w[i]).
+abbrev pub wrms_sum_seq_f64 : List Float → List Float → ℕ → Float
+wrms_sum_seq_f64 _ _ zero = zero64
+wrms_sum_seq_f64 x w (suc k) =
+    let t = mul binary64 (lane_f64 x k) (lane_f64 w k) in
+    add binary64 (wrms_sum_seq_f64 x w k) (mul binary64 t t)
+
+abbrev pub wrms_norm_base_f64 : List Float → List Float → ℕ → Float
+wrms_norm_base_f64 x w n =
+    cond (eqb n 0)
+        zero64
+        (sqrt binary64 (div binary64 (wrms_sum_seq_f64 x w n) (of_int binary64 (pos n))))
+
+-- 4x unrolled f64x4 AVX2+FMA lane accumulator (16 doubles/iter, lanes 0..15).
+abbrev pub wrms_lane16_fma : List Float → List Float → ℕ → ℕ → Float
+wrms_lane16_fma _ _ _ zero = zero64
+wrms_lane16_fma x w lane (suc b) =
+    let idx = b * 16 + lane in
+    let t = mul binary64 (lane_f64 x idx) (lane_f64 w idx) in
+    fir_mac_fma64 (wrms_lane16_fma x w lane b) t t
+
+abbrev pub wrms_combine4_fma : List Float → List Float → ℕ → ℕ → Float
+wrms_combine4_fma x w b16 l =
+    let s01 = add binary64 (wrms_lane16_fma x w l b16) (wrms_lane16_fma x w (4 + l) b16) in
+    let s23 = add binary64 (wrms_lane16_fma x w (8 + l) b16) (wrms_lane16_fma x w (12 + l) b16) in
+    add binary64 s01 s23
+
+abbrev pub wrms_lane4_fma : List Float → List Float → Float → ℕ → ℕ → ℕ → Float
+wrms_lane4_fma _ _ init _ _ zero = init
+wrms_lane4_fma x w init start l (suc b) =
+    let idx = start + b * 4 + l in
+    let t = mul binary64 (lane_f64 x idx) (lane_f64 w idx) in
+    fir_mac_fma64 (wrms_lane4_fma x w init start l b) t t
+
+abbrev pub wrms_tail_fma : List Float → List Float → Float → ℕ → ℕ → Float
+wrms_tail_fma _ _ acc _ zero = acc
+wrms_tail_fma x w acc start (suc k) =
+    let idx = start + k in
+    let t = mul binary64 (lane_f64 x idx) (lane_f64 w idx) in
+    fir_mac_fma64 (wrms_tail_fma x w acc start k) t t
+
+abbrev pub wrms_sum_opt_f64 : List Float → List Float → ℕ → Float
+wrms_sum_opt_f64 x w n =
+    let b16 = n / 16 in
+    let lim16 = b16 * 16 in
+    let b4 = (n - lim16) / 4 in
+    let lim4 = lim16 + b4 * 4 in
+    let a0 = wrms_lane4_fma x w (wrms_combine4_fma x w b16 0) lim16 0 b4 in
+    let a1 = wrms_lane4_fma x w (wrms_combine4_fma x w b16 1) lim16 1 b4 in
+    let a2 = wrms_lane4_fma x w (wrms_combine4_fma x w b16 2) lim16 2 b4 in
+    let a3 = wrms_lane4_fma x w (wrms_combine4_fma x w b16 3) lim16 3 b4 in
+    let hsum = add binary64 (add binary64 a0 a1) (add binary64 a2 a3) in
+    wrms_tail_fma x w hsum lim4 (n - lim4)
+
+abbrev pub wrms_norm_opt_f64 : List Float → List Float → ℕ → Float
+wrms_norm_opt_f64 x w n =
+    cond (eqb n 0)
+        zero64
+        (sqrt binary64 (div binary64 (wrms_sum_opt_f64 x w n) (of_int binary64 (pos n))))
+
+-- ============================================================================
+-- 2. Minimum Quotient (`min_quotient_f64_base` & `min_quotient_f64_opt`)
+-- ============================================================================
+
+abbrev pub sd_min_f64 : Float → Float → Float
+sd_min_f64 a b = cond (lt b a) b a
+
+abbrev pub min_quot_step : Float → Float → Float → Float
+min_quot_step acc num den =
+    cond (eq den zero64)
+        acc
+        (let q = div binary64 num den in
+         cond (lt q acc) q acc)
+
+abbrev pub min_quot_seq_f64 : List Float → List Float → ℕ → Float
+min_quot_seq_f64 _ _ zero = sd_dbl_max
+min_quot_seq_f64 num den (suc k) =
+    min_quot_step (min_quot_seq_f64 num den k) (lane_f64 num k) (lane_f64 den k)
+
+-- 2x unrolled f64x4 AVX2 branchless safe-div lane accumulator (8 doubles/iter, lanes 0..7).
+abbrev pub min_quot_lane8 : List Float → List Float → ℕ → ℕ → Float
+min_quot_lane8 _ _ _ zero = sd_dbl_max
+min_quot_lane8 num den lane (suc b) =
+    let idx = b * 8 + lane in
+    min_quot_step (min_quot_lane8 num den lane b) (lane_f64 num idx) (lane_f64 den idx)
+
+abbrev pub min_quot_combine2 : List Float → List Float → ℕ → ℕ → Float
+min_quot_combine2 num den b8 l =
+    sd_min_f64 (min_quot_lane8 num den l b8) (min_quot_lane8 num den (4 + l) b8)
+
+abbrev pub min_quot_lane4 : List Float → List Float → Float → ℕ → ℕ → ℕ → Float
+min_quot_lane4 _ _ init _ _ zero = init
+min_quot_lane4 num den init start l (suc b) =
+    let idx = start + b * 4 + l in
+    min_quot_step (min_quot_lane4 num den init start l b) (lane_f64 num idx) (lane_f64 den idx)
+
+abbrev pub min_quot_tail : List Float → List Float → Float → ℕ → ℕ → Float
+min_quot_tail _ _ acc _ zero = acc
+min_quot_tail num den acc start (suc k) =
+    let idx = start + k in
+    min_quot_step (min_quot_tail num den acc start k) (lane_f64 num idx) (lane_f64 den idx)
+
+abbrev pub min_quot_opt_f64 : List Float → List Float → ℕ → Float
+min_quot_opt_f64 num den n =
+    let b8 = n / 8 in
+    let lim8 = b8 * 8 in
+    let b4 = (n - lim8) / 4 in
+    let lim4 = lim8 + b4 * 4 in
+    let a0 = min_quot_lane4 num den (min_quot_combine2 num den b8 0) lim8 0 b4 in
+    let a1 = min_quot_lane4 num den (min_quot_combine2 num den b8 1) lim8 1 b4 in
+    let a2 = min_quot_lane4 num den (min_quot_combine2 num den b8 2) lim8 2 b4 in
+    let a3 = min_quot_lane4 num den (min_quot_combine2 num den b8 3) lim8 3 b4 in
+    let m01 = sd_min_f64 a0 a1 in
+    let m23 = sd_min_f64 a2 a3 in
+    let hmin = sd_min_f64 m01 m23 in
+    min_quot_tail num den hmin lim4 (n - lim4)
+
+-- ============================================================================
+-- 3. Constraint Mask (`constr_mask_f64_base` & `constr_mask_f64_opt`)
+-- ============================================================================
+
+abbrev pub constr_violated_f64 : Float → Float → Bool
+constr_violated_f64 ci xi =
+    let ac = with_sign false ci in
+    let prod = mul binary64 ci xi in
+    (lt sd_f64_three_halves ac && le prod zero64)
+    || (lt sd_f64_half ac && lt prod zero64)
+
+abbrev pub constr_mask_elem_f64 : Float → Float → Float
+constr_mask_elem_f64 ci xi =
+    cond (constr_violated_f64 ci xi) sd_f64_one zero64
+
+abbrev pub constr_any_viol : List Float → List Float → ℕ → Bool
+constr_any_viol _ _ zero = false
+constr_any_viol c x (suc k) =
+    constr_any_viol c x k || constr_violated_f64 (lane_f64 c k) (lane_f64 x k)
+
+abbrev pub constr_all_ok_u32 : List Float → List Float → ℕ → ℕ
+constr_all_ok_u32 c x n = cond (constr_any_viol c x n) 0 1
+
+-- ============================================================================
+-- 4. Exact ℚ mathematical specifications (reusing `dsp_core.Dot`)
+-- ============================================================================
+
+-- Weighted sum of squares in ℚ, defined directly via `dsp_core`'s `dot_seq_q`.
+abbrev pub wrms_sq_q : (ℕ → ℚ) → (ℕ → ℚ) → ℕ → ℚ
+wrms_sq_q x w n = dot_seq_q (λ k. x k *ℚ w k) (λ k. x k *ℚ w k) n
+
+-- 4-way striped weighted square sum lane in ℚ, directly via `dsp_core`'s `dot_lane4_q`.
+abbrev pub wrms_sq_lane4_q : (ℕ → ℚ) → (ℕ → ℚ) → ℕ → ℕ → ℚ
+wrms_sq_lane4_q x w lane b = dot_lane4_q (λ k. x k *ℚ w k) (λ k. x k *ℚ w k) lane b
+
+-- Exact ℚ minimum and minimum-quotient accumulator (skips exact `denom k == 0`).
+abbrev pub q_min : ℚ → ℚ → ℚ
+q_min a b = elim (≤_dec a b) [ | inl _ ↦ a | inr _ ↦ b ]
+
+abbrev pub q_is_zero : ℚ → Bool
+q_is_zero d =
+    elim (≤_dec d 𝟘) [
+      | inl _ ↦ elim (≤_dec 𝟘 d) [ | inl _ ↦ std.Bool.true | inr _ ↦ false ]
+      | inr _ ↦ false
+    ]
+
+abbrev pub min_quot_step_q : ℚ → ℚ → ℚ → ℚ
+min_quot_step_q acc num den =
+    cond (q_is_zero den) acc (q_min acc (num *ℚ inv den))
+
+abbrev pub min_quot_q : (ℕ → ℚ) → (ℕ → ℚ) → ℚ → ℕ → ℚ
+min_quot_q _ _ init zero = init
+min_quot_q num den init (suc k) =
+    min_quot_step_q (min_quot_q num den init k) (num k) (den k)
+
+-- Exact ℚ absolute value and constraint violation predicate matching SUNDIALS `N_VConstrMask_Kokkos`.
+abbrev pub q_abs : ℚ → ℚ
+q_abs c = elim (≤_dec 𝟘 c) [ | inl _ ↦ c | inr _ ↦ neg c ]
+
+abbrev pub constr_violated_q : ℚ → ℚ → Type 0
+constr_violated_q c x =
+    (((3 // 2) <ℚ q_abs c) × (c *ℚ x ≤ℚ 𝟘))
+    ⊎ (((1 // 2) <ℚ q_abs c) × (c *ℚ x <ℚ 𝟘))

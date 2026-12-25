@@ -1,0 +1,144 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.sundials_kernels.crate.given use
+    constr_mask_f64_base-given, constr_mask_f64_opt-given, min_quotient_f64_base-given,
+    min_quotient_f64_opt-given, wrms_norm_f64_base-given, wrms_norm_f64_opt-given
+from Rattle.sundials_kernels.specs use
+    any, bools, clane_f64, constr_any_viol, constr_mask_elem_f64, lane_f64, min_quot_combine2,
+    min_quot_lane4, min_quot_lane8, min_quot_seq_f64, min_quot_tail, sd_min_f64,
+    wrms_combine4_fma, wrms_lane16_fma, wrms_lane4_fma, wrms_sum_seq_f64, wrms_tail_fma
+from RattleIeee.Arithmetic use add
+from RattleIeee.Float use Float, binary64, canonicalize
+from native.List use length
+from std.Bool use Bool
+from std.List use List
+from std.Path use ◌≡◌
+
+-- ============================================================================
+-- 1. Weighted RMS Norm invariants
+-- ============================================================================
+
+abbrev pub wrms_norm_f64_base {𝓁} : wrms_norm_f64_base-given {𝓁, _}
+wrms_norm_f64_base = record {
+  wrms_base_loop = λ now.
+    (now.i ≤ now.n)
+    × (canonicalize now.sum ≡ wrms_sum_seq_f64 now.x.now now.w.now now.i);
+  wrms_base_loop-measure = λ now. now.n - now.i;
+}
+
+abbrev pub wrms_norm_f64_opt {𝓁} : wrms_norm_f64_opt-given {𝓁, _}
+wrms_norm_f64_opt = record {
+  wrms_opt_vec16 = λ now.
+    (now.i ≤ now.limit16)
+    × (now.i % 16 ≡ 0)
+    × ((l : ℕ) → l < 4 → clane_f64 now.v0 l ≡ wrms_lane16_fma now.x.now now.w.now l (now.i / 16))
+    × ((l : ℕ) → l < 4 → clane_f64 now.v1 l ≡ wrms_lane16_fma now.x.now now.w.now (4 + l) (now.i / 16))
+    × ((l : ℕ) → l < 4 → clane_f64 now.v2 l ≡ wrms_lane16_fma now.x.now now.w.now (8 + l) (now.i / 16))
+    × ((l : ℕ) → l < 4 → clane_f64 now.v3 l ≡ wrms_lane16_fma now.x.now now.w.now (12 + l) (now.i / 16));
+  wrms_opt_vec16-measure = λ now. now.limit16 - now.i;
+  wrms_opt_vec4 = λ now.
+    (now.limit16 ≤ now.i)
+    × (now.i ≤ now.limit4)
+    × (now.i % 4 ≡ 0)
+    × ((l : ℕ) → l < 4 →
+        clane_f64 now.v_sum l
+        ≡ wrms_lane4_fma now.x.now now.w.now
+            (wrms_combine4_fma now.x.now now.w.now (now.n / 16) l)
+            now.limit16 l ((now.i - now.limit16) / 4));
+  wrms_opt_vec4-measure = λ now. now.limit4 - now.i;
+  wrms_opt_tail = λ now.
+    let b16 = now.n / 16 in
+    let b4 = (now.n - now.limit16) / 4 in
+    let a0 = wrms_lane4_fma now.x.now now.w.now (wrms_combine4_fma now.x.now now.w.now b16 0) now.limit16 0 b4 in
+    let a1 = wrms_lane4_fma now.x.now now.w.now (wrms_combine4_fma now.x.now now.w.now b16 1) now.limit16 1 b4 in
+    let a2 = wrms_lane4_fma now.x.now now.w.now (wrms_combine4_fma now.x.now now.w.now b16 2) now.limit16 2 b4 in
+    let a3 = wrms_lane4_fma now.x.now now.w.now (wrms_combine4_fma now.x.now now.w.now b16 3) now.limit16 3 b4 in
+    let hsum = add binary64 (add binary64 a0 a1) (add binary64 a2 a3) in
+    (now.limit4 ≤ now.i)
+    × (now.i ≤ now.n)
+    × (canonicalize now.acc ≡ wrms_tail_fma now.x.now now.w.now hsum now.limit4 (now.i - now.limit4));
+  wrms_opt_tail-measure = λ now. now.n - now.i;
+}
+
+-- ============================================================================
+-- 2. Minimum Quotient invariants
+-- ============================================================================
+
+abbrev pub min_quotient_f64_base {𝓁} : min_quotient_f64_base-given {𝓁, _}
+min_quotient_f64_base = record {
+  mq_base_loop = λ now.
+    (now.i ≤ now.n)
+    × (canonicalize now.best ≡ canonicalize (min_quot_seq_f64 now.num.now now.denom.now now.i));
+  mq_base_loop-measure = λ now. now.n - now.i;
+}
+
+abbrev pub min_quotient_f64_opt {𝓁} : min_quotient_f64_opt-given {𝓁, _}
+min_quotient_f64_opt = record {
+  mq_opt_vec8 = λ now.
+    (now.i ≤ now.limit8)
+    × (now.i % 8 ≡ 0)
+    × ((l : ℕ) → l < 4 →
+        clane_f64 now.vmin0 l ≡ canonicalize (min_quot_lane8 now.num.now now.denom.now l (now.i / 8)))
+    × ((l : ℕ) → l < 4 →
+        clane_f64 now.vmin1 l ≡ canonicalize (min_quot_lane8 now.num.now now.denom.now (4 + l) (now.i / 8)));
+  mq_opt_vec8-measure = λ now. now.limit8 - now.i;
+  mq_opt_vec4 = λ now.
+    (now.limit8 ≤ now.i)
+    × (now.i ≤ now.limit4)
+    × (now.i % 4 ≡ 0)
+    × ((l : ℕ) → l < 4 →
+        clane_f64 now.vmin l
+        ≡ canonicalize
+            (min_quot_lane4 now.num.now now.denom.now
+                (min_quot_combine2 now.num.now now.denom.now (now.n / 8) l)
+                now.limit8 l ((now.i - now.limit8) / 4)));
+  mq_opt_vec4-measure = λ now. now.limit4 - now.i;
+  mq_opt_tail = λ now.
+    let b8 = now.n / 8 in
+    let b4 = (now.n - now.limit8) / 4 in
+    let a0 = min_quot_lane4 now.num.now now.denom.now (min_quot_combine2 now.num.now now.denom.now b8 0) now.limit8 0 b4 in
+    let a1 = min_quot_lane4 now.num.now now.denom.now (min_quot_combine2 now.num.now now.denom.now b8 1) now.limit8 1 b4 in
+    let a2 = min_quot_lane4 now.num.now now.denom.now (min_quot_combine2 now.num.now now.denom.now b8 2) now.limit8 2 b4 in
+    let a3 = min_quot_lane4 now.num.now now.denom.now (min_quot_combine2 now.num.now now.denom.now b8 3) now.limit8 3 b4 in
+    let hmin = sd_min_f64 (sd_min_f64 a0 a1) (sd_min_f64 a2 a3) in
+    (now.limit4 ≤ now.i)
+    × (now.i ≤ now.n)
+    × (canonicalize now.best ≡ canonicalize (min_quot_tail now.num.now now.denom.now hmin now.limit4 (now.i - now.limit4)));
+  mq_opt_tail-measure = λ now. now.n - now.i;
+}
+
+-- ============================================================================
+-- 3. Constraint Mask invariants
+-- ============================================================================
+
+abbrev ConstrMaskInv : List Float → List Float → List Float → Bool → ℕ → ℕ → Type 0
+ConstrMaskInv c x m_cur viol i n =
+    (i ≤ n)
+    × (length m_cur ≡ n)
+    × ((k : ℕ) → k < i → lane_f64 m_cur k ≡ constr_mask_elem_f64 (lane_f64 c k) (lane_f64 x k))
+    × (viol ≡ constr_any_viol c x i)
+
+abbrev pub constr_mask_f64_base {𝓁} : constr_mask_f64_base-given {𝓁, _}
+constr_mask_f64_base = record {
+  cm_base_loop = λ now.
+    ConstrMaskInv now.c.now now.x.now now.m.old now.violated now.i now.n;
+  cm_base_loop-measure = λ now. now.n - now.i;
+}
+
+abbrev pub constr_mask_f64_opt {𝓁} : constr_mask_f64_opt-given {𝓁, _}
+constr_mask_f64_opt = record {
+  cm_opt_vec8 = λ now.
+    ConstrMaskInv now.c.now now.x.now now.m.old (any (bools now.any_viol)) now.i now.n
+    × (length (bools now.any_viol) ≡ 4);
+  cm_opt_vec8-measure = λ now. now.n - now.i;
+  cm_opt_vec4 = λ now.
+    ConstrMaskInv now.c.now now.x.now now.m.old (any (bools now.any_viol)) now.i now.n
+    × (length (bools now.any_viol) ≡ 4);
+  cm_opt_vec4-measure = λ now. now.n - now.i;
+  cm_opt_tail = λ now.
+    ConstrMaskInv now.c.now now.x.now now.m.old now.violated now.i now.n;
+  cm_opt_tail-measure = λ now. now.n - now.i;
+}
