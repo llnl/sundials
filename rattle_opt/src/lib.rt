@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: BSD-3-Clause
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI bridge for 0-axiom formally proved SUNDIALS Kokkos NVector kernels (`//sundials_kernels:sundials_kernels`).
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sundials_rattle_wrms_norm_f64_base(x: &[f64], w: &[f64]) -> f64
+    requires { length w.now ≡ length x.now }
+{
+    sundials_kernels::wrms_norm_f64_base(x, w)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sundials_rattle_wrms_norm_f64_opt(x: &[f64], w: &[f64]) -> f64
+    requires { length w.now ≡ length x.now }
+{
+    sundials_kernels::wrms_norm_f64_opt(x, w)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sundials_rattle_min_quotient_f64_base(num: &[f64], denom: &[f64]) -> f64
+    requires { length denom.now ≡ length num.now }
+{
+    sundials_kernels::min_quotient_f64_base(num, denom)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sundials_rattle_min_quotient_f64_opt(num: &[f64], denom: &[f64]) -> f64
+    requires { length denom.now ≡ length num.now }
+{
+    sundials_kernels::min_quotient_f64_opt(num, denom)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sundials_rattle_constr_mask_f64_base(c: &[f64], x: &[f64], m: &mut [f64]) -> u32
+    requires { (length x.now ≡ length c.now) × (length m.old ≡ length c.now) }
+    ensures { length m.new ≡ length c.now }
+{
+    sundials_kernels::constr_mask_f64_base(c, x, m)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn sundials_rattle_constr_mask_f64_opt(c: &[f64], x: &[f64], m: &mut [f64]) -> u32
+    requires { (length x.now ≡ length c.now) × (length m.old ≡ length c.now) }
+    ensures { length m.new ≡ length c.now }
+{
+    sundials_kernels::constr_mask_f64_opt(c, x, m)
+}
