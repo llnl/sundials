@@ -1,0 +1,1129 @@
+-- SPDX-License-Identifier: BSD-3-Clause
+from RattleGenerated.Prelude use Some, ThisTarget, ◌≢◌
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.core.specs.Lemmas.Numbers.Simd use get_or-zip_with
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_other, at_set_same
+from Rattle.core.specs.Numbers.Simd use both
+from Rattle.dsp_core.specs.Lemmas.Canon use canon, canon_cond
+from Rattle.dsp_core.specs.Lemmas.DotAlgebra use dot_4way_eq_seq_q
+from Rattle.dsp_core.specs.Lemmas.ErrorFloats use IsFinite, huge, real, tiny
+from Rattle.dsp_core.specs.Lemmas.ErrorLinear use atom, follows, linear, ◌&◌, ◌≤±◌, ◌≺◌
+from Rattle.dsp_core.specs.Lemmas.Estimate use
+    add_product as est_add_product, check as est_check, div as est_div, given as est_given,
+    mul as est_mul
+from Rattle.dsp_core.specs.Lemmas.Near use Near, Near-self, ulp
+from Rattle.dsp_core.specs.Lemmas.SimdLanes use get_or-map-lt
+from Rattle.dsp_core.specs.Lemmas.SimdLanes64 use
+    elem_lane_f64, simd_abs64, simd_cmp64, simd_div64, simd_le64, simd_lt64, simd_mul64,
+    simd_op64, simd_select64
+from RattleFloats.Solve.Rat use
+    alike, atom as qatom, follows as qfollows, lin, ring, square, ◌&◌ as ◌&ℚ◌, ◌✕◌ as ◌✕ℚ◌
+use Rattle.sundials_kernels.crate.needs
+from Rattle.sundials_kernels.specs use
+    any, bools, clane_f64, constr_all_ok_u32, constr_any_viol, constr_mask_elem_f64,
+    constr_violated_f64, constr_violated_q, either, fir_mac_fma64, lane_f64, min_quot_combine2,
+    min_quot_lane4, min_quot_lane8, min_quot_opt_f64, min_quot_q, min_quot_seq_f64, min_quot_step,
+    min_quot_step_q, min_quot_tail, q_abs, q_is_zero, q_min, sd_dbl_max, sd_f64_half, sd_f64_one,
+    sd_f64_three_halves, sd_min_f64, wrms_combine4_fma, wrms_lane16_fma, wrms_lane4_fma,
+    wrms_norm_base_f64, wrms_norm_opt_f64, wrms_sq_lane4_q, wrms_sq_q, wrms_sum_opt_f64,
+    wrms_sum_seq_f64, wrms_tail_fma, zero64
+from RattleIeee.Arithmetic use add, div, mul, mul_add
+from RattleIeee.Compare use eq as float_eq, le as float_le, lt as float_lt
+from RattleIeee.Float use Float, binary64, canonical_nan, canonicalize
+from RattleIntegers.Integer use ℤ
+from native.List use elements, get_elem?, get_or, length, length-map, length-zip_with, replicate, set
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use In, whole, 𝟘 as 𝟘ℝ, ◌*◌ as ◌*ℝ◌, ◌+◌ as ◌+ℝ◌, ◌-◌ as ◌-ℝ◌, ◌≤◌ as ◌≤ℝ◌
+from reals.Rational.Rat use
+    inv, nat, neg as qneg, ℚ, 𝟘, 𝟙, ◌*◌ as ◌*ℚ◌, ◌+◌ as ◌+ℚ◌, ◌-◌ as ◌-ℚ◌, ◌//◌,
+    ◌<◌ as ◌<ℚ◌, ◌≤◌ as ◌≤ℚ◌
+from reals.Rational.RatLaws use ≤_antisymm, ≤_dec
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], map, zip_with, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (with_elements, auto, canon, elements)
+
+-- ============================================================================
+-- Small list & boolean helpers
+-- ============================================================================
+
+sd_get_or_eq : {A : Type 0} (xs ys : List A) (k : ℕ) (d : A)
+    → get_elem? xs k ≡ get_elem? ys k → get_or xs k d ≡ get_or ys k d
+sd_get_or_eq [] [] _ _ _ = refl
+sd_get_or_eq [] (_ ∷ _) zero _ h = grind only h
+sd_get_or_eq [] (_ ∷ ys) (suc k) d h = sd_get_or_eq [] ys k d h
+sd_get_or_eq (_ ∷ _) [] zero _ h = grind only h
+sd_get_or_eq (_ ∷ xs) [] (suc k) d h = sd_get_or_eq xs [] k d h
+sd_get_or_eq (_ ∷ _) (_ ∷ _) zero _ h = grind only h
+sd_get_or_eq (_ ∷ xs) (_ ∷ ys) (suc k) d h = sd_get_or_eq xs ys k d h
+
+sd_get_or_set_same : {A : Type 0} (xs : List A) (i : ℕ) (v d : A)
+    → i < length xs → get_or (set xs i v) i d ≡ v
+sd_get_or_set_same xs i v d hlt =
+    let h = at_set_same xs i v hlt in
+    sd_get_or_some (set xs i v) i v d h
+  where
+    sd_get_or_some : {B : Type 0} (zs : List B) (j : ℕ) (u e : B)
+        → get_elem? zs j ≡ Some u → get_or zs j e ≡ u
+    sd_get_or_some [] _ _ _ hh = grind only hh
+    sd_get_or_some (_ ∷ _) zero _ _ hh = grind only hh
+    sd_get_or_some (_ ∷ zs) (suc j) u e hh = sd_get_or_some zs j u e hh
+
+sd_get_or_set_other : {A : Type 0} (xs : List A) (i k : ℕ) (v d : A)
+    → k ≢ i → get_or (set xs i v) k d ≡ get_or xs k d
+sd_get_or_set_other xs i k v d neq =
+    sd_get_or_eq (set xs i v) xs k d (at_set_other xs i k v neq)
+
+any_zip_either : (a b : List Bool) → length a ≡ length b → any (zip_with either a b) ≡ (any a || any b)
+unfolding zip_with
+any_zip_either [] [] _ = refl
+any_zip_either [] (_ ∷ _) h = grind only h
+any_zip_either (_ ∷ _) [] h = grind only h
+any_zip_either (x ∷ xs) (y ∷ ys) h =
+    let ih = any_zip_either xs ys (omega only h) in
+    elim x as (λ b. (b || y) || any (zip_with either xs ys) ≡ (b || any xs) || (y || any ys)) [
+      | true ↦ refl
+      | false ↦ elim y as (λ c. c || any (zip_with either xs ys) ≡ any xs || (c || any ys)) [
+          | true ↦ elim (any xs) as (λ d. true ≡ d || true) [ | true ↦ refl | false ↦ refl ]
+          | false ↦ ih
+        ]
+    ]
+
+any_4_bools : (b0 b1 b2 b3 : Bool)
+    → (b0 || (b1 || (b2 || (b3 || false)))) ≡ (((b0 || b1) || b2) || b3)
+any_4_bools true _ _ _ = refl
+any_4_bools false true _ _ = refl
+any_4_bools false false true _ = refl
+any_4_bools false false false true = refl
+any_4_bools false false false false = refl
+
+or_assoc5 : (a b0 b1 b2 b3 : Bool)
+    → (a || (((b0 || b1) || b2) || b3)) ≡ ((((a || b0) || b1) || b2) || b3)
+or_assoc5 true _ _ _ _ = refl
+or_assoc5 false _ _ _ _ = refl
+
+any_4 : (xs : List Bool) → length xs ≡ 4
+    → any xs ≡ (((get_or xs 0 false || get_or xs 1 false) || get_or xs 2 false) || get_or xs 3 false)
+any_4 (b0 ∷ b1 ∷ b2 ∷ b3 ∷ []) _ = any_4_bools b0 b1 b2 b3
+any_4 [] h = grind only h
+any_4 (_ ∷ []) h = grind only h
+any_4 (_ ∷ _ ∷ []) h = grind only h
+any_4 (_ ∷ _ ∷ _ ∷ []) h = grind only h
+any_4 (_ ∷ _ ∷ _ ∷ _ ∷ _ ∷ _) h = grind only h
+
+-- ============================================================================
+-- SIMD helper proofs
+-- ============================================================================
+
+pub splat_f64x4-returns {𝓁} : needs.splat_f64x4-returns-goal {𝓁}
+unfolding replicate
+splat_f64x4-returns known l lt =
+    let c : (l ≡ 0) ⊎ (l ≡ 1) ⊎ (l ≡ 2) ⊎ (l ≡ 3) = omega in
+    elim c [
+      | inl e0 ↦ grind_qf only (e0, known.splat.ensures.value)
+      | inr r1 ↦ elim r1 [
+          | inl e1 ↦ grind_qf only (e1, known.splat.ensures.value)
+          | inr r2 ↦ elim r2 [
+              | inl e2 ↦ grind_qf only (e2, known.splat.ensures.value)
+              | inr e3 ↦ grind_qf only (e3, known.splat.ensures.value)
+            ]
+        ]
+    ]
+
+pub add_f64x4-returns {𝓁} : needs.add_f64x4-returns-goal {𝓁}
+add_f64x4-returns known l lt =
+    simd_op64 (add binary64) known.args.a known.args.b known.add.result l
+      known.add.ensures.value
+      (omega only (lt, known.ranges.a-length))
+      (omega only (lt, known.ranges.b-length))
+
+pub mul_f64x4-returns {𝓁} : needs.mul_f64x4-returns-goal {𝓁}
+mul_f64x4-returns known l lt =
+    simd_mul64 known.args.a known.args.b known.mul.result l
+      known.mul.ensures.value
+      (omega only (lt, known.ranges.a-length))
+      (omega only (lt, known.ranges.b-length))
+
+pub min_pair_f64x4-returns {𝓁} : needs.min_pair_f64x4-returns-goal {𝓁}
+min_pair_f64x4-returns known l lt =
+    let hlt = simd_lt64 known.args.b known.args.a known.simd_lt.result l known.simd_lt.ensures.value
+        (omega only (lt, known.ranges.b-length)) (omega only (lt, known.ranges.a-length)) in
+    let hlen = ap length known.simd_lt.ensures.value ∙ length-zip_with float_lt known.args.b known.args.a in
+    let hsel = simd_select64 known.simd_lt.result known.args.b known.args.a known.select.result l
+        known.select.ensures.value (omega only (lt, hlen, known.ranges.a-length, known.ranges.b-length))
+        (omega only (lt, known.ranges.b-length)) (omega only (lt, known.ranges.a-length)) in
+    let hsel_c = ap canonicalize (hsel ∙ ap (λ f. cond f (lane_f64 known.args.b l) (lane_f64 known.args.a l)) hlt) in
+    let hc1 = canon_cond (float_lt (lane_f64 known.args.b l) (lane_f64 known.args.a l))
+        (lane_f64 known.args.b l) (lane_f64 known.args.a l) in
+    let hc2 = canon_cond (float_lt (clane_f64 known.args.b l) (clane_f64 known.args.a l))
+        (clane_f64 known.args.b l) (clane_f64 known.args.a l) in
+    grind only (hsel_c, hc1, hc2, canon)
+
+pub min_quot_step_f64x4-returns {𝓁} : needs.min_quot_step_f64x4-returns-goal {𝓁}
+min_quot_step_f64x4-returns known l lt =
+    let hzero = known.requires.0 l lt in
+    let hone = known.requires.1 l lt in
+    let hlen_eq : length (zip_with float_eq known.args.vd known.args.vzero) ≡ 4 =
+        length-zip_with float_eq known.args.vd known.args.vzero ∙ omega only (known.ranges.vd-length, known.ranges.vzero-length) in
+    let hnz : get_or (bools known.simd_ne-nz.result) l false ≡ not (float_eq (lane_f64 known.args.vd l) zero64) =
+        ap (λ xs. get_or xs l false) known.simd_ne-nz.ensures.value
+        ∙ get_or-map-lt not (zip_with float_eq known.args.vd known.args.vzero) l false false (omega only (lt, hlen_eq))
+        ∙ ap not (get_or-zip_with float_eq known.args.vd known.args.vzero l canonical_nan canonical_nan false
+            (omega only (lt, known.ranges.vd-length)) (omega only (lt, known.ranges.vzero-length)))
+        ∙ ap (λ z. not (float_eq (lane_f64 known.args.vd l) z)) hzero in
+    let hlen_nz : length (bools known.simd_ne-nz.result) ≡ 4 =
+        ap length known.simd_ne-nz.ensures.value
+        ∙ length-map (zip_with float_eq known.args.vd known.args.vzero) not
+        ∙ hlen_eq in
+    let hsd : lane_f64 known.select-safe_d.result l ≡ cond (not (float_eq (lane_f64 known.args.vd l) zero64)) (lane_f64 known.args.vd l) sd_f64_one =
+        simd_select64 known.simd_ne-nz.result known.args.vd known.args.vone known.select-safe_d.result l
+          known.select-safe_d.ensures.value (omega only (lt, hlen_nz))
+          (omega only (lt, known.ranges.vd-length)) (omega only (lt, known.ranges.vone-length))
+        ∙ ap (λ b. cond b (lane_f64 known.args.vd l) (lane_f64 known.args.vone l)) hnz
+        ∙ ap (λ o. cond (not (float_eq (lane_f64 known.args.vd l) zero64)) (lane_f64 known.args.vd l) o) hone in
+    let hq : clane_f64 known.div-q.result l ≡ div binary64 (lane_f64 known.args.vn l) (lane_f64 known.select-safe_d.result l) =
+        simd_div64 known.args.vn known.select-safe_d.result known.div-q.result l known.div-q.ensures.value
+          (omega only (lt, known.ranges.vn-length)) (omega only (lt, known.select-safe_d.range-length)) in
+    let hlt_m : get_or (bools known.simd_lt.result) l false ≡ float_lt (lane_f64 known.div-q.result l) (lane_f64 known.args.vmin l) =
+        simd_lt64 known.div-q.result known.args.vmin known.simd_lt.result l known.simd_lt.ensures.value
+          (omega only (lt, known.div-q.range-length)) (omega only (lt, known.ranges.vmin-length)) in
+    let hlen_lt : length (bools known.simd_lt.result) ≡ 4 =
+        ap length known.simd_lt.ensures.value
+        ∙ length-zip_with float_lt known.div-q.result known.args.vmin
+        ∙ omega only (known.div-q.range-length, known.ranges.vmin-length) in
+    let htake : get_or (bools known.bitand-take.result) l false ≡ (get_or (bools known.simd_ne-nz.result) l false && get_or (bools known.simd_lt.result) l false) =
+        ap (λ xs. get_or xs l false) known.bitand-take.ensures.value
+        ∙ get_or-zip_with both (bools known.simd_ne-nz.result) (bools known.simd_lt.result) l false false false
+            (omega only (lt, hlen_nz)) (omega only (lt, hlen_lt)) in
+    let hlen_take : length (bools known.bitand-take.result) ≡ 4 =
+        ap length known.bitand-take.ensures.value
+        ∙ length-zip_with both (bools known.simd_ne-nz.result) (bools known.simd_lt.result)
+        ∙ omega only (hlen_nz, hlen_lt) in
+    let hres = simd_select64 known.bitand-take.result known.div-q.result known.args.vmin known.select.result l
+        known.select.ensures.value (omega only (lt, hlen_take))
+        (omega only (lt, known.div-q.range-length)) (omega only (lt, known.ranges.vmin-length)) in
+    elim (float_eq (lane_f64 known.args.vd l) zero64) as (λ b. float_eq (lane_f64 known.args.vd l) zero64 ≡ b → clane_f64 known.select.result l ≡ canonicalize (min_quot_step (clane_f64 known.args.vmin l) (lane_f64 known.args.vn l) (lane_f64 known.args.vd l))) [
+      | true ↦ λ heq. grind only (heq, hnz, htake, hres, canon)
+      | false ↦ λ heq.
+          let hcc = canon_cond (float_lt (lane_f64 known.div-q.result l) (lane_f64 known.args.vmin l))
+              (lane_f64 known.div-q.result l) (lane_f64 known.args.vmin l) in
+          let hcc2 = canon_cond (float_lt (div binary64 (lane_f64 known.args.vn l) (lane_f64 known.args.vd l)) (clane_f64 known.args.vmin l))
+              (div binary64 (lane_f64 known.args.vn l) (lane_f64 known.args.vd l)) (clane_f64 known.args.vmin l) in
+          grind only (heq, hnz, hsd, hq, hlt_m, htake, hres, hcc, hcc2, canon)
+    ] refl
+
+pub hmin_f64x4-returns {𝓁} : needs.hmin_f64x4-returns-goal {𝓁}
+hmin_f64x4-returns known =
+    let ha0 : lane_f64 known.args.v 0 ≡ known.element-a.value =
+        sym (elem_lane_f64 known.args.v 0 0 known.element-a.value refl (subst_elem known.to_array-a.ensures.value known.element-a.is)) in
+    let ha1 : lane_f64 known.args.v 1 ≡ known.element-a-2.value =
+        sym (elem_lane_f64 known.args.v 1 1 known.element-a-2.value refl (subst_elem known.to_array-a.ensures.value known.element-a-2.is)) in
+    let ha2 : lane_f64 known.args.v 2 ≡ known.element-a-3.value =
+        sym (elem_lane_f64 known.args.v 2 2 known.element-a-3.value refl (subst_elem known.to_array-a.ensures.value known.element-a-3.is)) in
+    let ha3 : lane_f64 known.args.v 3 ≡ known.element-a-4.value =
+        sym (elem_lane_f64 known.args.v 3 3 known.element-a-4.value refl (subst_elem known.to_array-a.ensures.value known.element-a-4.is)) in
+    let hm01 : canonicalize known.if-a1-a0.m01 ≡ canonicalize (sd_min_f64 (clane_f64 known.args.v 0) (clane_f64 known.args.v 1)) =
+        elim known.if-a1-a0.branch [
+          | inl w ↦ grind only (ha0, ha1, w.m01-is, w.if-a1-a0.is, canon)
+          | inr w ↦ grind only (ha0, ha1, w.m01-is, w.if-a1-a0.is, canon)
+        ] in
+    let hm23 : canonicalize known.if-a3-a2.m23 ≡ canonicalize (sd_min_f64 (clane_f64 known.args.v 2) (clane_f64 known.args.v 3)) =
+        elim known.if-a3-a2.branch [
+          | inl w ↦ grind only (ha2, ha3, w.m23-is, w.if-a3-a2.is, canon)
+          | inr w ↦ grind only (ha2, ha3, w.m23-is, w.if-a3-a2.is, canon)
+        ] in
+    elim known.if-m23-m01.branch [
+      | inl w ↦ grind only (hm01, hm23, w.value-is, w.if-m23-m01.is, canon)
+      | inr w ↦ grind only (hm01, hm23, w.value-is, w.if-m23-m01.is, canon)
+    ]
+  where
+    subst_elem : {a b : List Float} {i : ℕ} {v : Float} → a ≡ b → get_elem? a i ≡ Some v → get_elem? b i ≡ Some v
+    subst_elem eq h = ap (λ xs. get_elem? xs _) (sym eq) ∙ h
+
+pub constr_mask_step_f64x4-returns-clause-mask_len {𝓁} : needs.constr_mask_step_f64x4-returns-clause-mask_len-goal {𝓁}
+constr_mask_step_f64x4-returns-clause-mask_len known =
+    let hl1 = ap length known.simd_gt.ensures.value ∙ length-zip_with float_lt known.args.v15 known.abs-ac.result in
+    let hl2 = ap length known.simd_le.ensures.value ∙ length-zip_with float_le known.mul-prod.result known.args.vzero in
+    let hl3 = ap length known.simd_gt-2.ensures.value ∙ length-zip_with float_lt known.args.v05 known.abs-ac.result in
+    let hl4 = ap length known.simd_lt.ensures.value ∙ length-zip_with float_lt known.mul-prod.result known.args.vzero in
+    let hla1 = ap length known.bitand.ensures.value ∙ length-zip_with both (bools known.simd_gt.result) (bools known.simd_le.result) in
+    let hla2 = ap length known.bitand-2.ensures.value ∙ length-zip_with both (bools known.simd_gt-2.result) (bools known.simd_lt.result) in
+    let hlor = ap length known.bitor-viol.ensures.value ∙ length-zip_with either (bools known.bitand.result) (bools known.bitand-2.result) in
+    omega only (hlor, hla1, hla2, hl1, hl2, hl3, hl4, known.ranges.v15-length, known.ranges.v05-length, known.abs-ac.range-length, known.mul-prod.range-length, known.ranges.vzero-length)
+
+pub constr_mask_step_f64x4-returns-clause-mask_lanes {𝓁} : needs.constr_mask_step_f64x4-returns-clause-mask_lanes-goal {𝓁}
+constr_mask_step_f64x4-returns-clause-mask_lanes known l lt =
+    let h05 = known.requires.0 l lt in
+    let h15 = known.requires.1 l lt in
+    let hz = known.requires.2 l lt in
+    let hac = simd_abs64 known.args.vc known.abs-ac.result l known.abs-ac.ensures.value (omega only (lt, known.ranges.vc-length)) in
+    let hprod = simd_mul64 known.args.vc known.args.vx known.mul-prod.result l known.mul-prod.ensures.value
+        (omega only (lt, known.ranges.vc-length)) (omega only (lt, known.ranges.vx-length)) in
+    let hgt15 = simd_lt64 known.args.v15 known.abs-ac.result known.simd_gt.result l known.simd_gt.ensures.value
+        (omega only (lt, known.ranges.v15-length)) (omega only (lt, known.abs-ac.range-length)) in
+    let hle0 = simd_le64 known.mul-prod.result known.args.vzero known.simd_le.result l known.simd_le.ensures.value
+        (omega only (lt, known.mul-prod.range-length)) (omega only (lt, known.ranges.vzero-length)) in
+    let hgt05 = simd_lt64 known.args.v05 known.abs-ac.result known.simd_gt-2.result l known.simd_gt-2.ensures.value
+        (omega only (lt, known.ranges.v05-length)) (omega only (lt, known.abs-ac.range-length)) in
+    let hlt0 = simd_lt64 known.mul-prod.result known.args.vzero known.simd_lt.result l known.simd_lt.ensures.value
+        (omega only (lt, known.mul-prod.range-length)) (omega only (lt, known.ranges.vzero-length)) in
+    let hl1 = ap length known.simd_gt.ensures.value ∙ length-zip_with float_lt known.args.v15 known.abs-ac.result in
+    let hl2 = ap length known.simd_le.ensures.value ∙ length-zip_with float_le known.mul-prod.result known.args.vzero in
+    let hl3 = ap length known.simd_gt-2.ensures.value ∙ length-zip_with float_lt known.args.v05 known.abs-ac.result in
+    let hl4 = ap length known.simd_lt.ensures.value ∙ length-zip_with float_lt known.mul-prod.result known.args.vzero in
+    let ha1 = ap (λ xs. get_or xs l false) known.bitand.ensures.value
+        ∙ get_or-zip_with both (bools known.simd_gt.result) (bools known.simd_le.result) l false false false
+            (omega only (lt, hl1, known.ranges.v15-length, known.abs-ac.range-length))
+            (omega only (lt, hl2, known.mul-prod.range-length, known.ranges.vzero-length)) in
+    let ha2 = ap (λ xs. get_or xs l false) known.bitand-2.ensures.value
+        ∙ get_or-zip_with both (bools known.simd_gt-2.result) (bools known.simd_lt.result) l false false false
+            (omega only (lt, hl3, known.ranges.v05-length, known.abs-ac.range-length))
+            (omega only (lt, hl4, known.mul-prod.range-length, known.ranges.vzero-length)) in
+    let hla1 = ap length known.bitand.ensures.value ∙ length-zip_with both (bools known.simd_gt.result) (bools known.simd_le.result) in
+    let hla2 = ap length known.bitand-2.ensures.value ∙ length-zip_with both (bools known.simd_gt-2.result) (bools known.simd_lt.result) in
+    let hor = ap (λ xs. get_or xs l false) known.bitor-viol.ensures.value
+        ∙ get_or-zip_with either (bools known.bitand.result) (bools known.bitand-2.result) l false false false
+            (omega only (lt, hla1, hl1, hl2, known.ranges.v15-length, known.abs-ac.range-length, known.mul-prod.range-length, known.ranges.vzero-length))
+            (omega only (lt, hla2, hl3, hl4, known.ranges.v05-length, known.abs-ac.range-length, known.mul-prod.range-length, known.ranges.vzero-length)) in
+    grind only (h05, h15, hz, hac, hprod, hgt15, hle0, hgt05, hlt0, ha1, ha2, hor, canon)
+
+pub constr_mask_step_f64x4-returns-clause-vals {𝓁} : needs.constr_mask_step_f64x4-returns-clause-vals-goal {𝓁}
+constr_mask_step_f64x4-returns-clause-vals known l lt =
+    let hmask = constr_mask_step_f64x4-returns-clause-mask_lanes known l lt in
+    let hlor = constr_mask_step_f64x4-returns-clause-mask_len known in
+    let hsel = simd_select64 known.bitor-viol.result known.args.vone known.args.vzero known.select-mv.result l
+        known.select-mv.ensures.value
+        (omega only (lt, hlor))
+        (omega only (lt, known.ranges.vone-length))
+        (omega only (lt, known.ranges.vzero-length)) in
+    let hone = known.requires.3 l lt in
+    let hzero = known.requires.2 l lt in
+    grind only (hmask, hsel, hone, hzero)
+
+pub mask_or_f64x4-returns-clause-len {𝓁} : needs.mask_or_f64x4-returns-clause-len-goal {𝓁}
+mask_or_f64x4-returns-clause-len known =
+    let hlen = ap length known.bitor.ensures.value ∙ length-zip_with either (bools known.args.a) (bools known.args.b) in
+    omega only (hlen, known.requires.0, known.requires.1)
+
+pub mask_or_f64x4-returns-clause-any_or {𝓁} : needs.mask_or_f64x4-returns-clause-any_or-goal {𝓁}
+mask_or_f64x4-returns-clause-any_or known =
+    ap any known.bitor.ensures.value
+    ∙ any_zip_either (bools known.args.a) (bools known.args.b) (omega only (known.requires.0, known.requires.1))
+
+-- ============================================================================
+-- 1. Weighted RMS Norm loop proofs (`wrms_norm_f64_base` & `wrms_norm_f64_opt`)
+-- ============================================================================
+
+pub wrms_norm_f64_base-wrms_base_loop-preserved {𝓁} : needs.wrms_norm_f64_base-wrms_base_loop-preserved-goal {𝓁}
+wrms_norm_f64_base-wrms_base_loop-preserved known =
+    let inv = known.wrms_base_loop.invariant in
+    let i = known.wrms_base_loop.i in
+    let hsuc : known.i.result ≡ suc i = omega only known.i.is in
+    let hx = elem_lane_f64 known.args.x.now i i known.element-x.value refl known.element-x.is in
+    let hw = elem_lane_f64 known.args.w.now i i known.element-w.value refl known.element-w.is in
+    ( omega
+    , grind only (hsuc, inv.1, hx, hw, known.mul64-t.ensures.value, known.mul64.ensures.value, known.add64-sum.ensures.value, canon)
+    )
+
+wrms16_lane_step :
+    (x w v_old v_new lx lw vt : List Float) (i i_next lane l : ℕ)
+    → i % 16 ≡ 0 → i_next ≡ i + 16 → l < 4
+    → clane_f64 v_old l ≡ wrms_lane16_fma x w lane (i / 16)
+    → lane_f64 lx l ≡ lane_f64 x (i + lane)
+    → lane_f64 lw l ≡ lane_f64 w (i + lane)
+    → clane_f64 vt l ≡ mul binary64 (lane_f64 lx l) (lane_f64 lw l)
+    → clane_f64 v_new l ≡ fir_mac_fma64 (lane_f64 v_old l) (lane_f64 vt l) (lane_f64 vt l)
+    → clane_f64 v_new l ≡ wrms_lane16_fma x w lane (i_next / 16)
+wrms16_lane_step x w v_old v_new lx lw vt i i_next lane l hmod hnext lt ho hx hw ht hf =
+    let hdiv : i_next / 16 ≡ suc (i / 16) = omega only (hmod, hnext) in
+    let hidx : (i / 16) * 16 + lane ≡ i + lane = omega only hmod in
+    grind only (hdiv, hidx, ho, hx, hw, ht, hf, canon)
+
+pub wrms_norm_f64_opt-wrms_opt_vec16-preserved {𝓁} : needs.wrms_norm_f64_opt-wrms_opt_vec16-preserved-goal {𝓁}
+wrms_norm_f64_opt-wrms_opt_vec16-preserved known =
+    let inv = known.wrms_opt_vec16.invariant in
+    let i0 = known.wrms_opt_vec16.i in
+    let x = known.args.x.now in
+    let w = known.args.w.now in
+    ( omega
+    , omega
+    , λ l lt.
+        wrms16_lane_step x w known.wrms_opt_vec16.v0 known.fir_mac_fma_f64x4-v0.result
+          known.load_f64x4.result known.load_f64x4-2.result known.mul_f64x4-t0.result i0 known.i.result l l
+          inv.1 known.i.is lt (inv.2 l lt)
+          (known.load_f64x4.ensures.value l lt)
+          (known.load_f64x4-2.ensures.value l lt)
+          (known.mul_f64x4-t0.ensures.value l lt)
+          (known.fir_mac_fma_f64x4-v0.ensures.value l lt)
+    , λ l lt.
+        wrms16_lane_step x w known.wrms_opt_vec16.v1 known.fir_mac_fma_f64x4-v1.result
+          known.load_f64x4-3.result known.load_f64x4-4.result known.mul_f64x4-t1.result i0 known.i.result (4 + l) l
+          inv.1 known.i.is lt (inv.3 l lt)
+          (known.load_f64x4-3.ensures.value l lt ∙ ap (lane_f64 x) omega)
+          (known.load_f64x4-4.ensures.value l lt ∙ ap (lane_f64 w) omega)
+          (known.mul_f64x4-t1.ensures.value l lt)
+          (known.fir_mac_fma_f64x4-v1.ensures.value l lt)
+    , λ l lt.
+        wrms16_lane_step x w known.wrms_opt_vec16.v2 known.fir_mac_fma_f64x4-v2.result
+          known.load_f64x4-5.result known.load_f64x4-6.result known.mul_f64x4-t2.result i0 known.i.result (8 + l) l
+          inv.1 known.i.is lt (inv.4 l lt)
+          (known.load_f64x4-5.ensures.value l lt ∙ ap (lane_f64 x) omega)
+          (known.load_f64x4-6.ensures.value l lt ∙ ap (lane_f64 w) omega)
+          (known.mul_f64x4-t2.ensures.value l lt)
+          (known.fir_mac_fma_f64x4-v2.ensures.value l lt)
+    , λ l lt.
+        wrms16_lane_step x w known.wrms_opt_vec16.v3 known.fir_mac_fma_f64x4-v3.result
+          known.load_f64x4-7.result known.load_f64x4-8.result known.mul_f64x4-t3.result i0 known.i.result (12 + l) l
+          inv.1 known.i.is lt (inv.5 l lt)
+          (known.load_f64x4-7.ensures.value l lt ∙ ap (lane_f64 x) omega)
+          (known.load_f64x4-8.ensures.value l lt ∙ ap (lane_f64 w) omega)
+          (known.mul_f64x4-t3.ensures.value l lt)
+          (known.fir_mac_fma_f64x4-v3.ensures.value l lt)
+    )
+
+pub wrms_norm_f64_opt-wrms_opt_vec4-preserved {𝓁} : needs.wrms_norm_f64_opt-wrms_opt_vec4-preserved-goal {𝓁}
+wrms_norm_f64_opt-wrms_opt_vec4-preserved known =
+    let inv = known.wrms_opt_vec4.invariant in
+    let i0 = known.wrms_opt_vec4.i in
+    let lim16 = known.limit16.result in
+    let hdiv : (known.i.result - lim16) / 4 ≡ suc ((i0 - lim16) / 4) =
+        omega only (inv.0, inv.2, known.limit16.is, known.i.is) in
+    ( omega
+    , omega
+    , omega
+    , λ l lt.
+        let hidx : lim16 + ((i0 - lim16) / 4) * 4 + l ≡ i0 + l =
+            omega only (inv.0, inv.2, known.limit16.is) in
+        let ho = inv.3 l lt in
+        let hx = known.load_f64x4-9.ensures.value l lt in
+        let hw = known.load_f64x4-10.ensures.value l lt in
+        let ht = known.mul_f64x4-t.ensures.value l lt in
+        let hf = known.fir_mac_fma_f64x4-v_sum.ensures.value l lt in
+        grind only (hdiv, hidx, ho, hx, hw, ht, hf, canon)
+    )
+
+pub wrms_norm_f64_opt-wrms_opt_tail-preserved {𝓁} : needs.wrms_norm_f64_opt-wrms_opt_tail-preserved-goal {𝓁}
+wrms_norm_f64_opt-wrms_opt_tail-preserved known =
+    let inv = known.wrms_opt_tail.invariant in
+    let lim4 = known.limit4.result in
+    let hstep : known.i.result - lim4 ≡ suc (known.wrms_opt_tail.i - lim4) = omega only (inv.0, known.i.is) in
+    let hidx : known.wrms_opt_tail.i ≡ lim4 + (known.wrms_opt_tail.i - lim4) = omega only inv.0 in
+    let hxl = elem_lane_f64 known.args.x.now known.wrms_opt_tail.i known.wrms_opt_tail.i known.element-x.value refl known.element-x.is in
+    let hwl = elem_lane_f64 known.args.w.now known.wrms_opt_tail.i known.wrms_opt_tail.i known.element-w.value refl known.element-w.is in
+    ( omega
+    , omega
+    , grind only (hstep, hidx, inv.2, hxl, hwl, known.mul64-t.ensures.value, known.fir_mac_fma64-acc.ensures.value, canon)
+    )
+
+-- ============================================================================
+-- 2. Minimum Quotient loop proofs (`min_quotient_f64_base` & `_opt`)
+-- ============================================================================
+
+min_quot_step_canon : (a n d : Float)
+    → canonicalize (min_quot_step (canonicalize a) n d) ≡ canonicalize (min_quot_step a n d)
+min_quot_step_canon a n d =
+    elim (float_eq d zero64) [
+      | true ↦ grind only canon
+      | false ↦
+          let q = div binary64 n d in
+          let h1 = canon_cond (float_lt q (canonicalize a)) q (canonicalize a) in
+          let h2 = canon_cond (float_lt q a) q a in
+          grind only (h1, h2, canon)
+    ]
+
+sd_min_canon_l : (a b : Float) → canonicalize (sd_min_f64 (canonicalize a) b) ≡ canonicalize (sd_min_f64 a b)
+sd_min_canon_l a b =
+    let h1 = canon_cond (float_lt b (canonicalize a)) b (canonicalize a) in
+    let h2 = canon_cond (float_lt b a) b a in
+    grind only (h1, h2, canon)
+
+sd_min_canon_r : (a b : Float) → canonicalize (sd_min_f64 a (canonicalize b)) ≡ canonicalize (sd_min_f64 a b)
+sd_min_canon_r a b =
+    let h1 = canon_cond (float_lt (canonicalize b) a) (canonicalize b) a in
+    let h2 = canon_cond (float_lt b a) b a in
+    grind only (h1, h2, canon)
+
+pub min_quotient_f64_base-mq_base_loop-preserved {𝓁} : needs.min_quotient_f64_base-mq_base_loop-preserved-goal {𝓁}
+min_quotient_f64_base-mq_base_loop-preserved known =
+    let inv = known.mq_base_loop.invariant in
+    let i = known.mq_base_loop.i in
+    let hsuc : known.i.result ≡ suc i = omega only known.i.is in
+    let hd = elem_lane_f64 known.args.denom.now i i known.element-denom.value refl known.element-denom.is in
+    ( omega
+    , elim known.if-d-ne0.branch [
+        | inl w ↦
+            let hn = elem_lane_f64 known.args.num.now i i w.element-num.value refl w.element-num.is in
+            elim w.if-q-best.branch [
+              | inl w2 ↦
+                  grind only (hsuc, inv.1, hd, hn, w.best-is, w.if-d-ne0.is, w.div64-q.ensures.value,
+                              w2.best-is, w2.if-q-best.is, min_quot_step_canon, canon)
+              | inr w2 ↦
+                  grind only (hsuc, inv.1, hd, hn, w.best-is, w.if-d-ne0.is, w.div64-q.ensures.value,
+                              w2.best-is, w2.if-q-best.is, min_quot_step_canon, canon)
+            ]
+        | inr w ↦
+            grind only (hsuc, inv.1, hd, w.best-is, w.if-d-ne0.is, min_quot_step_canon, canon)
+      ]
+    )
+
+mq8_lane_step :
+    (num den v_old v_new ln ld : List Float) (i i_next lane l : ℕ)
+    → i % 8 ≡ 0 → i_next ≡ i + 8 → l < 4
+    → clane_f64 v_old l ≡ canonicalize (min_quot_lane8 num den lane (i / 8))
+    → lane_f64 ln l ≡ lane_f64 num (i + lane)
+    → lane_f64 ld l ≡ lane_f64 den (i + lane)
+    → clane_f64 v_new l ≡ canonicalize (min_quot_step (clane_f64 v_old l) (lane_f64 ln l) (lane_f64 ld l))
+    → clane_f64 v_new l ≡ canonicalize (min_quot_lane8 num den lane (i_next / 8))
+mq8_lane_step num den v_old v_new ln ld i i_next lane l hmod hnext lt ho hn hd hst =
+    let hdiv : i_next / 8 ≡ suc (i / 8) = omega only (hmod, hnext) in
+    let hidx : (i / 8) * 8 + lane ≡ i + lane = omega only hmod in
+    grind only (hdiv, hidx, ho, hn, hd, hst, min_quot_step_canon, canon)
+
+pub min_quotient_f64_opt-mq_opt_vec8-preserved {𝓁} : needs.min_quotient_f64_opt-mq_opt_vec8-preserved-goal {𝓁}
+min_quotient_f64_opt-mq_opt_vec8-preserved known =
+    let inv = known.mq_opt_vec8.invariant in
+    let i0 = known.mq_opt_vec8.i in
+    let num = known.args.num.now in
+    let den = known.args.denom.now in
+    ( omega
+    , omega
+    , λ l lt.
+        mq8_lane_step num den known.mq_opt_vec8.vmin0 known.min_quot_step_f64x4-vmin0.result
+          known.load_f64x4.result known.load_f64x4-2.result i0 known.i.result l l
+          inv.1 known.i.is lt (inv.2 l lt)
+          (known.load_f64x4.ensures.value l lt)
+          (known.load_f64x4-2.ensures.value l lt)
+          (known.min_quot_step_f64x4-vmin0.ensures.value l lt)
+    , λ l lt.
+        mq8_lane_step num den known.mq_opt_vec8.vmin1 known.min_quot_step_f64x4-vmin1.result
+          known.load_f64x4-3.result known.load_f64x4-4.result i0 known.i.result (4 + l) l
+          inv.1 known.i.is lt (inv.3 l lt)
+          (known.load_f64x4-3.ensures.value l lt ∙ ap (lane_f64 num) omega)
+          (known.load_f64x4-4.ensures.value l lt ∙ ap (lane_f64 den) omega)
+          (known.min_quot_step_f64x4-vmin1.ensures.value l lt)
+    )
+
+pub min_quotient_f64_opt-mq_opt_vec4-preserved {𝓁} : needs.min_quotient_f64_opt-mq_opt_vec4-preserved-goal {𝓁}
+min_quotient_f64_opt-mq_opt_vec4-preserved known =
+    let inv = known.mq_opt_vec4.invariant in
+    let i0 = known.mq_opt_vec4.i in
+    let lim8 = known.limit8.result in
+    let hdiv : (known.i.result - lim8) / 4 ≡ suc ((i0 - lim8) / 4) =
+        omega only (inv.0, inv.2, known.limit8.is, known.i.is) in
+    ( omega
+    , omega
+    , omega
+    , λ l lt.
+        let hidx : lim8 + ((i0 - lim8) / 4) * 4 + l ≡ i0 + l =
+            omega only (inv.0, inv.2, known.limit8.is) in
+        let ho = inv.3 l lt in
+        let hn = known.load_f64x4-5.ensures.value l lt in
+        let hd = known.load_f64x4-6.ensures.value l lt in
+        let hst = known.min_quot_step_f64x4-vmin.ensures.value l lt in
+        grind only (hdiv, hidx, ho, hn, hd, hst, min_quot_step_canon, canon)
+    )
+
+pub min_quotient_f64_opt-mq_opt_tail-init {𝓁} : needs.min_quotient_f64_opt-mq_opt_tail-init-goal {𝓁}
+min_quotient_f64_opt-mq_opt_tail-init known =
+    let inv4 = known.mq_opt_vec4.invariant in
+    let hi4 : known.mq_opt_vec4.i ≡ known.limit4.result =
+        omega only (inv4.1, inv4.2, known.mq_opt_vec4-test.is, known.limit4.is) in
+    let hb4 : (known.mq_opt_vec4.i - known.limit8.result) / 4 ≡ (known.len-n.result - known.limit8.result) / 4 =
+        omega only (hi4, known.limit8.is, known.limit4.is) in
+    let hsub0 : known.mq_opt_vec4.i - known.limit4.result ≡ 0 = omega only hi4 in
+    let h0 = inv4.3 0 omega in
+    let h1 = inv4.3 1 omega in
+    let h2 = inv4.3 2 omega in
+    let h3 = inv4.3 3 omega in
+    let hm = known.hmin_f64x4-best.ensures.value in
+    ( omega only hi4
+    , omega only (hi4, known.limit4.is)
+    , grind only (hsub0, hb4, h0, h1, h2, h3, hm, sd_min_canon_l, sd_min_canon_r, canon)
+    )
+
+pub min_quotient_f64_opt-mq_opt_tail-preserved {𝓁} : needs.min_quotient_f64_opt-mq_opt_tail-preserved-goal {𝓁}
+min_quotient_f64_opt-mq_opt_tail-preserved known =
+    let inv = known.mq_opt_tail.invariant in
+    let lim4 = known.limit4.result in
+    let i = known.mq_opt_tail.i in
+    let hstep : known.i.result - lim4 ≡ suc (i - lim4) = omega only (inv.0, known.i.is) in
+    let hidx : i ≡ lim4 + (i - lim4) = omega only inv.0 in
+    let hd = elem_lane_f64 known.args.denom.now i i known.element-denom.value refl known.element-denom.is in
+    ( omega
+    , omega
+    , elim known.if-d-ne0.branch [
+        | inl w ↦
+            let hn = elem_lane_f64 known.args.num.now i i w.element-num.value refl w.element-num.is in
+            elim w.if-q-best.branch [
+              | inl w2 ↦
+                  grind only (hstep, hidx, inv.2, hd, hn, w.best-is, w.if-d-ne0.is, w.div64-q.ensures.value,
+                              w2.best-is, w2.if-q-best.is, min_quot_step_canon, canon)
+              | inr w2 ↦
+                  grind only (hstep, hidx, inv.2, hd, hn, w.best-is, w.if-d-ne0.is, w.div64-q.ensures.value,
+                              w2.best-is, w2.if-q-best.is, min_quot_step_canon, canon)
+            ]
+        | inr w ↦
+            grind only (hstep, hidx, inv.2, hd, w.best-is, w.if-d-ne0.is, min_quot_step_canon, canon)
+      ]
+    )
+
+-- Explicit DBL_MAX sentinel theorems when every `denom[i] == 0.0` (including `n == 0`).
+pub min_quot_base_all_zero_eq_dbl_max :
+    (num den : List Float) (n : ℕ)
+    → ((k : ℕ) → k < n → float_eq (lane_f64 den k) zero64 ≡ true)
+    → min_quot_seq_f64 num den n ≡ sd_dbl_max
+min_quot_base_all_zero_eq_dbl_max _ _ zero _ = refl
+min_quot_base_all_zero_eq_dbl_max num den (suc k) hz =
+    let ih = min_quot_base_all_zero_eq_dbl_max num den k (λ j hlt. hz j omega) in
+    let hk = hz k omega in
+    grind only (ih, hk)
+
+min_quot_lane8_all_zero :
+    (num den : List Float) (lane b : ℕ)
+    → ((m : ℕ) → m < b → float_eq (lane_f64 den (m * 8 + lane)) zero64 ≡ true)
+    → min_quot_lane8 num den lane b ≡ sd_dbl_max
+min_quot_lane8_all_zero _ _ _ zero _ = refl
+min_quot_lane8_all_zero num den lane (suc b) hz =
+    let ih = min_quot_lane8_all_zero num den lane b (λ m hlt. hz m omega) in
+    let hk = hz b omega in
+    grind only (ih, hk)
+
+min_quot_lane4_all_zero :
+    (num den : List Float) (init : Float) (start l b : ℕ)
+    → ((m : ℕ) → m < b → float_eq (lane_f64 den (start + m * 4 + l)) zero64 ≡ true)
+    → min_quot_lane4 num den init start l b ≡ init
+min_quot_lane4_all_zero _ _ _ _ _ zero _ = refl
+min_quot_lane4_all_zero num den init start l (suc b) hz =
+    let ih = min_quot_lane4_all_zero num den init start l b (λ m hlt. hz m omega) in
+    let hk = hz b omega in
+    grind only (ih, hk)
+
+min_quot_tail_all_zero :
+    (num den : List Float) (acc : Float) (start count : ℕ)
+    → ((m : ℕ) → m < count → float_eq (lane_f64 den (start + m)) zero64 ≡ true)
+    → min_quot_tail num den acc start count ≡ acc
+min_quot_tail_all_zero _ _ _ _ zero _ = refl
+min_quot_tail_all_zero num den acc start (suc count) hz =
+    let ih = min_quot_tail_all_zero num den acc start count (λ m hlt. hz m omega) in
+    let hk = hz count omega in
+    grind only (ih, hk)
+
+pub min_quot_opt_all_zero_eq_dbl_max :
+    (num den : List Float) (n : ℕ)
+    → ((k : ℕ) → k < n → float_eq (lane_f64 den k) zero64 ≡ true)
+    → min_quot_opt_f64 num den n ≡ sd_dbl_max
+min_quot_opt_all_zero_eq_dbl_max num den n hz =
+    let b8 = n / 8 in
+    let lim8 = b8 * 8 in
+    let b4 = (n - lim8) / 4 in
+    let lim4 = lim8 + b4 * 4 in
+    let l0 = min_quot_lane8_all_zero num den 0 b8 (λ m hlt. hz (m * 8 + 0) omega) in
+    let l1 = min_quot_lane8_all_zero num den 1 b8 (λ m hlt. hz (m * 8 + 1) omega) in
+    let l2 = min_quot_lane8_all_zero num den 2 b8 (λ m hlt. hz (m * 8 + 2) omega) in
+    let l3 = min_quot_lane8_all_zero num den 3 b8 (λ m hlt. hz (m * 8 + 3) omega) in
+    let l4 = min_quot_lane8_all_zero num den 4 b8 (λ m hlt. hz (m * 8 + 4) omega) in
+    let l5 = min_quot_lane8_all_zero num den 5 b8 (λ m hlt. hz (m * 8 + 5) omega) in
+    let l6 = min_quot_lane8_all_zero num den 6 b8 (λ m hlt. hz (m * 8 + 6) omega) in
+    let l7 = min_quot_lane8_all_zero num den 7 b8 (λ m hlt. hz (m * 8 + 7) omega) in
+    let a0 = min_quot_lane4_all_zero num den (min_quot_combine2 num den b8 0) lim8 0 b4 (λ m hlt. hz (lim8 + m * 4 + 0) omega) in
+    let a1 = min_quot_lane4_all_zero num den (min_quot_combine2 num den b8 1) lim8 1 b4 (λ m hlt. hz (lim8 + m * 4 + 1) omega) in
+    let a2 = min_quot_lane4_all_zero num den (min_quot_combine2 num den b8 2) lim8 2 b4 (λ m hlt. hz (lim8 + m * 4 + 2) omega) in
+    let a3 = min_quot_lane4_all_zero num den (min_quot_combine2 num den b8 3) lim8 3 b4 (λ m hlt. hz (lim8 + m * 4 + 3) omega) in
+    let a0_s = min_quot_lane4 num den (min_quot_combine2 num den b8 0) lim8 0 b4 in
+    let a1_s = min_quot_lane4 num den (min_quot_combine2 num den b8 1) lim8 1 b4 in
+    let a2_s = min_quot_lane4 num den (min_quot_combine2 num den b8 2) lim8 2 b4 in
+    let a3_s = min_quot_lane4 num den (min_quot_combine2 num den b8 3) lim8 3 b4 in
+    let hmin = sd_min_f64 (sd_min_f64 a0_s a1_s) (sd_min_f64 a2_s a3_s) in
+    let ht = min_quot_tail_all_zero num den hmin lim4 (n - lim4) (λ m hlt. hz (lim4 + m) omega) in
+    let hself : sd_min_f64 sd_dbl_max sd_dbl_max ≡ sd_dbl_max = refl in
+    grind only (l0, l1, l2, l3, l4, l5, l6, l7, a0, a1, a2, a3, ht, hself)
+
+-- ============================================================================
+-- 3. Constraint Mask loop proofs (`base` & `opt` proved lane-for-lane equivalent!)
+-- ============================================================================
+
+pub constr_mask_f64_base-cm_base_loop-preserved {𝓁} : needs.constr_mask_f64_base-cm_base_loop-preserved-goal {𝓁}
+constr_mask_f64_base-cm_base_loop-preserved known =
+    let inv = known.cm_base_loop.invariant in
+    let i = known.cm_base_loop.i in
+    let hsuc : known.i.result ≡ suc i = omega only known.i.is in
+    let hc = elem_lane_f64 known.args.c.now i i known.element-c.value refl known.element-c.is in
+    let hx = elem_lane_f64 known.args.x.now i i known.element-x.value refl known.element-x.is in
+    let hilt : i < length known.cm_base_loop.m = omega only (known.cm_base_loop-test.is, inv.1) in
+    let hval : lane_f64 known.if-constr_violated_scalar.m i ≡ constr_mask_elem_f64 (lane_f64 known.args.c.now i) (lane_f64 known.args.x.now i) =
+        elim known.if-constr_violated_scalar.branch [
+          | inl w ↦
+              let hset = ap (λ ys. lane_f64 ys i) w.m-is ∙ sd_get_or_set_same known.cm_base_loop.m i sd_f64_one canonical_nan hilt in
+              grind only (hc, hx, hset, w.if-constr_violated_scalar.is, known.constr_violated_scalar.ensures.value)
+          | inr w ↦
+              let hset = ap (λ ys. lane_f64 ys i) w.m-is ∙ sd_get_or_set_same known.cm_base_loop.m i zero64 canonical_nan hilt in
+              grind only (hc, hx, hset, w.if-constr_violated_scalar.is, known.constr_violated_scalar.ensures.value)
+        ] in
+    let hother : (k : ℕ) → k ≢ i → lane_f64 known.if-constr_violated_scalar.m k ≡ lane_f64 known.cm_base_loop.m k =
+        λ k neq.
+          elim known.if-constr_violated_scalar.branch [
+            | inl w ↦ ap (λ ys. lane_f64 ys k) w.m-is ∙ sd_get_or_set_other known.cm_base_loop.m i k sd_f64_one canonical_nan neq
+            | inr w ↦ ap (λ ys. lane_f64 ys k) w.m-is ∙ sd_get_or_set_other known.cm_base_loop.m i k zero64 canonical_nan neq
+          ] in
+    let hviol : known.if-constr_violated_scalar.violated ≡ constr_any_viol known.args.c.now known.args.x.now known.i.result =
+        elim known.if-constr_violated_scalar.branch [
+          | inl w ↦
+              let hv = known.constr_violated_scalar.ensures.value in
+              let htrue : constr_violated_f64 (lane_f64 known.args.c.now i) (lane_f64 known.args.x.now i) ≡ true =
+                  grind only (hc, hx, hv, w.if-constr_violated_scalar.is) in
+              elim (constr_any_viol known.args.c.now known.args.x.now i) [
+                | true ↦ grind only (hsuc, htrue, w.violated-is)
+                | false ↦ grind only (hsuc, htrue, w.violated-is)
+              ]
+          | inr w ↦
+              let hv = known.constr_violated_scalar.ensures.value in
+              let hfalse : constr_violated_f64 (lane_f64 known.args.c.now i) (lane_f64 known.args.x.now i) ≡ false =
+                  grind only (hc, hx, hv, w.if-constr_violated_scalar.is) in
+              elim (constr_any_viol known.args.c.now known.args.x.now i) as (λ b. constr_any_viol known.args.c.now known.args.x.now i ≡ b → known.if-constr_violated_scalar.violated ≡ constr_any_viol known.args.c.now known.args.x.now known.i.result) [
+                | true ↦ λ hb. grind only (hsuc, hb, hfalse, inv.3, w.violated-is)
+                | false ↦ λ hb. grind only (hsuc, hb, hfalse, inv.3, w.violated-is)
+              ] refl
+        ] in
+    ( omega
+    , omega only (known.if-constr_violated_scalar.m-keeps_length, inv.1)
+    , λ k hlt.
+        let sp : (k < i) ⊎ (k ≡ i) = omega only (hlt, known.i.is) in
+        elim sp [
+          | inl lt ↦ hother k omega ∙ inv.2 k lt
+          | inr eq ↦ grind_qf only (eq, hval)
+        ]
+    , hviol
+    )
+
+cm_opt_step4 :
+    (c x m_cur m_new lc lx mv : List Float) (av_old av_new vmask : List ℤ) (i i_next n : ℕ)
+    → i ≤ n → i + 4 ≤ n → i_next ≡ i + 4
+    → length m_cur ≡ n → length m_new ≡ length m_cur
+    → length (bools vmask) ≡ 4
+    → ((k : ℕ) → k < i → lane_f64 m_cur k ≡ constr_mask_elem_f64 (lane_f64 c k) (lane_f64 x k))
+    → any (bools av_old) ≡ constr_any_viol c x i
+    → ((l : ℕ) → l < 4 → lane_f64 lc l ≡ lane_f64 c (i + l))
+    → ((l : ℕ) → l < 4 → lane_f64 lx l ≡ lane_f64 x (i + l))
+    → ((l : ℕ) → l < 4 → get_or (bools vmask) l false ≡ constr_violated_f64 (lane_f64 lc l) (lane_f64 lx l))
+    → ((l : ℕ) → l < 4 → lane_f64 mv l ≡ constr_mask_elem_f64 (lane_f64 lc l) (lane_f64 lx l))
+    → ((l : ℕ) → l < 4 → lane_f64 m_new (i + l) ≡ lane_f64 mv l)
+    → ((k : ℕ) → k < i → lane_f64 m_new k ≡ lane_f64 m_cur k)
+    → any (bools av_new) ≡ (any (bools av_old) || any (bools vmask))
+    → (i_next ≤ n)
+      × (length m_new ≡ n)
+      × ((k : ℕ) → k < i_next → lane_f64 m_new k ≡ constr_mask_elem_f64 (lane_f64 c k) (lane_f64 x k))
+      × (any (bools av_new) ≡ constr_any_viol c x i_next)
+cm_opt_step4 c x m_cur m_new lc lx mv av_old av_new vmask i i_next n
+    h_le h_rem h_next h_lm h_lm' hlb h_prev h_av h_lc h_lx h_vm h_mv h_wr h_bef h_or =
+    let h4 = any_4 (bools vmask) hlb in
+    let hv0 : get_or (bools vmask) 0 false ≡ constr_violated_f64 (lane_f64 c i) (lane_f64 x i) =
+        h_vm 0 omega ∙ grind only (h_lc 0 omega, h_lx 0 omega) in
+    let hv1 : get_or (bools vmask) 1 false ≡ constr_violated_f64 (lane_f64 c (suc i)) (lane_f64 x (suc i)) =
+        h_vm 1 omega ∙ grind only (h_lc 1 omega, h_lx 1 omega) in
+    let hv2 : get_or (bools vmask) 2 false ≡ constr_violated_f64 (lane_f64 c (suc (suc i))) (lane_f64 x (suc (suc i))) =
+        h_vm 2 omega ∙ grind only (h_lc 2 omega, h_lx 2 omega) in
+    let hv3 : get_or (bools vmask) 3 false ≡ constr_violated_f64 (lane_f64 c (suc (suc (suc i)))) (lane_f64 x (suc (suc (suc i)))) =
+        h_vm 3 omega ∙ grind only (h_lc 3 omega, h_lx 3 omega) in
+    let hi4 : i_next ≡ suc (suc (suc (suc i))) = omega only h_next in
+    let h_av_new : any (bools av_new) ≡ constr_any_viol c x i_next =
+        h_or
+        ∙ ap (λ u. u || any (bools vmask)) h_av
+        ∙ ap (λ v. constr_any_viol c x i || v) (h4 ∙ grind_qf only (hv0, hv1, hv2, hv3))
+        ∙ or_assoc5 (constr_any_viol c x i)
+            (constr_violated_f64 (lane_f64 c i) (lane_f64 x i))
+            (constr_violated_f64 (lane_f64 c (suc i)) (lane_f64 x (suc i)))
+            (constr_violated_f64 (lane_f64 c (suc (suc i))) (lane_f64 x (suc (suc i))))
+            (constr_violated_f64 (lane_f64 c (suc (suc (suc i)))) (lane_f64 x (suc (suc (suc i)))))
+        ∙ sym (ap (constr_any_viol c x) hi4) in
+    ( omega
+    , omega
+    , λ k hlt.
+        let sp : (k < i) ⊎ (i ≤ k) = omega in
+        elim sp [
+          | inl lt ↦ h_bef k lt ∙ h_prev k lt
+          | inr ge ↦
+              let l = k - i in
+              let l_lt : l < 4 = omega in
+              let eq_k : i + l ≡ k = omega in
+              grind only (eq_k, h_wr l l_lt, h_mv l l_lt, h_lc l l_lt, h_lx l l_lt)
+        ]
+    , h_av_new
+    )
+
+pub constr_mask_f64_opt-cm_opt_vec8-init {𝓁} : needs.constr_mask_f64_opt-cm_opt_vec8-init-goal {𝓁}
+unfolding replicate
+constr_mask_f64_opt-cm_opt_vec8-init known =
+    ( ( omega
+      , omega only (known.requires.1, known.len-n.ensures.value)
+      , λ k hlt. absurd (omega only hlt)
+      , ap any known.splat-any_viol.ensures.value
+      )
+    , ap length known.splat-any_viol.ensures.value
+    )
+
+pub constr_mask_f64_opt-cm_opt_vec8-preserved {𝓁} : needs.constr_mask_f64_opt-cm_opt_vec8-preserved-goal {𝓁}
+constr_mask_f64_opt-cm_opt_vec8-preserved known =
+    let inv = known.cm_opt_vec8.invariant.0 in
+    let i0 = known.cm_opt_vec8.i in
+    let mid =
+      cm_opt_step4 known.args.c.now known.args.x.now
+        known.cm_opt_vec8.m known.borrow-store_f64x4.new
+        known.load_f64x4.result known.load_f64x4-2.result known.constr_mask_step_f64x4-v0.result.1
+        known.cm_opt_vec8.any_viol known.mask_or_f64x4-any_viol.result known.constr_mask_step_f64x4-v0.result.0
+        i0 (i0 + 4) known.len-n.result
+        inv.0 omega omega inv.1 known.store_f64x4.ensures.len known.constr_mask_step_f64x4-v0.ensures.mask_len
+        inv.2 inv.3 known.load_f64x4.ensures.value known.load_f64x4-2.ensures.value
+        known.constr_mask_step_f64x4-v0.ensures.mask_lanes known.constr_mask_step_f64x4-v0.ensures.vals
+        known.store_f64x4.ensures.inside known.store_f64x4.ensures.before
+        known.mask_or_f64x4-any_viol.ensures.any_or in
+    ( cm_opt_step4 known.args.c.now known.args.x.now
+        known.borrow-store_f64x4.new known.borrow-store_f64x4-2.new
+        known.load_f64x4-3.result known.load_f64x4-4.result known.constr_mask_step_f64x4-v1.result.1
+        known.mask_or_f64x4-any_viol.result known.mask_or_f64x4-any_viol-2.result known.constr_mask_step_f64x4-v1.result.0
+        (i0 + 4) known.i.result known.len-n.result
+        mid.0 omega omega mid.1 known.store_f64x4-2.ensures.len known.constr_mask_step_f64x4-v1.ensures.mask_len
+        mid.2 mid.3 known.load_f64x4-3.ensures.value known.load_f64x4-4.ensures.value
+        known.constr_mask_step_f64x4-v1.ensures.mask_lanes known.constr_mask_step_f64x4-v1.ensures.vals
+        known.store_f64x4-2.ensures.inside known.store_f64x4-2.ensures.before
+        known.mask_or_f64x4-any_viol-2.ensures.any_or
+    , known.mask_or_f64x4-any_viol-2.ensures.len
+    )
+
+pub constr_mask_f64_opt-cm_opt_vec4-preserved {𝓁} : needs.constr_mask_f64_opt-cm_opt_vec4-preserved-goal {𝓁}
+constr_mask_f64_opt-cm_opt_vec4-preserved known =
+    let inv = known.cm_opt_vec4.invariant.0 in
+    ( cm_opt_step4 known.args.c.now known.args.x.now
+        known.cm_opt_vec4.m known.borrow-store_f64x4-3.new
+        known.load_f64x4-5.result known.load_f64x4-6.result known.constr_mask_step_f64x4-v0-2.result.1
+        known.cm_opt_vec4.any_viol known.mask_or_f64x4-any_viol-3.result known.constr_mask_step_f64x4-v0-2.result.0
+        known.cm_opt_vec4.i known.i.result known.len-n.result
+        inv.0 omega known.i.is inv.1 known.store_f64x4-3.ensures.len known.constr_mask_step_f64x4-v0-2.ensures.mask_len
+        inv.2 inv.3 known.load_f64x4-5.ensures.value known.load_f64x4-6.ensures.value
+        known.constr_mask_step_f64x4-v0-2.ensures.mask_lanes known.constr_mask_step_f64x4-v0-2.ensures.vals
+        known.store_f64x4-3.ensures.inside known.store_f64x4-3.ensures.before
+        known.mask_or_f64x4-any_viol-3.ensures.any_or
+    , known.mask_or_f64x4-any_viol-3.ensures.len
+    )
+
+pub constr_mask_f64_opt-cm_opt_tail-preserved {𝓁} : needs.constr_mask_f64_opt-cm_opt_tail-preserved-goal {𝓁}
+constr_mask_f64_opt-cm_opt_tail-preserved known =
+    let inv = known.cm_opt_tail.invariant in
+    let i = known.cm_opt_tail.i in
+    let hsuc : known.i.result ≡ suc i = omega only known.i.is in
+    let hc = elem_lane_f64 known.args.c.now i i known.element-c.value refl known.element-c.is in
+    let hx = elem_lane_f64 known.args.x.now i i known.element-x.value refl known.element-x.is in
+    let hilt : i < length known.cm_opt_tail.m = omega only (known.cm_opt_tail-test.is, inv.1) in
+    let hval : lane_f64 known.if-constr_violated_scalar.m i ≡ constr_mask_elem_f64 (lane_f64 known.args.c.now i) (lane_f64 known.args.x.now i) =
+        elim known.if-constr_violated_scalar.branch [
+          | inl w ↦
+              let hset = ap (λ ys. lane_f64 ys i) w.m-is ∙ sd_get_or_set_same known.cm_opt_tail.m i sd_f64_one canonical_nan hilt in
+              grind only (hc, hx, hset, w.if-constr_violated_scalar.is, known.constr_violated_scalar.ensures.value)
+          | inr w ↦
+              let hset = ap (λ ys. lane_f64 ys i) w.m-is ∙ sd_get_or_set_same known.cm_opt_tail.m i zero64 canonical_nan hilt in
+              grind only (hc, hx, hset, w.if-constr_violated_scalar.is, known.constr_violated_scalar.ensures.value)
+        ] in
+    let hother : (k : ℕ) → k ≢ i → lane_f64 known.if-constr_violated_scalar.m k ≡ lane_f64 known.cm_opt_tail.m k =
+        λ k neq.
+          elim known.if-constr_violated_scalar.branch [
+            | inl w ↦ ap (λ ys. lane_f64 ys k) w.m-is ∙ sd_get_or_set_other known.cm_opt_tail.m i k sd_f64_one canonical_nan neq
+            | inr w ↦ ap (λ ys. lane_f64 ys k) w.m-is ∙ sd_get_or_set_other known.cm_opt_tail.m i k zero64 canonical_nan neq
+          ] in
+    let hviol : known.if-constr_violated_scalar.violated ≡ constr_any_viol known.args.c.now known.args.x.now known.i.result =
+        elim known.if-constr_violated_scalar.branch [
+          | inl w ↦
+              let hv = known.constr_violated_scalar.ensures.value in
+              let htrue : constr_violated_f64 (lane_f64 known.args.c.now i) (lane_f64 known.args.x.now i) ≡ true =
+                  grind only (hc, hx, hv, w.if-constr_violated_scalar.is) in
+              elim (constr_any_viol known.args.c.now known.args.x.now i) [
+                | true ↦ grind only (hsuc, htrue, w.violated-is)
+                | false ↦ grind only (hsuc, htrue, w.violated-is)
+              ]
+          | inr w ↦
+              let hv = known.constr_violated_scalar.ensures.value in
+              let hfalse : constr_violated_f64 (lane_f64 known.args.c.now i) (lane_f64 known.args.x.now i) ≡ false =
+                  grind only (hc, hx, hv, w.if-constr_violated_scalar.is) in
+              elim (constr_any_viol known.args.c.now known.args.x.now i) as (λ b. constr_any_viol known.args.c.now known.args.x.now i ≡ b → known.if-constr_violated_scalar.violated ≡ constr_any_viol known.args.c.now known.args.x.now known.i.result) [
+                | true ↦ λ hb. grind only (hsuc, hb, hfalse, inv.3, w.violated-is)
+                | false ↦ λ hb. grind only (hsuc, hb, hfalse, inv.3, w.violated-is)
+              ] refl
+        ] in
+    ( omega
+    , omega only (known.if-constr_violated_scalar.m-keeps_length, inv.1)
+    , λ k hlt.
+        let sp : (k < i) ⊎ (k ≡ i) = omega only (hlt, known.i.is) in
+        elim sp [
+          | inl lt ↦ hother k omega ∙ inv.2 k lt
+          | inr eq ↦ grind_qf only (eq, hval)
+        ]
+    , hviol
+    )
+
+-- ============================================================================
+-- 4. Exact ℚ mathematical & algebraic theorems (0 axioms)
+-- ============================================================================
+
+-- 4a. Weighted sum of squares is non-negative: 0 <= sum_i (x_i * w_i)^2.
+pub wrms_sq_nonneg_q : (x w : ℕ → ℚ) (n : ℕ) → 𝟘 ≤ℚ wrms_sq_q x w n
+wrms_sq_nonneg_q _ _ zero = lin tt (reify qatom) unfold qfollows in tt
+wrms_sq_nonneg_q x w (suc n) =
+    let ih = wrms_sq_nonneg_q x w n in
+    let hsq = square (x n *ℚ w n) in
+    lin (ih &ℚ hsq) (reify qatom) unfold qfollows in tt
+
+-- 4b. Homogeneity of weighted square sum: sum ((alpha * x_i) * w_i)^2 = alpha^2 * sum (x_i * w_i)^2.
+pub wrms_sq_scale_q :
+    (x w : ℕ → ℚ) (alpha : ℚ) (n : ℕ)
+    → wrms_sq_q (λ k. alpha *ℚ x k) w n ≡ (alpha *ℚ alpha) *ℚ wrms_sq_q x w n
+wrms_sq_scale_q _ _ _ zero = ring (reify qatom) unfold alike in tt
+wrms_sq_scale_q x w alpha (suc n) =
+    let ih = wrms_sq_scale_q x w alpha n in
+    ap (λ acc. acc +ℚ ((alpha *ℚ x n) *ℚ w n) *ℚ ((alpha *ℚ x n) *ℚ w n)) ih
+    ∙ ring (reify qatom) unfold alike in tt
+
+-- 4c. 4-way striped weighted square sum equals sequential sum in ℚ (reuses `dsp_core.dot_4way_eq_seq_q`).
+pub wrms_4way_eq_seq_q :
+    (x w : ℕ → ℚ) (b : ℕ)
+    → (wrms_sq_lane4_q x w 0 b +ℚ wrms_sq_lane4_q x w 1 b)
+      +ℚ (wrms_sq_lane4_q x w 2 b +ℚ wrms_sq_lane4_q x w 3 b)
+      ≡ wrms_sq_q x w (b * 4)
+wrms_4way_eq_seq_q x w b = dot_4way_eq_seq_q (λ k. x k *ℚ w k) (λ k. x k *ℚ w k) b
+
+-- 4d. Exact ℚ minimum-quotient lower-bound theorem: min_quot_q <= num_k / denom_k for every denom_k != 0.
+q_min_le_l_case : (a b : ℚ) → (d : (a ≤ℚ b) ⊎ (b <ℚ a)) → elim d [ | inl _ ↦ a | inr _ ↦ b ] ≤ℚ a
+q_min_le_l_case a b (inl _) = lin tt (reify qatom) unfold qfollows in tt
+q_min_le_l_case a b (inr blta) = lin blta (reify qatom) unfold qfollows in tt
+
+q_min_le_l : (a b : ℚ) → q_min a b ≤ℚ a
+q_min_le_l a b = q_min_le_l_case a b (≤_dec a b)
+
+q_min_le_r_case : (a b : ℚ) → (d : (a ≤ℚ b) ⊎ (b <ℚ a)) → elim d [ | inl _ ↦ a | inr _ ↦ b ] ≤ℚ b
+q_min_le_r_case a b (inl aleb) = aleb
+q_min_le_r_case a b (inr _) = lin tt (reify qatom) unfold qfollows in tt
+
+q_min_le_r : (a b : ℚ) → q_min a b ≤ℚ b
+q_min_le_r a b = q_min_le_r_case a b (≤_dec a b)
+
+q_is_zero_false_case : (d : ℚ) → d ≢ 𝟘
+    → (d1 : (d ≤ℚ 𝟘) ⊎ (𝟘 <ℚ d)) → (d2 : (𝟘 ≤ℚ d) ⊎ (d <ℚ 𝟘))
+    → elim d1 [ | inl _ ↦ elim d2 [ | inl _ ↦ true | inr _ ↦ false ] | inr _ ↦ false ] ≡ false
+q_is_zero_false_case d neq (inl le0) (inl ge0) = absurd (neq (≤_antisymm d 𝟘 le0 ge0))
+q_is_zero_false_case _ _ (inl _) (inr _) = refl
+q_is_zero_false_case _ _ (inr _) _ = refl
+
+q_is_zero_false_of_neq : (d : ℚ) → d ≢ 𝟘 → q_is_zero d ≡ false
+q_is_zero_false_of_neq d neq = q_is_zero_false_case d neq (≤_dec d 𝟘) (≤_dec 𝟘 d)
+
+min_quot_step_le_acc : (acc num den : ℚ) → min_quot_step_q acc num den ≤ℚ acc
+min_quot_step_le_acc acc num den =
+    elim (q_is_zero den) as (λ b. cond b acc (q_min acc (num *ℚ inv den)) ≤ℚ acc) [
+      | true ↦ lin tt (reify qatom) unfold qfollows in tt
+      | false ↦ q_min_le_l acc (num *ℚ inv den)
+    ]
+
+pub min_quotient_le_elem_q :
+    (num den : ℕ → ℚ) (init : ℚ) (n k : ℕ)
+    → k < n → den k ≢ 𝟘
+    → min_quot_q num den init n ≤ℚ num k *ℚ inv (den k)
+min_quotient_le_elem_q _ _ _ zero _ hlt _ = absurd (omega only hlt)
+min_quotient_le_elem_q num den init (suc n) k hlt hnz =
+    let sp : (k < n) ⊎ (k ≡ n) = omega only hlt in
+    elim sp [
+      | inl lt_n ↦
+          let ih = min_quotient_le_elem_q num den init n k lt_n hnz in
+          let hstep = min_quot_step_le_acc (min_quot_q num den init n) (num n) (den n) in
+          lin (hstep &ℚ ih) (reify qatom) unfold qfollows in tt
+      | inr eq_n ↦
+          let hnz_n : den n ≢ 𝟘 = λ h. hnz (ap den eq_n ∙ h) in
+          let hzf = q_is_zero_false_of_neq (den n) hnz_n in
+          let hle_n : min_quot_step_q (min_quot_q num den init n) (num n) (den n) ≤ℚ num n *ℚ inv (den n) =
+              subst_le
+                (ap (λ b. cond b (min_quot_q num den init n) (q_min (min_quot_q num den init n) (num n *ℚ inv (den n))) ≤ℚ num n *ℚ inv (den n)) hzf)
+                (q_min_le_r (min_quot_q num den init n) (num n *ℚ inv (den n))) in
+          subst_le
+            (ap (λ j. min_quot_q num den init (suc n) ≤ℚ num j *ℚ inv (den j)) eq_n)
+            hle_n
+    ]
+  where
+    subst_le : {P Q : Type 0} → P ≡ Q → Q → P
+    subst_le eq q = std.Path.subst⁻¹ (λ X. X) eq q
+
+-- 4e. Exact ℚ positive-scaling theorem for min-quotient: scaling `num` & `init` by k > 0 scales result by k.
+q_min_scale_pos_case : (k a b : ℚ) → 𝟘 <ℚ k
+    → (d1 : (k *ℚ a ≤ℚ k *ℚ b) ⊎ (k *ℚ b <ℚ k *ℚ a))
+    → (d2 : (a ≤ℚ b) ⊎ (b <ℚ a))
+    → elim d1 [ | inl _ ↦ k *ℚ a | inr _ ↦ k *ℚ b ] ≡ k *ℚ elim d2 [ | inl _ ↦ a | inr _ ↦ b ]
+q_min_scale_pos_case _ _ _ _ (inl _) (inl _) = refl
+q_min_scale_pos_case k a b hpos (inl hkab) (inr hba) =
+    let hdiff : 𝟘 <ℚ a -ℚ b = lin hba (reify qatom) unfold qfollows in tt in
+    absurd (lin (hkab &ℚ (hpos ✕ℚ hdiff)) (reify qatom) unfold qfollows in tt)
+q_min_scale_pos_case k a b hpos (inr hkba) (inl hab) =
+    let hdiff : 𝟘 ≤ℚ b -ℚ a = lin hab (reify qatom) unfold qfollows in tt in
+    let hk0 : 𝟘 ≤ℚ k = lin hpos (reify qatom) unfold qfollows in tt in
+    absurd (lin (hkba &ℚ (hk0 ✕ℚ hdiff)) (reify qatom) unfold qfollows in tt)
+q_min_scale_pos_case _ _ _ _ (inr _) (inr _) = refl
+
+q_min_scale_pos : (k a b : ℚ) → 𝟘 <ℚ k → q_min (k *ℚ a) (k *ℚ b) ≡ k *ℚ q_min a b
+q_min_scale_pos k a b hpos = q_min_scale_pos_case k a b hpos (≤_dec (k *ℚ a) (k *ℚ b)) (≤_dec a b)
+
+pub min_quotient_scale_pos_q :
+    (num den : ℕ → ℚ) (init k : ℚ) (n : ℕ)
+    → 𝟘 <ℚ k
+    → min_quot_q (λ i. k *ℚ num i) den (k *ℚ init) n ≡ k *ℚ min_quot_q num den init n
+min_quotient_scale_pos_q _ _ _ _ zero _ = refl
+min_quotient_scale_pos_q num den init k (suc n) hpos =
+    let ih = min_quotient_scale_pos_q num den init k n hpos in
+    elim (q_is_zero (den n)) as (λ b. cond b (min_quot_q (λ i. k *ℚ num i) den (k *ℚ init) n) (q_min (min_quot_q (λ i. k *ℚ num i) den (k *ℚ init) n) ((k *ℚ num n) *ℚ inv (den n))) ≡ k *ℚ cond b (min_quot_q num den init n) (q_min (min_quot_q num den init n) (num n *ℚ inv (den n)))) [
+      | true ↦ ih
+      | false ↦
+          let hmul_assoc : (k *ℚ num n) *ℚ inv (den n) ≡ k *ℚ (num n *ℚ inv (den n)) =
+              ring (reify qatom) unfold alike in tt in
+          ap (λ a. q_min a ((k *ℚ num n) *ℚ inv (den n))) ih
+          ∙ ap (q_min (k *ℚ min_quot_q num den init n)) hmul_assoc
+          ∙ q_min_scale_pos k (min_quot_q num den init n) (num n *ℚ inv (den n)) hpos
+    ]
+
+-- 4f. Exact ℚ soundness across ALL 5 SUNDIALS constraint codes c in {-2, -1, 0, +1, +2}.
+q_abs_nonneg_case : (c : ℚ) → 𝟘 ≤ℚ c → (d : (𝟘 ≤ℚ c) ⊎ (c <ℚ 𝟘)) → elim d [ | inl _ ↦ c | inr _ ↦ qneg c ] ≡ c
+q_abs_nonneg_case _ _ (inl _) = refl
+q_abs_nonneg_case c hge (inr hlt) = absurd (lin (hge &ℚ hlt) (reify qatom) unfold qfollows in tt)
+
+q_abs_of_nonneg : (c : ℚ) → 𝟘 ≤ℚ c → q_abs c ≡ c
+q_abs_of_nonneg c hge = q_abs_nonneg_case c hge (≤_dec 𝟘 c)
+
+q_abs_nonpos_case : (c : ℚ) → c ≤ℚ 𝟘 → (d : (𝟘 ≤ℚ c) ⊎ (c <ℚ 𝟘)) → elim d [ | inl _ ↦ c | inr _ ↦ qneg c ] ≡ qneg c
+q_abs_nonpos_case c hle (inl hge) =
+    let h0 : c ≡ 𝟘 = ≤_antisymm c 𝟘 hle hge in
+    let h0n : 𝟘 ≡ qneg 𝟘 = ring (reify qatom) unfold alike in tt in
+    h0 ∙ h0n ∙ ap qneg (sym h0)
+q_abs_nonpos_case _ _ (inr _) = refl
+
+q_abs_of_nonpos : (c : ℚ) → c ≤ℚ 𝟘 → q_abs c ≡ qneg c
+q_abs_of_nonpos c hle = q_abs_nonpos_case c hle (≤_dec 𝟘 c)
+
+pub constr_mask_sound_q :
+    (x : ℚ)
+    → (¬ constr_violated_q 𝟘 x)
+      × ((constr_violated_q 𝟙 x → x <ℚ 𝟘) × (x <ℚ 𝟘 → constr_violated_q 𝟙 x))
+      × ((constr_violated_q (qneg 𝟙) x → 𝟘 <ℚ x) × (𝟘 <ℚ x → constr_violated_q (qneg 𝟙) x))
+      × ((constr_violated_q (nat 2) x → x ≤ℚ 𝟘) × (x ≤ℚ 𝟘 → constr_violated_q (nat 2) x))
+      × ((constr_violated_q (qneg (nat 2)) x → 𝟘 ≤ℚ x) × (𝟘 ≤ℚ x → constr_violated_q (qneg (nat 2)) x))
+constr_mask_sound_q x =
+    let a0 : q_abs 𝟘 ≡ 𝟘 = q_abs_of_nonneg 𝟘 (lin tt (reify qatom) unfold qfollows in tt) in
+    let ap1 : q_abs 𝟙 ≡ 𝟙 = q_abs_of_nonneg 𝟙 (lin tt (reify qatom) unfold qfollows in tt) in
+    let am1 : q_abs (qneg 𝟙) ≡ 𝟙 =
+        q_abs_of_nonpos (qneg 𝟙) (lin tt (reify qatom) unfold qfollows in tt)
+        ∙ ring (reify qatom) unfold alike in tt in
+    let ap2 : q_abs (nat 2) ≡ nat 2 = q_abs_of_nonneg (nat 2) (lin tt (reify qatom) unfold qfollows in tt) in
+    let am2 : q_abs (qneg (nat 2)) ≡ nat 2 =
+        q_abs_of_nonpos (qneg (nat 2)) (lin tt (reify qatom) unfold qfollows in tt)
+        ∙ ring (reify qatom) unfold alike in tt in
+    let h0 : ¬ constr_violated_q 𝟘 x = λ hv.
+        elim hv [
+          | inl p ↦
+              let q : (3 // 2) <ℚ 𝟘 = std.Path.subst (λ v. (3 // 2) <ℚ v) a0 p.0 in
+              lin q (reify qatom) unfold qfollows in tt
+          | inr p ↦
+              let q : (1 // 2) <ℚ 𝟘 = std.Path.subst (λ v. (1 // 2) <ℚ v) a0 p.0 in
+              lin q (reify qatom) unfold qfollows in tt
+        ] in
+    let hp1_l : constr_violated_q 𝟙 x → x <ℚ 𝟘 = λ hv.
+        elim hv [
+          | inl p ↦
+              let q : (3 // 2) <ℚ 𝟙 = std.Path.subst (λ v. (3 // 2) <ℚ v) ap1 p.0 in
+              absurd (lin q (reify qatom) unfold qfollows in tt)
+          | inr p ↦ lin p.1 (reify qatom) unfold qfollows in tt
+        ] in
+    let hp1_r : x <ℚ 𝟘 → constr_violated_q 𝟙 x = λ hlt.
+        inr ( std.Path.subst⁻¹ (λ v. (1 // 2) <ℚ v) ap1 (lin tt (reify qatom) unfold qfollows in tt)
+            , lin hlt (reify qatom) unfold qfollows in tt ) in
+    let hm1_l : constr_violated_q (qneg 𝟙) x → 𝟘 <ℚ x = λ hv.
+        elim hv [
+          | inl p ↦
+              let q : (3 // 2) <ℚ 𝟙 = std.Path.subst (λ v. (3 // 2) <ℚ v) am1 p.0 in
+              absurd (lin q (reify qatom) unfold qfollows in tt)
+          | inr p ↦ lin p.1 (reify qatom) unfold qfollows in tt
+        ] in
+    let hm1_r : 𝟘 <ℚ x → constr_violated_q (qneg 𝟙) x = λ hgt.
+        inr ( std.Path.subst⁻¹ (λ v. (1 // 2) <ℚ v) am1 (lin tt (reify qatom) unfold qfollows in tt)
+            , lin hgt (reify qatom) unfold qfollows in tt ) in
+    let hp2_l : constr_violated_q (nat 2) x → x ≤ℚ 𝟘 = λ hv.
+        elim hv [
+          | inl p ↦ lin p.1 (reify qatom) unfold qfollows in tt
+          | inr p ↦ lin p.1 (reify qatom) unfold qfollows in tt
+        ] in
+    let hp2_r : x ≤ℚ 𝟘 → constr_violated_q (nat 2) x = λ hle.
+        inl ( std.Path.subst⁻¹ (λ v. (3 // 2) <ℚ v) ap2 (lin tt (reify qatom) unfold qfollows in tt)
+            , lin hle (reify qatom) unfold qfollows in tt ) in
+    let hm2_l : constr_violated_q (qneg (nat 2)) x → 𝟘 ≤ℚ x = λ hv.
+        elim hv [
+          | inl p ↦ lin p.1 (reify qatom) unfold qfollows in tt
+          | inr p ↦ lin p.1 (reify qatom) unfold qfollows in tt
+        ] in
+    let hm2_r : 𝟘 ≤ℚ x → constr_violated_q (qneg (nat 2)) x = λ hge.
+        inl ( std.Path.subst⁻¹ (λ v. (3 // 2) <ℚ v) am2 (lin tt (reify qatom) unfold qfollows in tt)
+            , lin hge (reify qatom) unfold qfollows in tt ) in
+    (h0, (hp1_l, hp1_r), (hm1_l, hm1_r), (hp2_l, hp2_r), (hm2_l, hm2_r))
+
+-- ============================================================================
+-- 5. Regime C ℝ forward rounding-error bounds (`Near`/`Estimate`, 0 axioms)
+-- ============================================================================
+
+mod _ where
+  unfolding follows
+
+  -- 5a. Single weighted-square FMA step: `fma(t, t, acc)` where `t = x * w`.
+  -- `t` has rounding error `<= ulp * (s_x * s_w)`; squaring `t` in FMA amplifies by
+  -- `2 * ulp + ulp^2 <= 3 * ulp` plus final FMA rounding `ulp * (s_acc + (s_x * s_w)^2)`,
+  -- giving total forward error `<= ulp binary64 * (s_acc + 4 * (s_x * s_w)^2)`.
+  pub wrms_mac_fma64_near :
+      (acc x w : Float) (s_acc s_x s_w : ℝ)
+      → IsFinite acc → IsFinite x → IsFinite w
+      → (real acc ≤± s_acc) × (real x ≤± s_x) × (real w ≤± s_w)
+      → (tiny ≤ℝ s_x *ℝ s_w) × (s_x *ℝ s_w ≤ℝ huge)
+        × (whole 2 *ℝ tiny ≤ℝ (s_x *ℝ s_w) *ℝ (s_x *ℝ s_w))
+        × (s_acc +ℝ (s_x *ℝ s_w) *ℝ (s_x *ℝ s_w) ≤ℝ huge)
+      → Near (s_acc +ℝ (s_x *ℝ s_w) *ℝ (s_x *ℝ s_w))
+          (ulp binary64 *ℝ (s_acc +ℝ whole 4 *ℝ ((s_x *ℝ s_w) *ℝ (s_x *ℝ s_w))))
+          (mul_add binary64 (mul binary64 x w) (mul binary64 x w) acc)
+          (real acc +ℝ (real x *ℝ real w) *ℝ (real x *ℝ real w))
+  wrms_mac_fma64_near acc x w s_acc s_x s_w f_acc f_x f_w bounds range =
+      let t_est = est_mul binary64
+          (est_given (Near-self s_x x f_x bounds.1))
+          (est_given (Near-self s_w w f_w bounds.2)) in
+      let est = est_add_product binary64 t_est t_est
+          (est_given (Near-self s_acc acc f_acc bounds.0)) in
+      est_check est (linear (bounds.0 & bounds.1 & bounds.2 & range.0 & range.1 & range.2 & range.3) (reify atom))
+
+  -- 5b. Constraint test product `c * x` forward rounding-error bound.
+  pub constr_prod_near :
+      (c x : Float) (s_c s_x : ℝ)
+      → IsFinite c → IsFinite x
+      → (real c ≤± s_c) × (real x ≤± s_x)
+      → In tiny huge (s_c *ℝ s_x)
+      → Near (s_c *ℝ s_x) (ulp binary64 *ℝ (s_c *ℝ s_x))
+          (mul binary64 c x) (real c *ℝ real x)
+  constr_prod_near c x s_c s_x f_c f_x bounds range =
+      let est = est_mul binary64
+          (est_given (Near-self s_c c f_c bounds.0))
+          (est_given (Near-self s_x x f_x bounds.1)) in
+      est_check est (linear (bounds & range) (reify atom))
+
+  -- 5c. Minimum-quotient division `num / den` forward rounding-error bound (positive `den`).
+  pub min_quotient_div_near :
+      (num den : Float) (s_n s_d s_q z : ℝ)
+      → IsFinite num → IsFinite den
+      → (real num ≤± s_n) × (real den ≤± s_d)
+      → (𝟘ℝ ≺ real den) × (real num -ℝ z *ℝ real den ≤± 𝟘ℝ) × (z ≤± s_q) × In tiny huge s_q
+      → Near s_q (ulp binary64 *ℝ s_q) (div binary64 num den) z
+  min_quotient_div_near num den s_n s_d s_q z f_n f_d bounds range =
+      let est = est_div binary64
+          (est_given (Near-self s_n num f_n bounds.0))
+          (est_given (Near-self s_d den f_d bounds.1))
+          s_q 𝟘ℝ z in
+      est_check est (linear (bounds.0 & bounds.1 & range.0 & range.1 & range.2 & range.3) (reify atom))
