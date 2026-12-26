@@ -4,9 +4,25 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE="${RATTLE_BAZEL_DISK_CACHE:-$HOME/.cache/rattle-bazel-disk-cache}"
-RATTLE_DSP="${RATTLE_DSP:-/home/offlineartisan/rattle}"
+RATTLE_DSP="${RATTLE_DSP:-$HOME/rattle}"
 
 cd "$ROOT"
+mkdir -p "$ROOT/build"
+if [ -f "$ROOT/oracle/gen_oracle.cpp" ] && [ -f "$ROOT/oracle/SHA256SUMS.txt" ]; then
+  MISSING_ORACLE=0
+  while read -r _ fname; do
+    if [ -n "$fname" ] && [ ! -f "$ROOT/oracle/$fname" ]; then
+      MISSING_ORACLE=1
+      break
+    fi
+  done < "$ROOT/oracle/SHA256SUMS.txt"
+  if [ "$MISSING_ORACLE" -eq 1 ]; then
+    echo "Generating missing oracle fixtures from oracle/gen_oracle.cpp..."
+    g++ -O3 -std=c++20 -march=znver4 -fno-fast-math -ffp-contract=off \
+        "$ROOT/oracle/gen_oracle.cpp" -lm -o "$ROOT/build/gen_oracle"
+    (cd "$ROOT/oracle" && "$ROOT/build/gen_oracle")
+  fi
+fi
 
 echo "[1/8] Checking frozen oracle SHA-256 digests..."
 (cd oracle && sha256sum -c SHA256SUMS.txt)
@@ -30,10 +46,10 @@ if echo "$DUP_OUT" | grep -q "DUPLICATE"; then
 fi
 
 echo "[4/8] Running Bazel formal proofs & unit tests (//sundials_kernels:all)..."
-bazel test --disk_cache="$CACHE" --nocache_test_results //sundials_kernels:all
+bazel test --override_module=rattle="$RATTLE_DSP/rattle" --override_module=rattle_dsp_proofs="$RATTLE_DSP/proofs" --disk_cache="$CACHE" --nocache_test_results //sundials_kernels:all
 
 echo "[5/8] Building libsundials_rattle.so..."
-bazel build --disk_cache="$CACHE" //:sundials_bridge //:libsundials_rattle.so
+bazel build --override_module=rattle="$RATTLE_DSP/rattle" --override_module=rattle_dsp_proofs="$RATTLE_DSP/proofs" --disk_cache="$CACHE" //:sundials_bridge //:libsundials_rattle.so
 mkdir -p build
 cp -f bazel-bin/libsundials_rattle.so build/libsundials_rattle.so
 
