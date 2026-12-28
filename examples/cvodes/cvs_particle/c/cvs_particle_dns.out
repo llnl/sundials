@@ -14,13 +14,13 @@ tstop      = 0
 
      t            x              y             err x          err y       err constr
 0.0000e+00   1.000000e+00   0.000000e+00   0.000000e+00   0.000000e+00   0.000000e+00
-6.2832e+02   9.998414e-01   1.781004e-02  -1.586114e-04   1.781004e-02   0.000000e+00
+6.2832e+02   9.995780e-01   2.904720e-02  -4.219590e-04   2.904720e-02  -1.110223e-16
 
 Integration Statistics:
-Number of steps taken = 3524  
-Number of function evaluations = 4103  
-Number of linear solver setups = 374   
-Number of Jacobian evaluations = 61    
-Number of nonlinear solver iterations = 4100  
+Number of steps taken = 3212  
+Number of function evaluations = 3827  
+Number of linear solver setups = 347   
+Number of Jacobian evaluations = 55    
+Number of nonlinear solver iterations = 3824  
 Number of convergence failures = 0     
-Number of error test failures = 109   
+Number of error test failures = 104   

@@ -3024,9 +3024,10 @@ static void cvSetBDF(CVodeMem cv_mem)
 
     if (cv_mem->proj_enabled)
     {
+      /* l is still product(1 to q-1) (1 + x/xi_i), multiply by (1 + x/xi_q) */
       for (i = cv_mem->cv_q; i >= 1; i--)
       {
-        cv_mem->proj_p[i] = cv_mem->cv_l[i] + cv_mem->proj_p[i - 1] * xi_inv;
+        cv_mem->proj_p[i] = cv_mem->cv_l[i] + cv_mem->cv_l[i - 1] * xi_inv;
       }
     }
 
@@ -3551,6 +3552,10 @@ static int cvDoErrorTest(CVodeMem cv_mem, int* nflagPtr, sunrealtype saved_t,
 static void cvCompleteStep(CVodeMem cv_mem)
 {
   int i;
+
+  /* Save when the projection was applied, counted from the start of the step as
+     in the frequency check in cvStep */
+  if (cv_mem->proj_applied) { cv_mem->proj_mem->nstlprj = cv_mem->cv_nst; }
 
   cv_mem->cv_nst++;
   cv_mem->cv_nscon++;
