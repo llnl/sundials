@@ -5,6 +5,22 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE="${RATTLE_BAZEL_DISK_CACHE:-$HOME/.cache/rattle-bazel-disk-cache}"
 RATTLE_DSP="${RATTLE_DSP:-$HOME/rattle}"
+MARCH="${RATTLE_MARCH:-x86-64-v3}"
+
+if [ ! -d "$RATTLE_DSP/rattle" ] || [ ! -d "$RATTLE_DSP/proofs" ]; then
+  echo "FAIL: RATTLE_DSP ($RATTLE_DSP) must point to a Rattle workspace containing rattle/ and proofs/." >&2
+  echo "      Set RATTLE_DSP=/path/to/rattle and re-run." >&2
+  exit 1
+fi
+
+BAZEL_COMMON_ARGS=(
+  --override_module=rattle="$RATTLE_DSP/rattle"
+  --override_module=rattle_dsp_proofs="$RATTLE_DSP/proofs"
+  --disk_cache="$CACHE"
+)
+if [ -n "${JAVA_HOME:-}" ]; then
+  BAZEL_COMMON_ARGS+=(--repo_env=JAVA_HOME="$JAVA_HOME")
+fi
 
 cd "$ROOT"
 mkdir -p "$ROOT/build"
@@ -18,7 +34,7 @@ if [ -f "$ROOT/oracle/gen_oracle.cpp" ] && [ -f "$ROOT/oracle/SHA256SUMS.txt" ];
   done < "$ROOT/oracle/SHA256SUMS.txt"
   if [ "$MISSING_ORACLE" -eq 1 ]; then
     echo "Generating missing oracle fixtures from oracle/gen_oracle.cpp..."
-    g++ -O3 -std=c++20 -march=znver4 -fno-fast-math -ffp-contract=off \
+    g++ -O3 -std=c++20 -march="$MARCH" -fno-fast-math -ffp-contract=off \
         "$ROOT/oracle/gen_oracle.cpp" -lm -o "$ROOT/build/gen_oracle"
     (cd "$ROOT/oracle" && "$ROOT/build/gen_oracle")
   fi
@@ -46,10 +62,10 @@ if echo "$DUP_OUT" | grep -q "DUPLICATE"; then
 fi
 
 echo "[4/8] Running Bazel formal proofs & unit tests (//sundials_kernels:all)..."
-bazel test --override_module=rattle="$RATTLE_DSP/rattle" --override_module=rattle_dsp_proofs="$RATTLE_DSP/proofs" --disk_cache="$CACHE" --nocache_test_results //sundials_kernels:all
+bazel test "${BAZEL_COMMON_ARGS[@]}" --nocache_test_results //sundials_kernels:all
 
 echo "[5/8] Building libsundials_rattle.so..."
-bazel build --override_module=rattle="$RATTLE_DSP/rattle" --override_module=rattle_dsp_proofs="$RATTLE_DSP/proofs" --disk_cache="$CACHE" //:sundials_bridge //:libsundials_rattle.so
+bazel build "${BAZEL_COMMON_ARGS[@]}" //:sundials_bridge //:libsundials_rattle.so
 mkdir -p build
 cp -f bazel-bin/libsundials_rattle.so build/libsundials_rattle.so
 
@@ -100,7 +116,7 @@ for opt_sym in \
 done
 
 echo "[8/8] Compiling and running C++ FFI parity & benchmark harness (CPU0)..."
-g++ -O3 -std=c++20 -march=znver4 -fno-fast-math -ffp-contract=off -Wall -Wextra -Werror \
+g++ -O3 -std=c++20 -march="$MARCH" -fno-fast-math -ffp-contract=off -Wall -Wextra -Werror \
     -Iinclude c_harness/test_rattle_ffi.cpp -Lbuild -Wl,-rpath,"$ROOT/build" -lsundials_rattle -lm \
     -o build/test_rattle_ffi
 taskset -c 0 ./build/test_rattle_ffi --oracle-dir oracle --rounds 5

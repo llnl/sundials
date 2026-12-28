@@ -3,6 +3,15 @@
 #![total]
 
 //! C ABI bridge for 0-axiom formally proved SUNDIALS Kokkos NVector kernels (`//sundials_kernels:sundials_kernels`).
+//!
+//! ABI note: under Rattle's documented C FFI ABI (`compiler/backend/abi/ffi/README.md`),
+//! every `&[T]` / `&mut [T]` parameter in an `extern "C" fn` lowers to two separate C
+//! parameters `(const T* ptr, size_t len)` / `(T* ptr, size_t len)` (NULL permitted when
+//! `len == 0`), matching the declarations in `include/sundials_rattle.h`.
+//!
+//! ISA note: `*_base` symbols target baseline x86-64 (SSE2); `*_opt` symbols emit AVX2
+//! `%ymm` instructions (and FMA in `wrms_norm_f64_opt`) and require CPUID verification
+//! by the caller before invocation.
 
 #[unsafe(no_mangle)]
 pub extern "C" fn sundials_rattle_wrms_norm_f64_base(x: &[f64], w: &[f64]) -> f64

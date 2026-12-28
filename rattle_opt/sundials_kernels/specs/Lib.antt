@@ -9,7 +9,7 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
 pub from Rattle.core.specs.Numbers.Simd use any, bools, either
-pub from Rattle.dsp_core.specs.Dot use dot_lane4_q, dot_seq_q, fir_mac_fma64
+pub from Rattle.dsp_core.specs.Dot use dot_lane4_q, dot_seq_q, fir_mac_fma64, wrms_sq_lane4_q, wrms_sq_q
 pub from Rattle.dsp_core.specs.Lanes use clane_f64, lane_f64, zero64
 from RattleIeee.Arithmetic use add, div, mul, mul_add, sqrt
 from RattleIeee.Bits use of_bits
@@ -41,18 +41,19 @@ sd_dbl_max = of_bits binary64 0x7fefffffffffffff
 -- 1. Weighted RMS Norm (`wrms_norm_f64_base` & `wrms_norm_f64_opt`)
 -- ============================================================================
 
--- Sequential weighted sum of squares: sum += (x[i] * w[i]) * (x[i] * w[i]).
+-- Sequential weighted sum of squares matching upstream `N_VWSqrSumLocal_Kokkos`:
+-- `sum += ((x[i] * w[i]) * x[i]) * w[i]` (left-associative 3 multiplications).
 abbrev pub wrms_sum_seq_f64 : List Float → List Float → ℕ → Float
 wrms_sum_seq_f64 _ _ zero = zero64
 wrms_sum_seq_f64 x w (suc k) =
-    let t = mul binary64 (lane_f64 x k) (lane_f64 w k) in
-    add binary64 (wrms_sum_seq_f64 x w k) (mul binary64 t t)
+    let xi = lane_f64 x k in
+    let wi = lane_f64 w k in
+    let t = mul binary64 xi wi in
+    add binary64 (wrms_sum_seq_f64 x w k) (mul binary64 (mul binary64 t xi) wi)
 
 abbrev pub wrms_norm_base_f64 : List Float → List Float → ℕ → Float
 wrms_norm_base_f64 x w n =
-    cond (eqb n 0)
-        zero64
-        (sqrt binary64 (div binary64 (wrms_sum_seq_f64 x w n) (of_int binary64 (pos n))))
+    sqrt binary64 (div binary64 (wrms_sum_seq_f64 x w n) (of_int binary64 (pos n)))
 
 -- 4x unrolled f64x4 AVX2+FMA lane accumulator (16 doubles/iter, lanes 0..15).
 abbrev pub wrms_lane16_fma : List Float → List Float → ℕ → ℕ → Float
@@ -97,9 +98,7 @@ wrms_sum_opt_f64 x w n =
 
 abbrev pub wrms_norm_opt_f64 : List Float → List Float → ℕ → Float
 wrms_norm_opt_f64 x w n =
-    cond (eqb n 0)
-        zero64
-        (sqrt binary64 (div binary64 (wrms_sum_opt_f64 x w n) (of_int binary64 (pos n))))
+    sqrt binary64 (div binary64 (wrms_sum_opt_f64 x w n) (of_int binary64 (pos n)))
 
 -- ============================================================================
 -- 2. Minimum Quotient (`min_quotient_f64_base` & `min_quotient_f64_opt`)
@@ -182,16 +181,9 @@ abbrev pub constr_all_ok_u32 : List Float → List Float → ℕ → ℕ
 constr_all_ok_u32 c x n = cond (constr_any_viol c x n) 0 1
 
 -- ============================================================================
--- 4. Exact ℚ mathematical specifications (reusing `dsp_core.Dot`)
+-- 4. Exact ℚ mathematical specifications
+--    (`wrms_sq_q` and `wrms_sq_lane4_q` are re-exported from `dsp_core.Dot`.)
 -- ============================================================================
-
--- Weighted sum of squares in ℚ, defined directly via `dsp_core`'s `dot_seq_q`.
-abbrev pub wrms_sq_q : (ℕ → ℚ) → (ℕ → ℚ) → ℕ → ℚ
-wrms_sq_q x w n = dot_seq_q (λ k. x k *ℚ w k) (λ k. x k *ℚ w k) n
-
--- 4-way striped weighted square sum lane in ℚ, directly via `dsp_core`'s `dot_lane4_q`.
-abbrev pub wrms_sq_lane4_q : (ℕ → ℚ) → (ℕ → ℚ) → ℕ → ℕ → ℚ
-wrms_sq_lane4_q x w lane b = dot_lane4_q (λ k. x k *ℚ w k) (λ k. x k *ℚ w k) lane b
 
 -- Exact ℚ minimum and minimum-quotient accumulator (skips exact `denom k == 0`).
 abbrev pub q_min : ℚ → ℚ → ℚ

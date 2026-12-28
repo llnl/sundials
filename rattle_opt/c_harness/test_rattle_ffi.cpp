@@ -160,24 +160,35 @@ int main(int argc, char** argv) {
 
   int fails = 0;
 
-  // 1. wrms_norm_f64 (rel < 1e-13 vs sequential oracle)
+  // 1. wrms_norm_f64 (base bit-exact vs upstream ((x*w)*x)*w; opt rel < 1e-13; n == 0 -> NaN)
   constexpr double kWrmsRelTol = 1e-13;
   const double b_wrms = sundials_rattle_wrms_norm_f64_base(wrms_x.data(), N, wrms_w.data(), N);
   const double o_wrms = sundials_rattle_wrms_norm_f64_opt(wrms_x.data(), N, wrms_w.data(), N);
   const double wrms_rel_b = rel_err(b_wrms, ref_wrms);
   const double wrms_rel_o = rel_err(o_wrms, ref_wrms);
   const double wrms_rel_bo = rel_err(o_wrms, b_wrms);
+  const double assoc_x = 1.1;
+  const double assoc_w = 1.1;
+  const double assoc_ref = std::sqrt((assoc_x * assoc_w * assoc_x * assoc_w) / 1.0);
+  const double assoc_b = sundials_rattle_wrms_norm_f64_base(&assoc_x, 1, &assoc_w, 1);
+  const bool wrms_assoc_ok = (f64_bits(assoc_b) == f64_bits(assoc_ref));
+  const double b_wrms_empty = sundials_rattle_wrms_norm_f64_base(nullptr, 0, nullptr, 0);
+  const double o_wrms_empty = sundials_rattle_wrms_norm_f64_opt(nullptr, 0, nullptr, 0);
+  const bool wrms_empty_ok = std::isnan(b_wrms_empty) && std::isnan(o_wrms_empty);
   const bool wrms_ok = std::isfinite(b_wrms) && std::isfinite(o_wrms) &&
+                       f64_bits(b_wrms) == f64_bits(ref_wrms) &&
                        wrms_rel_b < kWrmsRelTol && wrms_rel_o < kWrmsRelTol &&
-                       wrms_rel_bo < kWrmsRelTol;
-  std::printf("PARITY %-24s : %s (rel: base=%.3e opt=%.3e b_vs_o=%.3e; bit_eq_ref: base=%d opt=%d)\n",
+                       wrms_rel_bo < kWrmsRelTol && wrms_assoc_ok && wrms_empty_ok;
+  std::printf("PARITY %-24s : %s (rel: base=%.3e opt=%.3e b_vs_o=%.3e; bit_eq_ref: base=%d opt=%d; assoc=%d empty_nan=%d)\n",
               "wrms_norm_f64", wrms_ok ? "PASS" : "FAIL",
               wrms_rel_b, wrms_rel_o, wrms_rel_bo,
               f64_bits(b_wrms) == f64_bits(ref_wrms) ? 1 : 0,
-              f64_bits(o_wrms) == f64_bits(ref_wrms) ? 1 : 0);
+              f64_bits(o_wrms) == f64_bits(ref_wrms) ? 1 : 0,
+              wrms_assoc_ok ? 1 : 0,
+              wrms_empty_ok ? 1 : 0);
   if (!wrms_ok) ++fails;
 
-  // 2. min_quotient_f64 (0 ULP exact + all-zero denom sentinel DBL_MAX)
+  // 2. min_quotient_f64 (0 ULP exact + all-zero denom sentinel DBL_MAX + signed-zero coverage)
   constexpr uint64_t kDblMaxBits = 0x7fefffffffffffffull;
   const double b_mq = sundials_rattle_min_quotient_f64_base(mq_num.data(), N, mq_denom.data(), N);
   const double o_mq = sundials_rattle_min_quotient_f64_opt(mq_num.data(), N, mq_denom.data(), N);
@@ -192,13 +203,26 @@ int main(int argc, char** argv) {
       sundials_rattle_min_quotient_f64_opt(zero_num.data(), zero_num.size(),
                                            zero_denom.data(), zero_denom.size());
   const bool mq_zero_ok = (f64_bits(b_mq_zero) == kDblMaxBits && f64_bits(o_mq_zero) == kDblMaxBits);
-  const bool mq_ok = mq_b_eq && mq_o_eq && mq_zero_ok;
-  std::printf("PARITY %-24s : %s (bits_eq_ref: base=%d opt=%d; all_zero_DBL_MAX: base=0x%016llx opt=0x%016llx %s)\n",
+
+  const double sz_num[8] = {1.0, 0.0, 2.0, 2.0, -0.0, 2.0, 2.0, 2.0};
+  const double sz_den[8] = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+  const double b_mq_sz = sundials_rattle_min_quotient_f64_base(sz_num, 8, sz_den, 8);
+  const double o_mq_sz = sundials_rattle_min_quotient_f64_opt(sz_num, 8, sz_den, 8);
+  const double nz_num[8] = {1.0, 2.0, 2.0, 2.0, -0.0, 2.0, 2.0, 2.0};
+  const double b_mq_nz = sundials_rattle_min_quotient_f64_base(nz_num, 8, sz_den, 8);
+  const double o_mq_nz = sundials_rattle_min_quotient_f64_opt(nz_num, 8, sz_den, 8);
+  const bool mq_sz_ok = (f64_bits(b_mq_sz) == 0x0000000000000000ull && o_mq_sz == 0.0 &&
+                         f64_bits(b_mq_nz) == 0x8000000000000000ull &&
+                         f64_bits(o_mq_nz) == 0x8000000000000000ull);
+
+  const bool mq_ok = mq_b_eq && mq_o_eq && mq_zero_ok && mq_sz_ok;
+  std::printf("PARITY %-24s : %s (bits_eq_ref: base=%d opt=%d; all_zero_DBL_MAX: base=0x%016llx opt=0x%016llx %s; signed_zero=%d)\n",
               "min_quotient_f64", mq_ok ? "PASS" : "FAIL",
               mq_b_eq ? 1 : 0, mq_o_eq ? 1 : 0,
               static_cast<unsigned long long>(f64_bits(b_mq_zero)),
               static_cast<unsigned long long>(f64_bits(o_mq_zero)),
-              mq_zero_ok ? "ok" : "MISMATCH");
+              mq_zero_ok ? "ok" : "MISMATCH",
+              mq_sz_ok ? 1 : 0);
   if (!mq_ok) ++fails;
 
   // 3. constr_mask_f64 (0 bit diff on m[] + exact all_ok on mixed & all-pass vectors)

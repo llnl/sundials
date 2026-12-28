@@ -32,7 +32,7 @@ double sundials_wrms_norm_f64(const double* x, const double* w, size_t n) {
   for (size_t i = 0; i < n; ++i) {
     sum += (x[i] * w[i] * x[i] * w[i]);
   }
-  return (n > 0) ? std::sqrt(sum / static_cast<double>(n)) : 0.0;
+  return std::sqrt(sum / static_cast<double>(n));
 }
 
 // Upstream exact formula: include/nvector/nvector_kokkos.hpp lines 392-422

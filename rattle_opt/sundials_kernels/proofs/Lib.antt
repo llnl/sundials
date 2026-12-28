@@ -8,7 +8,8 @@ from Rattle.core.specs.Lemmas.Numbers.Simd use get_or-zip_with
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_other, at_set_same
 from Rattle.core.specs.Numbers.Simd use both
 from Rattle.dsp_core.specs.Lemmas.Canon use canon, canon_cond
-from Rattle.dsp_core.specs.Lemmas.DotAlgebra use dot_4way_eq_seq_q
+pub from Rattle.dsp_core.specs.Lemmas.DotAlgebra use
+    dot_4way_eq_seq_q, wrms_4way_eq_seq_q, wrms_sq_nonneg_q, wrms_sq_scale_q
 from Rattle.dsp_core.specs.Lemmas.ErrorFloats use IsFinite, huge, real, tiny
 from Rattle.dsp_core.specs.Lemmas.ErrorLinear use atom, follows, linear, ◌&◌, ◌≤±◌, ◌≺◌
 from Rattle.dsp_core.specs.Lemmas.Estimate use
@@ -328,7 +329,7 @@ wrms_norm_f64_base-wrms_base_loop-preserved known =
     let hx = elem_lane_f64 known.args.x.now i i known.element-x.value refl known.element-x.is in
     let hw = elem_lane_f64 known.args.w.now i i known.element-w.value refl known.element-w.is in
     ( omega
-    , grind only (hsuc, inv.1, hx, hw, known.mul64-t.ensures.value, known.mul64.ensures.value, known.add64-sum.ensures.value, canon)
+    , grind only (hsuc, inv.1, hx, hw, known.mul64-t.ensures.value, known.mul64-tx.ensures.value, known.mul64-term.ensures.value, known.add64-sum.ensures.value, canon)
     )
 
 wrms16_lane_step :
@@ -866,33 +867,9 @@ constr_mask_f64_opt-cm_opt_tail-preserved known =
 
 -- ============================================================================
 -- 4. Exact ℚ mathematical & algebraic theorems (0 axioms)
+--    (`wrms_sq_nonneg_q`, `wrms_sq_scale_q`, `wrms_4way_eq_seq_q` are
+--     re-exported directly from `@rattle_dsp_proofs//dsp_core`.)
 -- ============================================================================
-
--- 4a. Weighted sum of squares is non-negative: 0 <= sum_i (x_i * w_i)^2.
-pub wrms_sq_nonneg_q : (x w : ℕ → ℚ) (n : ℕ) → 𝟘 ≤ℚ wrms_sq_q x w n
-wrms_sq_nonneg_q _ _ zero = lin tt (reify qatom) unfold qfollows in tt
-wrms_sq_nonneg_q x w (suc n) =
-    let ih = wrms_sq_nonneg_q x w n in
-    let hsq = square (x n *ℚ w n) in
-    lin (ih &ℚ hsq) (reify qatom) unfold qfollows in tt
-
--- 4b. Homogeneity of weighted square sum: sum ((alpha * x_i) * w_i)^2 = alpha^2 * sum (x_i * w_i)^2.
-pub wrms_sq_scale_q :
-    (x w : ℕ → ℚ) (alpha : ℚ) (n : ℕ)
-    → wrms_sq_q (λ k. alpha *ℚ x k) w n ≡ (alpha *ℚ alpha) *ℚ wrms_sq_q x w n
-wrms_sq_scale_q _ _ _ zero = ring (reify qatom) unfold alike in tt
-wrms_sq_scale_q x w alpha (suc n) =
-    let ih = wrms_sq_scale_q x w alpha n in
-    ap (λ acc. acc +ℚ ((alpha *ℚ x n) *ℚ w n) *ℚ ((alpha *ℚ x n) *ℚ w n)) ih
-    ∙ ring (reify qatom) unfold alike in tt
-
--- 4c. 4-way striped weighted square sum equals sequential sum in ℚ (reuses `dsp_core.dot_4way_eq_seq_q`).
-pub wrms_4way_eq_seq_q :
-    (x w : ℕ → ℚ) (b : ℕ)
-    → (wrms_sq_lane4_q x w 0 b +ℚ wrms_sq_lane4_q x w 1 b)
-      +ℚ (wrms_sq_lane4_q x w 2 b +ℚ wrms_sq_lane4_q x w 3 b)
-      ≡ wrms_sq_q x w (b * 4)
-wrms_4way_eq_seq_q x w b = dot_4way_eq_seq_q (λ k. x k *ℚ w k) (λ k. x k *ℚ w k) b
 
 -- 4d. Exact ℚ minimum-quotient lower-bound theorem: min_quot_q <= num_k / denom_k for every denom_k != 0.
 q_min_le_l_case : (a b : ℚ) → (d : (a ≤ℚ b) ⊎ (b <ℚ a)) → elim d [ | inl _ ↦ a | inr _ ↦ b ] ≤ℚ a

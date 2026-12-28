@@ -189,36 +189,36 @@ fn mask_or_f64x4(a: mask64x4, b: mask64x4) -> mask64x4
 // 1. Weighted RMS Norm (`wrms_norm_f64_base` & `wrms_norm_f64_opt`)
 // ============================================================================
 
-/// Sequential weighted RMS norm: `sqrt(sum_i ((x[i]*w[i])*(x[i]*w[i])) / n)`, `0.0` if `n == 0`.
+/// Sequential weighted RMS norm matching upstream `N_VWSqrSumLocal_Kokkos` +
+/// `N_VWrmsNorm_Kokkos`: `sqrt(sum_i (((x[i]*w[i])*x[i])*w[i]) / n)` (IEEE NaN when `n == 0`).
 #[inline(never)]
 pub fn wrms_norm_f64_base(x: &[f64], w: &[f64]) -> f64
     requires { length w.now ≡ length x.now }
     ensures { canonicalize result ≡ specs.wrms_norm_base_f64 x.now w.now (length x.now) }
 {
     let n = x.len();
-    if n == 0 {
-        return 0.0;
-    }
     let mut sum: f64 = 0.0;
     let mut i: usize = 0;
     'wrms_base_loop: while i < n {
-        let t = mul64(x[i], w[i]);
-        sum = add64(sum, mul64(t, t));
+        let xi = x[i];
+        let wi = w[i];
+        let t = mul64(xi, wi);
+        let tx = mul64(t, xi);
+        let term = mul64(tx, wi);
+        sum = add64(sum, term);
         i += 1;
     }
     sqrt64_total(div64(sum, usize_to_f64_total(n)))
 }
 
-/// 4x unrolled AVX2 `f64x4` FMA weighted RMS norm (16 doubles/iter + 4-wide + scalar FMA tail).
+/// 4x unrolled AVX2+FMA `f64x4` weighted RMS norm (16 doubles/iter + 4-wide + scalar FMA tail;
+/// Regime C reassociation, IEEE NaN when `n == 0`).
 #[inline(never)]
 pub fn wrms_norm_f64_opt(x: &[f64], w: &[f64]) -> f64
     requires { length w.now ≡ length x.now }
     ensures { canonicalize result ≡ specs.wrms_norm_opt_f64 x.now w.now (length x.now) }
 {
     let n = x.len();
-    if n == 0 {
-        return 0.0;
-    }
     let limit16 = n - (n % 16);
     let limit4 = n - (n % 4);
     let mut v0 = splat_f64x4(0.0);
@@ -452,12 +452,18 @@ mod tests {
             let rb = wrms_norm_f64_base(x, w);
             let ro = wrms_norm_f64_opt(x, w);
             if len == 0 {
-                assert_eq!(rb.to_bits(), 0u64);
-                assert_eq!(ro.to_bits(), 0u64);
+                assert!(rb.is_nan());
+                assert!(ro.is_nan());
             } else {
                 assert!(sub64(rb, ro).abs() <= 1e-13);
             }
         }
+        // Verify `base` preserves upstream left-associative `((x*w)*x)*w` (3 muls),
+        // which differs by 1 ULP from `(x*w)*(x*w)` at x = w = 1.1.
+        let ax = [1.1f64; 1];
+        let aw = [1.1f64; 1];
+        let expected_assoc = sqrt64_total(mul64(mul64(mul64(1.1, 1.1), 1.1), 1.1));
+        assert_eq!(wrms_norm_f64_base(&ax, &aw).to_bits(), expected_assoc.to_bits());
     }
 
     #[test]
@@ -493,6 +499,21 @@ mod tests {
             assert_eq!(zb.to_bits(), 0x7fefffffffffffffu64);
             assert_eq!(zo.to_bits(), 0x7fefffffffffffffu64);
         }
+        // Signed-zero coverage:
+        // (1) Mixed +0.0 and -0.0 tie across lanes: `base` retains first-index +0.0,
+        //     `opt` returns exact numeric 0.0 (sign bit depends on reduction order).
+        let sz_num: [f64; 8] = [1.0, 0.0, 2.0, 2.0, -0.0, 2.0, 2.0, 2.0];
+        let sz_den: [f64; 8] = [1.0; 8];
+        let sz_b = min_quotient_f64_base(&sz_num, &sz_den);
+        let sz_o = min_quotient_f64_opt(&sz_num, &sz_den);
+        assert_eq!(sz_b.to_bits(), 0u64);
+        assert!(sz_o == 0.0);
+        // (2) Uncontested -0.0 minimum preserves -0.0 bits in both `base` and `opt`.
+        let nz_num: [f64; 8] = [1.0, 2.0, 2.0, 2.0, -0.0, 2.0, 2.0, 2.0];
+        let nz_b = min_quotient_f64_base(&nz_num, &sz_den);
+        let nz_o = min_quotient_f64_opt(&nz_num, &sz_den);
+        assert_eq!(nz_b.to_bits(), 0x8000_0000_0000_0000u64);
+        assert_eq!(nz_o.to_bits(), 0x8000_0000_0000_0000u64);
     }
 
     #[test]
