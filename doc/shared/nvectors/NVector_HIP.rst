@@ -136,8 +136,9 @@ The module NVECTOR_HIP also provides the following user-callable routines:
    utilized when launching the streaming and reduction HIP kernels. By default
    the vector is setup to use the :cpp:func:`SUNHipThreadDirectExecPolicy` and
    :cpp:func:`SUNHipBlockReduceExecPolicy`. Any custom execution policy for
-   reductions must ensure that the grid dimensions (number of thread blocks) is
-   a multiple of the HIP warp size (32 for NVIDIA GPUs, 64 for AMD GPUs). See
+   reductions must ensure that the block size (number of threads per block) is a
+   multiple of 32 on NVIDIA GPUs and of 64 on AMD GPUs, also on those with a
+   warp size of 32. See
    :numref:`NVectors.HIP.SUNHipExecPolicy` below for more information about the
    :cpp:type:`SUNHipExecPolicy` class. Providing ``NULL`` for an argument will
    result in the default policy being restored.
@@ -342,19 +343,20 @@ In total, SUNDIALS provides 5 execution policies:
 
       Is for kernels performing a reduction across individual thread blocks. The
       number of threads per block (blockDim) can be set to any valid multiple of
-      the HIP warp size. The grid size (gridDim) can be set to any value greater
-      than 0. If it is set to 0, then the grid size will be chosen so that there
-      is enough threads for one thread per work unit. If a HIP stream is
-      provided, it will be used to execute the kernel.
+      32 on NVIDIA GPUs and of 64 on AMD GPUs. The grid size (gridDim) can be set
+      to any value greater than 0. If it is set to 0, then the grid size will be
+      chosen so that there is enough threads for one thread per work unit. If a
+      HIP stream is provided, it will be used to execute the kernel.
 
    .. cpp:function:: SUNHipBlockReduceAtomicExecPolicy(const size_t blockDim, const hipStream_t stream = 0)
 
       Is for kernels performing a reduction across individual thread blocks using
       atomic operations. The number of threads per block (blockDim) can be set
-      to any valid multiple of the HIP warp size. The grid size (gridDim) can be
-      set to any value greater than 0. If it is set to 0, then the grid size
-      will be chosen so that there is enough threads for one thread per work
-      unit. If a HIP stream is provided, it will be used to execute the kernel.
+      to any valid multiple of 32 on NVIDIA GPUs and of 64 on AMD GPUs. The grid
+      size (gridDim) can be set to any value greater than 0. If it is set to 0,
+      then the grid size will be chosen so that there is enough threads for one
+      thread per work unit. If a HIP stream is provided, it will be used to
+      execute the kernel.
 
    .. cpp:function:: SUNHipThrustExecPolicy(const hipStream_t stream = 0)
 

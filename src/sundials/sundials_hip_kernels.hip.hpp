@@ -281,8 +281,8 @@ __inline__ __device__ T blockReduceShflDown(T val, T identity)
   int threadId = threadIdx.x + blockDim.x * threadIdx.y +
                  (blockDim.x * blockDim.y) * threadIdx.z;
 
-  int warpId   = threadId / WARP_SIZE;
-  int warpLane = threadId % WARP_SIZE;
+  int warpId   = threadId / warpSize;
+  int warpLane = threadId % warpSize;
 
   // Each warp performs partial reduction
   val = warpReduceShflDown<T, op>(val);
@@ -313,15 +313,15 @@ __inline__ __device__ T blockReduceShfl(T val, T identity)
   int threadId = threadIdx.x + blockDim.x * threadIdx.y +
                  (blockDim.x * blockDim.y) * threadIdx.z;
 
-  int warpId   = threadId / WARP_SIZE;
-  int warpLane = threadId % WARP_SIZE;
+  int warpId   = threadId / warpSize;
+  int warpLane = threadId % warpSize;
 
   T temp = val;
 
   // Reduce each warp
-  if (numThreads % WARP_SIZE == 0)
+  if (numThreads % warpSize == 0)
   {
-    for (int i = 1; i < WARP_SIZE; i *= 2)
+    for (int i = 1; i < warpSize; i *= 2)
     {
       T rhs = shfl_xor_sync<T>(temp, i);
       temp  = BinaryReductionOp{}(temp, rhs);
@@ -329,7 +329,7 @@ __inline__ __device__ T blockReduceShfl(T val, T identity)
   }
   else
   {
-    for (int i = 1; i < WARP_SIZE; i *= 2)
+    for (int i = 1; i < warpSize; i *= 2)
     {
       int srcLane = threadId ^ i;
       T rhs       = shfl_sync<T>(temp, srcLane);
@@ -339,9 +339,9 @@ __inline__ __device__ T blockReduceShfl(T val, T identity)
   }
 
   // Reduce per warp values
-  if (numThreads > WARP_SIZE)
+  if (numThreads > warpSize)
   {
-    static_assert(MAX_WARPS <= WARP_SIZE,
+    static_assert(MAX_WARPS <= MIN_WARP_SIZE,
                   "max warps must be <= warp size for this algorithm to work");
 
     __shared__ T shared[MAX_WARPS];
@@ -354,7 +354,7 @@ __inline__ __device__ T blockReduceShfl(T val, T identity)
     if (warpId == 0)
     {
       // Read per warp values only if the warp existed
-      temp = (warpLane * WARP_SIZE < numThreads) ? shared[warpLane] : identity;
+      temp = (warpLane * warpSize < numThreads) ? shared[warpLane] : identity;
 
       // Final reduction
       for (int i = 1; i < MAX_WARPS; i *= 2)
