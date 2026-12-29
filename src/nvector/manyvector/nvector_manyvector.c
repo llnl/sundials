@@ -897,6 +897,9 @@ sunrealtype MVAPPEND(N_VWSqrSumLocal)(N_Vector x, N_Vector w)
 
   for (i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
   {
+    N = N_VGetLength(MANYVECTOR_SUBVEC(x, i));
+    SUNCheckLastErrNoRet();
+    if (N == 0) { continue; }
 #ifdef MANYVECTOR_BUILD_WITH_MPI
 
     /* check for nvwsqrsumlocal in subvector */
@@ -988,6 +991,9 @@ sunrealtype MVAPPEND(N_VWSqrSumMaskLocal)(N_Vector x, N_Vector w, N_Vector id)
 
   for (i = 0; i < MANYVECTOR_NUM_SUBVECS(x); i++)
   {
+    N = N_VGetLength(MANYVECTOR_SUBVEC(x, i));
+    SUNCheckLastErrNoRet();
+    if (N == 0) { continue; }
 #ifdef MANYVECTOR_BUILD_WITH_MPI
 
     /* check for nvwsqrsummasklocal in subvector */

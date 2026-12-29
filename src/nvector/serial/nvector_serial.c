@@ -712,6 +712,7 @@ sunrealtype N_VMin_Serial(N_Vector x)
   N  = NV_LENGTH_S(x);
   xd = NV_DATA_S(x);
 
+  if (N == 0) { return (SUN_BIG_REAL); }
   min = xd[0];
 
   for (i = 1; i < N; i++)
