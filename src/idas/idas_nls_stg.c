@@ -148,6 +148,24 @@ int IDASetNonlinearSolverSensStg(void* ida_mem, SUNNonlinearSolver NLS)
     return (IDA_ILL_INPUT);
   }
 
+  /* Wire linear solver callbacks immediately in case initial setup has already run */
+  retval = SUNNonlinSolSetLSetupFn(IDA_mem->NLSstg,
+                                   IDA_mem->ida_lsetup ? idaNlsLSetupSensStg : NULL);
+  if (retval != IDA_SUCCESS)
+  {
+    IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "Setting the linear solver setup function failed");
+    return (IDA_ILL_INPUT);
+  }
+  retval = SUNNonlinSolSetLSolveFn(IDA_mem->NLSstg,
+                                   IDA_mem->ida_lsolve ? idaNlsLSolveSensStg : NULL);
+  if (retval != IDA_SUCCESS)
+  {
+    IDAProcessError(IDA_mem, IDA_ILL_INPUT, __LINE__, __func__, __FILE__,
+                    "Setting linear solver solve function failed");
+    return (IDA_ILL_INPUT);
+  }
+
   /* create vector wrappers if necessary */
   if (IDA_mem->stgMallocDone == SUNFALSE)
   {
