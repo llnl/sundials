@@ -23,7 +23,8 @@
 
 # Examples using SUNDIALS dense linear solver
 set(sunlinsol_dense_examples
-    "test_sunlinsol_dense\;10 0\;" "test_sunlinsol_dense\;100 0\;"
+    "test_sunlinsol_dense\;10 0\;" "test_sunlinsol_dense\;96 0\;"
+    "test_sunlinsol_dense\;100 0\;" "test_sunlinsol_dense\;129 0\;"
     "test_sunlinsol_dense\;500 0\;" "test_sunlinsol_dense\;1000 0\;")
 
 # Dependencies for sunlinsol examples

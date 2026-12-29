@@ -20,6 +20,10 @@ to update the names accordingly.
 
 **New Features and Enhancements**
 
+Improved dense LU factorization performance in ``SUNLinSol_Dense`` for matrices
+of size 96 and larger using panel-blocked partial-pivoting LU with packed L
+tiles.
+
 Added SuperLU_MT linear solver support in sundials4py.
 
 Reorganized the ARKODE, CVODE(S), IDA(S), and KINSOL examples by problem with

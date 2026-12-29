@@ -160,6 +160,87 @@ int main(int argc, char* argv[])
   fails += Test_SUNLinSolGetID(LS, SUNLINEARSOLVER_DENSE, 0);
   fails += Test_SUNLinSolLastFlag(LS, 0);
 
+  /* Verify LU factors and pivots match SUNDlsMat_denseGETRF reference */
+  {
+    SUNMatrix Aref = SUNMatClone(B);
+    sunindextype* ref_piv =
+      (sunindextype*)malloc((size_t)cols * sizeof(sunindextype));
+    sunindextype ref_rc;
+    sunindextype* ls_piv = ((SUNLinearSolverContent_Dense)(LS->content))->pivots;
+    int parity_fails = 0;
+
+    SUNMatCopy(B, Aref);
+    ref_rc = SUNDlsMat_denseGETRF(SUNDenseMatrix_Cols(Aref), rows, cols, ref_piv);
+    if (ref_rc != 0) { parity_fails++; }
+    for (j = 0; j < cols; j++)
+    {
+      sunrealtype* colA    = SUNDenseMatrix_Column(A, j);
+      sunrealtype* colAref = SUNDenseMatrix_Column(Aref, j);
+      if (ls_piv[j] != ref_piv[j]) { parity_fails++; }
+      for (k = 0; k < rows; k++)
+      {
+        if (SUNRCompareTol(colA[k], colAref[k], 10 * SUN_UNIT_ROUNDOFF))
+        {
+          parity_fails++;
+        }
+      }
+    }
+    if (parity_fails)
+    {
+      printf(">>> FAILED test -- SUNLinSolSetup parity vs SUNDlsMat_denseGETRF "
+             "(%d mismatches)\n",
+             parity_fails);
+      fails++;
+    }
+    else
+    {
+      printf(
+        "    PASSED test -- SUNLinSolSetup parity vs SUNDlsMat_denseGETRF\n");
+    }
+
+    /* Verify singular matrix detection across panel boundaries */
+    {
+      sunindextype test_cols[4];
+      int ntest = 0;
+      int t;
+      int sing_fails = 0;
+
+      test_cols[ntest++] = 0;
+      if (cols > 32) { test_cols[ntest++] = 31; }
+      if (cols > 33) { test_cols[ntest++] = 32; }
+      if (cols > 1) { test_cols[ntest++] = cols - 1; }
+
+      for (t = 0; t < ntest; t++)
+      {
+        sunindextype zcol = test_cols[t];
+        int status;
+        sunindextype lflag;
+
+        SUNMatCopy(B, Aref);
+        colj = SUNDenseMatrix_Column(Aref, zcol);
+        for (k = 0; k < rows; k++) { colj[k] = ZERO; }
+
+        status = SUNLinSolSetup(LS, Aref);
+        lflag  = SUNLinSolLastFlag(LS);
+        if (status != SUNLS_LUFACT_FAIL || lflag != zcol + 1)
+        {
+          printf(">>> FAILED test -- singular matrix at col %ld: status=%d, "
+                 "last_flag=%ld (expected %ld)\n",
+                 (long int)zcol, status, (long int)lflag, (long int)(zcol + 1));
+          sing_fails++;
+        }
+      }
+      if (sing_fails) { fails++; }
+      else
+      {
+        printf("    PASSED test -- SUNLinSolSetup singular detection\n");
+      }
+    }
+
+    free(ref_piv);
+    SUNMatDestroy(Aref);
+  }
+
   /* Print result */
   if (fails)
   {
