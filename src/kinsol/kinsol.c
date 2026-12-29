@@ -504,8 +504,8 @@ int KINSol(void* kinmem, N_Vector u, int strategy_in, N_Vector u_scale,
       return ret;
     }
 
-    /* Initialize orthogonalization workspace */
-    ret = KINInitOrth(kin_mem);
+    /* Initialize orthogonalization workspace when Anderson depth remains nonzero */
+    if (kin_mem->kin_m_aa != 0) ret = KINInitOrth(kin_mem);
     if (ret)
     {
       KINProcessError(kin_mem, ret, __LINE__, __func__, __FILE__,
