@@ -59,6 +59,11 @@ Jacobians (CSC format only) for all SUNDIALS packages.
 
 ### Bug Fixes
 
+Fixed `N_VBufPack` and `N_VBufUnpack` for the ManyVector and MPIManyVector
+`N_Vector` implementations resetting the buffer pointer relative to the start of
+the buffer on each subvector instead of advancing cumulatively, which corrupted
+packed and unpacked data for vectors with three or more subvectors.
+
 The Newton nonlinear solver now reports missing required callbacks during
 initialization in all build configurations, preventing NULL callback crashes
 across SUNDIALS packages.

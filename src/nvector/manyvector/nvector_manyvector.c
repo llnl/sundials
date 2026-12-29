@@ -1870,7 +1870,7 @@ SUNErrCode MVAPPEND(nvBufSize)(N_Vector x, sunindextype* size)
 }
 
 /* Performs the BufPack operation by calling N_VBufPack for each subvector where
-   the output buffer is offset by the buffer size used by the the previous
+   the output buffer location advances by the buffer size used by each previous
    subvector in the set */
 SUNErrCode MVAPPEND(nvBufPack)(N_Vector x, void* buf)
 {
@@ -1893,15 +1893,15 @@ SUNErrCode MVAPPEND(nvBufPack)(N_Vector x, void* buf)
     SUNCheckCall(N_VBufSize(MANYVECTOR_SUBVEC(x, i), &offset));
 
     /* update the buffer location for the next vector */
-    loc = (char*)buf + offset;
+    loc = (char*)loc + offset;
   }
 
   return SUN_SUCCESS;
 }
 
 /* Performs the BufUnpack operation by calling N_VBufUnpack for each subvector
-   where the input buffer is offset by the buffer size used by the the previous
-   subvector in the set */
+   where the input buffer location advances by the buffer size used by each
+   previous subvector in the set */
 SUNErrCode MVAPPEND(nvBufUnpack)(N_Vector x, void* buf)
 {
   SUNFunctionBegin(x->sunctx);
@@ -1923,7 +1923,7 @@ SUNErrCode MVAPPEND(nvBufUnpack)(N_Vector x, void* buf)
     SUNCheckCall(N_VBufSize(MANYVECTOR_SUBVEC(x, i), &offset));
 
     /* update the buffer location for the next vector */
-    loc = (char*)buf + offset;
+    loc = (char*)loc + offset;
   }
 
   return SUN_SUCCESS;

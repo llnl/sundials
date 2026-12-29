@@ -27,6 +27,9 @@
 
 #include "test_nvector.h"
 
+static int Test_N_VBufPackUnpack_MultiSubvec(const sunindextype* lens,
+                                             sunindextype nsub, SUNContext ctx);
+
 /* ----------------------------------------------------------------------
  * Main NVector Testing Routine
  * --------------------------------------------------------------------*/
@@ -254,6 +257,12 @@ int main(int argc, char* argv[])
   fails += Test_N_VBufSize(X, length, 0);
   fails += Test_N_VBufPack(X, length, 0);
   fails += Test_N_VBufUnpack(X, length, 0);
+  {
+    const sunindextype lens_three[3] = {3, 2, 4};
+    const sunindextype lens_empty[3] = {2, 0, 3};
+    fails += Test_N_VBufPackUnpack_MultiSubvec(lens_three, 3, sunctx);
+    fails += Test_N_VBufPackUnpack_MultiSubvec(lens_empty, 3, sunctx);
+  }
 
   /* Free vectors */
   N_VDestroy(W);
@@ -360,4 +369,145 @@ void sync_device(N_Vector x)
 {
   /* not running on GPU, just return */
   return;
+}
+
+static int Test_N_VBufPackUnpack_MultiSubvec(const sunindextype* lens,
+                                             sunindextype nsub, SUNContext ctx)
+{
+  int failure        = 0;
+  sunindextype total = 0;
+  sunindextype size  = 0;
+  sunindextype i, j, idx;
+  N_Vector* subvecs       = NULL;
+  N_Vector mv             = NULL;
+  N_Vector mv_unpacked    = NULL;
+  sunrealtype* pack_buf   = NULL;
+  sunrealtype* unpack_buf = NULL;
+
+  for (i = 0; i < nsub; i++) { total += lens[i]; }
+
+  subvecs = (N_Vector*)calloc((size_t)nsub, sizeof(N_Vector));
+  if (subvecs == NULL)
+  {
+    printf(">>> FAILED test -- malloc failed for multi-subvector BufPack\n");
+    return 1;
+  }
+
+  idx = 0;
+  for (i = 0; i < nsub; i++)
+  {
+    subvecs[i] = N_VNew_Serial(lens[i], ctx);
+    if (subvecs[i] == NULL)
+    {
+      failure++;
+      goto cleanup;
+    }
+    for (j = 0; j < lens[i]; j++)
+    {
+      NV_Ith_S(subvecs[i], j) = (sunrealtype)(idx + 1);
+      idx++;
+    }
+  }
+
+  mv = N_VNew_ManyVector(nsub, subvecs, ctx);
+  if (mv == NULL)
+  {
+    failure++;
+    goto cleanup;
+  }
+
+  if (N_VBufSize(mv, &size) != SUN_SUCCESS ||
+      size != total * (sunindextype)sizeof(sunrealtype))
+  {
+    printf(">>> FAILED test -- N_VBufSize multi-subvector\n");
+    failure++;
+    goto cleanup;
+  }
+
+  pack_buf   = (sunrealtype*)malloc((size_t)size);
+  unpack_buf = (sunrealtype*)malloc((size_t)size);
+  if (pack_buf == NULL || unpack_buf == NULL)
+  {
+    printf(">>> FAILED test -- malloc failed for multi-subvector buffers\n");
+    failure++;
+    goto cleanup;
+  }
+
+  for (i = 0; i < total; i++)
+  {
+    pack_buf[i]   = -ONE;
+    unpack_buf[i] = (sunrealtype)(100 + i + 1);
+  }
+
+  /* Verify N_VBufPack places each subvector at its cumulative offset */
+  if (N_VBufPack(mv, (void*)pack_buf) != SUN_SUCCESS)
+  {
+    printf(">>> FAILED test -- N_VBufPack multi-subvector returned error\n");
+    failure++;
+  }
+  else
+  {
+    int pack_fail = 0;
+    for (i = 0; i < total; i++)
+    {
+      pack_fail += SUNRCompare(pack_buf[i], (sunrealtype)(i + 1));
+    }
+    if (pack_fail)
+    {
+      printf(">>> FAILED test -- N_VBufPack multi-subvector data mismatch\n");
+      failure++;
+    }
+    else
+    {
+      printf("PASSED test -- N_VBufPack multi-subvector\n");
+    }
+  }
+
+  /* Verify N_VBufUnpack reads each subvector from its cumulative offset */
+  mv_unpacked = N_VClone(mv);
+  if (mv_unpacked == NULL)
+  {
+    failure++;
+    goto cleanup;
+  }
+  N_VConst(ZERO, mv_unpacked);
+
+  if (N_VBufUnpack(mv_unpacked, (void*)unpack_buf) != SUN_SUCCESS)
+  {
+    printf(">>> FAILED test -- N_VBufUnpack multi-subvector returned error\n");
+    failure++;
+  }
+  else
+  {
+    int unpack_fail = 0;
+    idx             = 0;
+    for (i = 0; i < nsub; i++)
+    {
+      N_Vector sub = N_VGetSubvector_ManyVector(mv_unpacked, i);
+      for (j = 0; j < lens[i]; j++)
+      {
+        unpack_fail += SUNRCompare(NV_Ith_S(sub, j),
+                                   (sunrealtype)(100 + idx + 1));
+        idx++;
+      }
+    }
+    if (unpack_fail)
+    {
+      printf(">>> FAILED test -- N_VBufUnpack multi-subvector data mismatch\n");
+      failure++;
+    }
+    else
+    {
+      printf("PASSED test -- N_VBufUnpack multi-subvector\n");
+    }
+  }
+
+cleanup:
+  free(pack_buf);
+  free(unpack_buf);
+  N_VDestroy(mv_unpacked);
+  N_VDestroy(mv);
+  for (i = 0; i < nsub; i++) { N_VDestroy(subvecs[i]); }
+  free(subvecs);
+  return failure;
 }
