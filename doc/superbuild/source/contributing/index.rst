@@ -32,6 +32,16 @@ optionally downloaded by users and then compiled and installed with SUNDIALS.
    New SUNDIALS developers should read the :ref:`Developer` guide for information on
    how to participate in SUNDIALS development.
 
+AI Policy
+---------
+
+- Use of AI code generation in SUNDIALS is allowed but must be disclosed via a 
+  statement of use in the PR description or commits. It is helpful, but not required,
+  to include information about what model was used.
+- By submitting a PR, the author acknowledges that they have reviewed and
+  understand the changes they are proposing.
+- PR authors are still responsible for correctness, licensing, and attribution
+  of all changes.
 
 Direct Contributions via Pull Requests
 --------------------------------------
@@ -42,6 +52,12 @@ All new contributions to SUNDIALS must be made under the BSD 3-clause license.
 The SUNDIALS team will not accept any file previously released under any other open
 source license. By submitting code, the contributor gives irreversible consent
 to the redistribution and/or modification of the contributed source code.
+
+If you plan on contributing to SUNDIALS, consider reviewing the :ref:`issue
+tracker <https://github.com/llnl/sundials/issues>`_ first to check if a thread
+already exists for your desired feature or the bug you ran into. Furthermore,
+before opening an issue or pull request please ensure that it is not duplicating
+any existing issue or pull request.
 
 Please ensure that any pull request includes user guide additions or changes as
 appropriate, has been tested, and includes a test for any added features.
