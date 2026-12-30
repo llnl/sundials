@@ -29,6 +29,60 @@
 
 #include "test_nvector.h"
 
+/* Check each buffer operation independently. The third subvector starts
+   after the combined local lengths of the first two subvectors. */
+static int Test_N_VBufPackUnpack_MultiSubvec(MPI_Comm comm, int nprocs, int myid)
+{
+  sunrealtype data[6];
+  sunrealtype buf[6] = {ZERO};
+  N_Vector subvecs[3], mv;
+  sunindextype size;
+  int i, fails = 0;
+
+  for (i = 0; i < 6; i++) { data[i] = (sunrealtype)(i + 1); }
+  subvecs[0] = N_VMake_Serial(2, data, sunctx);
+  subvecs[1] = N_VMake_Parallel(comm, 3, 3 * nprocs, data + 2, sunctx);
+  subvecs[2] = N_VMake_Serial(1, data + 5, sunctx);
+  if (!subvecs[0] || !subvecs[1] || !subvecs[2]) { Test_AbortMPI(comm, 1); }
+  mv = N_VNew_MPIManyVector(3, subvecs, sunctx);
+  if (!mv) { Test_AbortMPI(comm, 1); }
+
+  if (N_VBufSize(mv, &size) != SUN_SUCCESS || size != (sunindextype)sizeof(buf))
+  {
+    printf(">>> FAILED test -- N_VBufSize multi-subvector, Proc %d\n", myid);
+    fails++;
+  }
+  else
+  {
+    int pack_fail = N_VBufPack(mv, buf) != SUN_SUCCESS;
+    for (i = 0; i < 6; i++)
+    {
+      pack_fail += SUNRCompare(buf[i], (sunrealtype)(i + 1));
+      buf[i] = -(sunrealtype)(i + 1);
+    }
+    if (pack_fail)
+    {
+      printf(">>> FAILED test -- N_VBufPack multi-subvector, Proc %d\n", myid);
+      fails++;
+    }
+
+    int unpack_fail = N_VBufUnpack(mv, buf) != SUN_SUCCESS;
+    for (i = 0; i < 6; i++)
+    {
+      unpack_fail += SUNRCompare(data[i], -(sunrealtype)(i + 1));
+    }
+    if (unpack_fail)
+    {
+      printf(">>> FAILED test -- N_VBufUnpack multi-subvector, Proc %d\n", myid);
+      fails++;
+    }
+  }
+
+  N_VDestroy(mv);
+  for (i = 0; i < 3; i++) { N_VDestroy(subvecs[i]); }
+  return fails;
+}
+
 /* ----------------------------------------------------------------------
  * Main NVector Testing Routine
  * --------------------------------------------------------------------*/
@@ -330,6 +384,7 @@ int main(int argc, char* argv[])
   fails += Test_N_VBufSize(X, local_length, myid);
   fails += Test_N_VBufPack(X, local_length, myid);
   fails += Test_N_VBufUnpack(X, local_length, myid);
+  fails += Test_N_VBufPackUnpack_MultiSubvec(comm, nprocs, myid);
 
   /* Free vectors */
   N_VDestroy(W);
