@@ -78,35 +78,36 @@ static int sunLinSolSetup_Dense(SUNLinearSolver S, SUNMatrix A);
 static int sunLinSolSolve_Dense(SUNLinearSolver S, SUNMatrix A, N_Vector x,
                                 N_Vector b, sunrealtype tol);
 
-static void denseUpdateMicro8x4(sunindextype nb,
-                                const sunrealtype* SUN_DENSE_RESTRICT lp,
-                                const sunrealtype* SUN_DENSE_RESTRICT u0,
-                                const sunrealtype* SUN_DENSE_RESTRICT u1,
-                                const sunrealtype* SUN_DENSE_RESTRICT u2,
-                                const sunrealtype* SUN_DENSE_RESTRICT u3,
-                                sunrealtype* SUN_DENSE_RESTRICT c0,
-                                sunrealtype* SUN_DENSE_RESTRICT c1,
-                                sunrealtype* SUN_DENSE_RESTRICT c2,
-                                sunrealtype* SUN_DENSE_RESTRICT c3);
+static void sunDenseUpdateMicro8x4(sunindextype nb,
+                                   const sunrealtype* SUN_DENSE_RESTRICT lp,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u0,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u1,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u2,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u3,
+                                   sunrealtype* SUN_DENSE_RESTRICT c0,
+                                   sunrealtype* SUN_DENSE_RESTRICT c1,
+                                   sunrealtype* SUN_DENSE_RESTRICT c2,
+                                   sunrealtype* SUN_DENSE_RESTRICT c3);
 
-static sunindextype denseBlockedGETRF(sunrealtype** a, sunindextype n,
-                                      sunindextype* p);
+static sunindextype sunDenseBlockedGETRF(sunrealtype** a, sunindextype n,
+                                         sunindextype* p);
 
 /* ----------------------------------------------------------------------------
  * Register-blocked 8x4 rank-nb update kernel:
  *   c_col[0..7] -= sum_{k=0}^{nb-1} u_col[k] * lp[k*8 + 0..7]
+ * The caller checks that all four columns have nonzero coefficients.
  * Evaluates k in ascending order to match SUNDlsMat_denseGETRF's update order.
  */
-static void denseUpdateMicro8x4(sunindextype nb,
-                                const sunrealtype* SUN_DENSE_RESTRICT lp,
-                                const sunrealtype* SUN_DENSE_RESTRICT u0,
-                                const sunrealtype* SUN_DENSE_RESTRICT u1,
-                                const sunrealtype* SUN_DENSE_RESTRICT u2,
-                                const sunrealtype* SUN_DENSE_RESTRICT u3,
-                                sunrealtype* SUN_DENSE_RESTRICT c0,
-                                sunrealtype* SUN_DENSE_RESTRICT c1,
-                                sunrealtype* SUN_DENSE_RESTRICT c2,
-                                sunrealtype* SUN_DENSE_RESTRICT c3)
+static void sunDenseUpdateMicro8x4(sunindextype nb,
+                                   const sunrealtype* SUN_DENSE_RESTRICT lp,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u0,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u1,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u2,
+                                   const sunrealtype* SUN_DENSE_RESTRICT u3,
+                                   sunrealtype* SUN_DENSE_RESTRICT c0,
+                                   sunrealtype* SUN_DENSE_RESTRICT c1,
+                                   sunrealtype* SUN_DENSE_RESTRICT c2,
+                                   sunrealtype* SUN_DENSE_RESTRICT c3)
 {
   sunrealtype a0[SUN_DENSE_MR], a1[SUN_DENSE_MR];
   sunrealtype a2[SUN_DENSE_MR], a3[SUN_DENSE_MR];
@@ -148,8 +149,8 @@ static void denseUpdateMicro8x4(sunindextype nb,
  * Panel-blocked right-looking LU factorization with partial pivoting for an
  * n-by-n column-major dense matrix stored in column pointers a[0..n-1].
  */
-static sunindextype denseBlockedGETRF(sunrealtype** a, sunindextype n,
-                                      sunindextype* p)
+static sunindextype sunDenseBlockedGETRF(sunrealtype** a, sunindextype n,
+                                         sunindextype* p)
 {
   sunrealtype Lbuf[SUN_DENSE_NB * SUN_DENSE_MB];
   sunindextype jb, nb, k, i, j, l, ib, iend;
@@ -272,57 +273,57 @@ static sunindextype denseBlockedGETRF(sunrealtype** a, sunindextype n,
         }
       }
 
-      /* Process 4 trailing columns at a time */
-      for (j = jb + nb; j + 3 < n; j += 4)
+      for (j = jb + nb; j < n; j += 4)
       {
-        sunrealtype* col0     = a[j];
-        sunrealtype* col1     = a[j + 1];
-        sunrealtype* col2     = a[j + 2];
-        sunrealtype* col3     = a[j + 3];
-        const sunrealtype* u0 = col0 + jb;
-        const sunrealtype* u1 = col1 + jb;
-        const sunrealtype* u2 = col2 + jb;
-        const sunrealtype* u3 = col3 + jb;
+        sunindextype jj, first_row = ib;
+        sunindextype jend = (j + 4 < n) ? j + 4 : n;
 
-        for (ii = 0; ii < mvec; ii += SUN_DENSE_MR)
+        if (jend - j == 4 && mvec > 0)
         {
-          denseUpdateMicro8x4(nb, Lbuf + ii * nb, u0, u1, u2, u3, col0 + ib + ii,
-                              col1 + ib + ii, col2 + ib + ii, col3 + ib + ii);
-        }
+          const sunrealtype* u0 = a[j] + jb;
+          const sunrealtype* u1 = a[j + 1] + jb;
+          const sunrealtype* u2 = a[j + 2] + jb;
+          const sunrealtype* u3 = a[j + 3] + jb;
 
-        /* Remaining rows (< SUN_DENSE_MR) for these 4 columns */
-        if (mvec < mlen)
-        {
+          /* Check once per tile so the micro-kernel can run without
+             branches. A zero times an infinite or NaN multiplier would
+             change an entry that SUNDlsMat_denseGETRF leaves alone. */
           for (kk = 0; kk < nb; kk++)
           {
-            const sunrealtype* col_k = a[jb + kk];
-            sunrealtype v0           = u0[kk];
-            sunrealtype v1           = u1[kk];
-            sunrealtype v2           = u2[kk];
-            sunrealtype v3           = u3[kk];
-            for (i = ib + mvec; i < iend; i++)
+            if (u0[kk] == ZERO || u1[kk] == ZERO || u2[kk] == ZERO ||
+                u3[kk] == ZERO)
             {
-              sunrealtype lv = col_k[i];
-              col0[i] -= v0 * lv;
-              col1[i] -= v1 * lv;
-              col2[i] -= v2 * lv;
-              col3[i] -= v3 * lv;
+              break;
             }
           }
-        }
-      }
-
-      /* Remaining trailing columns (< 4) */
-      for (; j < n; j++)
-      {
-        sunrealtype* col_j = a[j];
-        for (k = jb; k < jb + nb; k++)
-        {
-          sunrealtype a_kj = col_j[k];
-          if (a_kj != ZERO)
+          if (kk == nb)
           {
-            const sunrealtype* col_k = a[k];
-            for (i = ib; i < iend; i++) { col_j[i] -= a_kj * col_k[i]; }
+            for (ii = 0; ii < mvec; ii += SUN_DENSE_MR)
+            {
+              sunDenseUpdateMicro8x4(nb, Lbuf + ii * nb, u0, u1, u2, u3,
+                                     a[j] + ib + ii, a[j + 1] + ib + ii,
+                                     a[j + 2] + ib + ii, a[j + 3] + ib + ii);
+            }
+            first_row += mvec;
+          }
+        }
+
+        /* Handle tiles with zeros, leftover rows and partial column groups. */
+        if (first_row == iend) { continue; }
+        for (jj = j; jj < jend; jj++)
+        {
+          sunrealtype* col_j = a[jj];
+          for (k = jb; k < jb + nb; k++)
+          {
+            sunrealtype a_kj = col_j[k];
+            if (a_kj != ZERO)
+            {
+              const sunrealtype* col_k = a[k];
+              for (i = first_row; i < iend; i++)
+              {
+                col_j[i] -= a_kj * col_k[i];
+              }
+            }
           }
         }
       }
@@ -438,12 +439,9 @@ int sunLinSolSetup_Dense(SUNLinearSolver S, SUNMatrix A)
     sunindextype n = SUNDenseMatrix_Columns(A);
     if (m == n && n >= SUN_DENSE_BLOCK_THRESHOLD)
     {
-      LASTFLAG(S) = denseBlockedGETRF(A_cols, n, pivots);
+      LASTFLAG(S) = sunDenseBlockedGETRF(A_cols, n, pivots);
     }
-    else
-    {
-      LASTFLAG(S) = SUNDlsMat_denseGETRF(A_cols, m, n, pivots);
-    }
+    else { LASTFLAG(S) = SUNDlsMat_denseGETRF(A_cols, m, n, pivots); }
   }
 
   /* store error flag (if nonzero, this row encountered zero-valued pivot) */

@@ -20,6 +20,7 @@
  * -----------------------------------------------------------------
  */
 
+#include <math.h>
 #include <nvector/nvector_serial.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -198,6 +199,50 @@ int main(int argc, char* argv[])
         "    PASSED test -- SUNLinSolSetup parity vs SUNDlsMat_denseGETRF\n");
     }
 
+    /* Zero coefficients must not spread nonfinite multipliers from
+       column 0 to other columns, including the last few rows. */
+    if (cols >= 96)
+    {
+      const sunrealtype tiny = SUN_SMALL_REAL / SUN_RCONST(8.0);
+      int zero_fails         = 0;
+
+      SUNMatZero(Aref);
+      SUNMatScaleAddI(ONE, Aref);
+      colj = SUNDenseMatrix_Column(Aref, 0);
+      /* When subnormals are available, the reciprocal overflows. Scaling
+         equal entries gives Inf and scaling zeros gives NaN. */
+      if (tiny != ZERO) { colj[0] = colj[32] = colj[rows - 1] = tiny; }
+      colj[33] = colj[rows - 2] = NAN;
+
+      /* The same four-column group must still apply nonzero updates. */
+      SM_ELEMENT_D(Aref, 32, 1)       = SUN_RCONST(0.5);
+      SM_ELEMENT_D(Aref, rows - 1, 1) = SUN_RCONST(0.5);
+      SM_ELEMENT_D(Aref, 1, 35)       = ONE;
+
+      SUNMatCopy(Aref, I);
+      ref_rc = SUNDlsMat_denseGETRF(SUNDenseMatrix_Cols(Aref), rows, cols,
+                                    ref_piv);
+      if (ref_rc != 0 || SUNLinSolSetup(LS, I) != SUN_SUCCESS) { zero_fails++; }
+      for (j = 1; j < cols; j++)
+      {
+        for (k = 0; k < rows; k++)
+        {
+          if (SM_ELEMENT_D(I, k, j) != SM_ELEMENT_D(Aref, k, j))
+          {
+            zero_fails++;
+          }
+        }
+      }
+      if (zero_fails)
+      {
+        printf(">>> FAILED test -- SUNLinSolSetup zero coefficients "
+               "(%d mismatches)\n",
+               zero_fails);
+        fails++;
+      }
+      else { printf("    PASSED test -- SUNLinSolSetup zero coefficients\n"); }
+    }
+
     /* Verify singular matrix detection across panel boundaries */
     {
       sunindextype test_cols[4];
@@ -231,10 +276,7 @@ int main(int argc, char* argv[])
         }
       }
       if (sing_fails) { fails++; }
-      else
-      {
-        printf("    PASSED test -- SUNLinSolSetup singular detection\n");
-      }
+      else { printf("    PASSED test -- SUNLinSolSetup singular detection\n"); }
     }
 
     free(ref_piv);
