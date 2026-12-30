@@ -36,4 +36,4 @@ Formatting helpers:
 - Use clear, scoped subjects; common patterns in history include `CMake: ...`, `CI: ...`, `Docs: ...`, `Tools: ...`.
 - All commits must include a DCO sign-off: use `git commit -s`.
 - PRs should include: what/why, how it was tested, and updates to `CHANGELOG.md` and `doc/shared/RecentChanges.rst` when user-visible.
-
+- Review the [`CONTRIBUTING.md`](CONTRIBUTING.md) file for information regarding our contribution policies.

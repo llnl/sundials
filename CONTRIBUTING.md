@@ -8,6 +8,16 @@ to review and take in large additions to the code or significant new features.
 Larger additions can be contributed as a SUNDIALS "addon" which is a component that may be
 optionally downloaded by users and then compiled and installed with SUNDIALS.
 
+## AI Policy
+
+- Use of AI code generation in SUNDIALS is allowed but must be disclosed via a 
+  statement of use in the PR description or commits. It is helpful, but not required,
+  to include information about what model was used.
+- By submitting a PR, the author acknowledges that they have reviewed and
+  understand the changes they are proposing.
+- PR authors are still responsible for correctness, licensing, and attribution
+  of all changes.
+
 ## Direct Contributions via Pull Requests
 
 Direct contributions to SUNDIALS are made by opening a Pull Request.
@@ -17,6 +27,12 @@ See the [LICENSE](./LICENSE) and [NOTICE](./NOTICE) files for details. The
 SUNDIALS team will not accept any file previously released under any other open
 source license. By submitting code, the contributor gives irreversible consent
 to the redistribution and/or modification of the contributed source code.
+
+If you plan on contributing to SUNDIALS, consider reviewing the [issue
+tracker](https://github.com/llnl/sundials/issues) first to check if a thread
+already exists for your desired feature or the bug you ran into. Furthermore,
+before opening an issue or pull request please ensure that it is not duplicating
+any existing issue or pull request.
 
 Please ensure that any pull request includes user guide additions or changes as
 appropriate, has been tested, and includes a test for any added features.
