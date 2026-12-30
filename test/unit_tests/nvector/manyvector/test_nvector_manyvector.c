@@ -457,10 +457,7 @@ static int Test_N_VBufPackUnpack_MultiSubvec(const sunindextype* lens,
       printf(">>> FAILED test -- N_VBufPack multi-subvector data mismatch\n");
       failure++;
     }
-    else
-    {
-      printf("PASSED test -- N_VBufPack multi-subvector\n");
-    }
+    else { printf("PASSED test -- N_VBufPack multi-subvector\n"); }
   }
 
   /* Verify N_VBufUnpack reads each subvector from its cumulative offset */
@@ -496,10 +493,7 @@ static int Test_N_VBufPackUnpack_MultiSubvec(const sunindextype* lens,
       printf(">>> FAILED test -- N_VBufUnpack multi-subvector data mismatch\n");
       failure++;
     }
-    else
-    {
-      printf("PASSED test -- N_VBufUnpack multi-subvector\n");
-    }
+    else { printf("PASSED test -- N_VBufUnpack multi-subvector\n"); }
   }
 
 cleanup:
