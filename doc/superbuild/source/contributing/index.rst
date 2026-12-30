@@ -53,8 +53,8 @@ The SUNDIALS team will not accept any file previously released under any other o
 source license. By submitting code, the contributor gives irreversible consent
 to the redistribution and/or modification of the contributed source code.
 
-If you plan on contributing to SUNDIALS, consider reviewing the :ref:`issue
-tracker <https://github.com/llnl/sundials/issues>`_ first to check if a thread
+If you plan on contributing to SUNDIALS, consider reviewing the `issue
+tracker <https://github.com/llnl/sundials/issues>`__ first to check if a thread
 already exists for your desired feature or the bug you ran into. Furthermore,
 before opening an issue or pull request please ensure that it is not duplicating
 any existing issue or pull request.
