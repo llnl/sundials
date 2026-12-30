@@ -141,6 +141,11 @@ ARKODE now returns `ARK_CONTROLLER_ERR` when a `SUNAdaptController` returns
 `NaN` for the new step size or otherwise fails during a step. Previously these
 failures were reported as `ARK_ERR_FAILURE` or `ARK_UNRECOGNIZED_ERROR`.
 
+Fixed the HIP `N_Vector` reductions on AMD GPUs with a warp size of 32 (RDNA).
+The block reduction kernels assumed a warp size of 64, so dot products, norms,
+and the other reduction operations returned incorrect results. See GitHub issue
+[#1106](https://github.com/LLNL/sundials/issues/1106).
+
 ### Deprecation Notices
 
 Public declarations of `SUNAdaptController`, `N_Vector`, `SUNLinearSolver`,

@@ -30,7 +30,8 @@ endif()
 set(nvector_hip_examples
     "test_nvector_hip.cpp\;3 ${_warp_size} 0\;\;\;"
     "test_nvector_hip.cpp\;500 128 0\;\;\;"
-    "test_nvector_hip.cpp\;1000 0 0\;\;\;")
+    "test_nvector_hip.cpp\;1000 0 0\;\;\;"
+    "test_nvector_hip.cpp\;1000 1024 0\;\;\;")
 
 # Specify libraries to link against
 set(NVECS_LIB sundials_nvechip)
