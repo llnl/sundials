@@ -148,6 +148,12 @@ solution history at previous time steps. Solutions computed with projection may
 differ from prior releases. See GitHub issue
 [#1114](https://github.com/LLNL/sundials/issues/1114).
 
+Fixed a bug in CVODE and CVODES where `CVode` could return `CV_SUCCESS` in
+`CV_NORMAL` mode before reaching `tout`, with a wrong solution, when the step
+size underflowed to zero or the integration interval was extremely short. A zero
+step size is now reported as `CV_ERR_FAILURE`. See GitHub issue
+[#82](https://github.com/LLNL/sundials/issues/82).
+
 ### Deprecation Notices
 
 Public declarations of `SUNAdaptController`, `N_Vector`, `SUNLinearSolver`,

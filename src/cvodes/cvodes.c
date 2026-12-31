@@ -366,6 +366,10 @@ static int cvYddNorm(CVodeMem cv_mem, sunrealtype hg, sunrealtype* yddnrm);
 
 static int cvStep(CVodeMem cv_mem);
 
+/* Function called to check if tout was reached */
+
+static sunbooleantype cvToutReached(CVodeMem cv_mem, sunrealtype tout);
+
 /* Function called at beginning of step */
 
 static void cvAdjustParams(CVodeMem cv_mem);
@@ -3338,7 +3342,7 @@ int CVode(void* cvode_mem, sunrealtype tout, N_Vector yout, sunrealtype* tret,
     }
 
     /* In CV_NORMAL mode, test if tout was reached */
-    if ((itask == CV_NORMAL) && ((cv_mem->cv_tn - tout) * cv_mem->cv_h >= ZERO))
+    if ((itask == CV_NORMAL) && cvToutReached(cv_mem, tout))
     {
       cv_mem->cv_tretlast = *tret = tout;
       ier                         = CVodeGetDky(cv_mem, tout, 0, yout);
@@ -3613,7 +3617,7 @@ int CVode(void* cvode_mem, sunrealtype tout, N_Vector yout, sunrealtype* tret,
     }
 
     /* In NORMAL mode, check if tout reached */
-    if ((itask == CV_NORMAL) && (cv_mem->cv_tn - tout) * cv_mem->cv_h >= ZERO)
+    if ((itask == CV_NORMAL) && cvToutReached(cv_mem, tout))
     {
       istate              = CV_SUCCESS;
       cv_mem->cv_tretlast = *tret = tout;
@@ -5810,6 +5814,21 @@ static int cvYddNorm(CVodeMem cv_mem, sunrealtype hg, sunrealtype* yddnrm)
 }
 
 /*
+ * cvToutReached
+ *
+ * This routine returns SUNTRUE if tn is at or past tout in the direction of
+ * integration. The times are compared directly, since (tn - tout) * h can
+ * underflow, and with h = 0 there is no interval to interpolate in.
+ */
+
+static sunbooleantype cvToutReached(CVodeMem cv_mem, sunrealtype tout)
+{
+  if (cv_mem->cv_h > ZERO) { return (cv_mem->cv_tn >= tout); }
+  if (cv_mem->cv_h < ZERO) { return (cv_mem->cv_tn <= tout); }
+  return (SUNFALSE);
+}
+
+/*
  * -----------------------------------------------------------------
  * Main cvStep function
  * -----------------------------------------------------------------
@@ -5894,6 +5913,10 @@ static int cvStep(CVodeMem cv_mem)
 
   for (;;)
   {
+    /* If h underflowed to zero, the step would pass the error test but not
+       advance tn. Return as for an error test failure with |h| = hmin. */
+    if (cv_mem->cv_h == ZERO) { return (CV_ERR_FAILURE); }
+
     SUNLogInfo(CV_LOGGER, "begin-step-attempt",
                "step = %li, tn = " SUN_FORMAT_G ", h = " SUN_FORMAT_G
                ", q = %d",
