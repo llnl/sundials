@@ -37,17 +37,26 @@ else()
   set(SUNDIALS_DEPRECATED_MSG_MACRO "SUNDIALS_DEPRECATED_ATTRIBUTE")
 endif()
 
-if($ENV{CI_JOB_ID})
-  set(JOB_ID $ENV{CI_JOB_ID})
-else()
-  string(TIMESTAMP JOB_ID "%Y%m%d%H%M%S")
+# Cache JOB_ID and JOB_START_TIME so reconfiguring a build tree does not
+# regenerate sundials_config.h with a new timestamp, which would force a
+# full rebuild. The CI environment variables, when present, take precedence.
+if(DEFINED ENV{CI_JOB_ID} AND NOT "$ENV{CI_JOB_ID}" STREQUAL "")
+  set(JOB_ID "$ENV{CI_JOB_ID}" CACHE STRING "SUNDIALS job ID" FORCE)
+elseif(NOT DEFINED CACHE{JOB_ID})
+  string(TIMESTAMP _timestamp "%Y%m%d%H%M%S")
+  set(JOB_ID ${_timestamp} CACHE STRING "SUNDIALS job ID" FORCE)
 endif()
 
-if($ENV{CI_JOB_STARTED_AT})
-  set(JOB_START_TIME $ENV{CI_JOB_STARTED_AT})
-else()
-  string(TIMESTAMP JOB_START_TIME "%Y%m%d%H%M%S")
+if(DEFINED ENV{CI_JOB_STARTED_AT}
+   AND NOT "$ENV{CI_JOB_STARTED_AT}" STREQUAL "")
+  set(JOB_START_TIME "$ENV{CI_JOB_STARTED_AT}" CACHE STRING
+      "SUNDIALS job start time" FORCE)
+elseif(NOT DEFINED CACHE{JOB_START_TIME})
+  string(TIMESTAMP _timestamp "%Y%m%d%H%M%S")
+  set(JOB_START_TIME ${_timestamp} CACHE STRING
+      "SUNDIALS job start time" FORCE)
 endif()
+unset(_timestamp)
 
 # ============================================================================
 # Generate macros and substitution variables related to TPLs that SUNDIALS is
