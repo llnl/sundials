@@ -2327,6 +2327,12 @@ the projection when solving an IVP with constraints.
       This routine will be called by :c:func:`CVodeSetOptions`
       when using the key "cvid.proj_frequency".
 
+      With a frequency greater than one, the integration at orders four and five
+      can need many more steps, reach the maximum number of internal steps, or
+      fail with ``CV_ERR_FAILURE`` because the step size becomes too small.
+      Limiting the maximum order to three with :c:func:`CVodeSetMaxOrd` can help
+      in this case.
+
    .. versionadded:: 5.3.0
 
 .. c:function:: int CVodeSetMaxNumProjFails(void* cvode_mem, int max_fails)

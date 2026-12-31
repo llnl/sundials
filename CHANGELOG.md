@@ -141,6 +141,19 @@ ARKODE now returns `ARK_CONTROLLER_ERR` when a `SUNAdaptController` returns
 `NaN` for the new step size or otherwise fails during a step. Previously these
 failures were reported as `ARK_ERR_FAILURE` or `ARK_UNRECOGNIZED_ERROR`.
 
+Fixed two bugs in the projection with BDF methods in CVODE and CVODES. With a
+projection frequency greater than one, every step after the first projection
+interval was projected. At orders three to five the projection also changed the
+solution history at previous time steps. Solutions computed with projection may
+differ from prior releases. See GitHub issue
+[#1114](https://github.com/LLNL/sundials/issues/1114).
+
+Fixed a bug in CVODE and CVODES where `CVode` could return `CV_SUCCESS` in
+`CV_NORMAL` mode before reaching `tout`, with a wrong solution, when the step
+size underflowed to zero or the integration interval was extremely short. A zero
+step size is now reported as `CV_ERR_FAILURE`. See GitHub issue
+[#82](https://github.com/LLNL/sundials/issues/82).
+
 ### Deprecation Notices
 
 Public declarations of `SUNAdaptController`, `N_Vector`, `SUNLinearSolver`,
